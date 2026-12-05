@@ -27,8 +27,8 @@ model Family {
 model AppUser {
   id           String        @id @default(uuid()) @db.Uuid
   familyId     String        @map("family_id") @db.Uuid
-  // Cognito 사용자 식별자(sub). 인증 연동 시 채운다.
-  cognitoSub   String        @unique @map("cognito_sub")
+  /// Google 계정 고유 ID (ID 토큰의 sub). 이메일이 바뀌어도 그대로다.
+  googleSub    String        @unique @map("google_sub")
   // Google 계정 이메일. 한 계정은 한 가족에만 속한다.
   email        String        @unique
   displayName  String        @map("display_name")

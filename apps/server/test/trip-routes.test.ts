@@ -26,7 +26,7 @@ async function makeUser(name: string) {
   return prisma.appUser.create({
     data: {
       familyId: family.id,
-      cognitoSub: `sub-${name}`,
+      googleSub: `sub-${name}`,
       email: `${name}@example.com`,
       displayName: name,
     },

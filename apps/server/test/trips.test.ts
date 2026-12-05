@@ -29,7 +29,7 @@ async function makeScope(name: string): Promise<FamilyScope> {
   const user = await prisma.appUser.create({
     data: {
       familyId: family.id,
-      cognitoSub: `sub-${name}`,
+      googleSub: `sub-${name}`,
       email: `${name}@example.com`,
       displayName: name,
     },

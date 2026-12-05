@@ -18,7 +18,7 @@ await prisma.appUser.upsert({
   create: {
     id: DEMO_USER_ID,
     familyId: DEMO_FAMILY_ID,
-    cognitoSub: "dev-local",
+    googleSub: "dev-local",
     email: "dev@example.com",
     displayName: "개발자",
   },

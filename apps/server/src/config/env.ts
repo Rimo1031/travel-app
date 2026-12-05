@@ -16,22 +16,55 @@ const envSchema = z
       .string()
       .regex(/^postgres(ql)?:\/\//, "postgresql:// 형식의 연결 문자열이어야 합니다"),
     /**
-     * 개발 전용 임시 로그인: 이 이메일의 사용자로 로그인된 것처럼 처리한다 (Cognito 연동 전까지).
+     * 개발 전용 임시 로그인: 세션이 없으면 이 이메일의 사용자로 로그인된 것처럼 처리한다.
      * production에서는 설정할 수 없다.
      */
     DEV_AUTH_USER_EMAIL: z.email().optional(),
     /** OpenWeather API 키. 없으면 날씨 없이 동작한다. */
     OPENWEATHER_API_KEY: z.string().min(1).optional(),
+    /**
+     * 브라우저가 보는 앱 주소. Google 로그인 콜백(…/api/auth/callback)과 초대 링크를 만들 때 쓴다.
+     * 로컬은 Vite 개발 서버 주소.
+     */
+    PUBLIC_BASE_URL: z
+      .url()
+      .default("http://localhost:5173")
+      .transform((u) => u.replace(/\/+$/, "")),
+    /** Google OAuth 클라이언트 (웹 애플리케이션). 없으면 Google 로그인이 꺼진다. */
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+    /** 세션·로그인 쿠키 서명 키. 32자 이상 (openssl rand -base64 32) */
+    SESSION_SECRET: z.string().min(32, "SESSION_SECRET은 32자 이상이어야 합니다").optional(),
   })
   .refine((e) => !(e.NODE_ENV === "production" && e.DEV_AUTH_USER_EMAIL), {
     message: "DEV_AUTH_USER_EMAIL은 production에서 쓸 수 없습니다 (개발 전용 임시 로그인)",
     path: ["DEV_AUTH_USER_EMAIL"],
-  });
+  })
+  .refine((e) => !e.GOOGLE_CLIENT_ID === !e.GOOGLE_CLIENT_SECRET, {
+    message: "GOOGLE_CLIENT_ID와 GOOGLE_CLIENT_SECRET은 함께 설정해야 합니다",
+    path: ["GOOGLE_CLIENT_SECRET"],
+  })
+  .refine((e) => !e.GOOGLE_CLIENT_ID || e.SESSION_SECRET, {
+    message: "Google 로그인을 쓰려면 SESSION_SECRET이 필요합니다",
+    path: ["SESSION_SECRET"],
+  })
+  .refine(
+    (e) =>
+      e.NODE_ENV !== "production" ||
+      (e.GOOGLE_CLIENT_ID && e.SESSION_SECRET && e.PUBLIC_BASE_URL.startsWith("https://")),
+    {
+      message:
+        "production에는 GOOGLE_CLIENT_ID/SECRET, SESSION_SECRET, https PUBLIC_BASE_URL이 필요합니다",
+      path: ["GOOGLE_CLIENT_ID"],
+    },
+  );
 
 export type Env = z.infer<typeof envSchema>;
 
 function loadEnv(): Env {
-  const result = envSchema.safeParse(process.env);
+  // .env.example처럼 값을 비워 둔 변수(KEY=)는 설정하지 않은 것으로 본다
+  const raw = Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== ""));
+  const result = envSchema.safeParse(raw);
   if (!result.success) {
     throw new Error(`환경변수 검증 실패:\n${z.prettifyError(result.error)}`);
   }

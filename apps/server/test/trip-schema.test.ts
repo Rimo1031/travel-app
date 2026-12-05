@@ -85,7 +85,7 @@ test("음수 순서는 거부한다", async () => {
 test("가족을 지우면 여행·일정·초대·대화가 함께 지워진다", async () => {
   const family = await makeFamily();
   const user = await prisma.appUser.create({
-    data: { familyId: family.id, cognitoSub: "sub-1", email: "a@example.com", displayName: "엄마" },
+    data: { familyId: family.id, googleSub: "sub-1", email: "a@example.com", displayName: "엄마" },
   });
   const trip = await prisma.trip.create({
     data: {

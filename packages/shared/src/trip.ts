@@ -273,3 +273,15 @@ export const tripWeatherSchema = z.discriminatedUnion("available", [
   }),
 ]);
 export type TripWeather = z.infer<typeof tripWeatherSchema>;
+
+/* ── 초대 ─────────────────────────────────────────────────────────── */
+
+/** 초대 코드 (URL용 base64url) */
+export const inviteCodeSchema = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
+
+export const inviteCreatedSchema = z.object({
+  /** 가족에게 보낼 링크: {앱 주소}/invite/{코드}. 7일 동안 한 번만 쓸 수 있다. */
+  url: z.url(),
+  expiresAt: z.iso.datetime(),
+});
+export type InviteCreated = z.infer<typeof inviteCreatedSchema>;

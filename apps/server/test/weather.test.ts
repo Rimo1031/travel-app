@@ -152,7 +152,7 @@ afterAll(async () => {
 async function setup(coords: boolean) {
   const family = await prisma.family.create({ data: { name: "김씨네" } });
   const user = await prisma.appUser.create({
-    data: { familyId: family.id, cognitoSub: "s", email: "a@example.com", displayName: "엄마" },
+    data: { familyId: family.id, googleSub: "s", email: "a@example.com", displayName: "엄마" },
   });
   const trip = await prisma.trip.create({
     data: {
@@ -203,7 +203,7 @@ describe("여행 날씨 API", () => {
     const { trip } = await setup(true);
     const other = await prisma.family.create({ data: { name: "이씨네" } });
     const lee = await prisma.appUser.create({
-      data: { familyId: other.id, cognitoSub: "l", email: "l@example.com", displayName: "이" },
+      data: { familyId: other.id, googleSub: "l", email: "l@example.com", displayName: "이" },
     });
     const res = await app.inject({
       url: `/api/trips/${trip.id}/weather`,

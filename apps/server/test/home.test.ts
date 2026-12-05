@@ -15,7 +15,7 @@ afterAll(async () => {
 async function makeScope(): Promise<FamilyScope> {
   const family = await prisma.family.create({ data: { name: "김씨네" } });
   const user = await prisma.appUser.create({
-    data: { familyId: family.id, cognitoSub: "sub", email: "a@example.com", displayName: "엄마" },
+    data: { familyId: family.id, googleSub: "sub", email: "a@example.com", displayName: "엄마" },
   });
   const scope = await loadScope(user.id);
   if (!scope) throw new Error("no scope");
