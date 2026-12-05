@@ -31,6 +31,7 @@ import {
   Ellipsis,
   GripVertical,
   Navigation,
+  Pencil,
   Plus,
   Trash2,
 } from "lucide-react";
@@ -221,7 +222,7 @@ export function TripPage() {
 /* ── 여행 관리 (더 보기) ──────────────────────────────────────────── */
 
 /**
- * 제목 옆 '더 보기' → 여행 관리 메뉴. 지금은 삭제만 (수정이 생기면 여기에 추가).
+ * 제목 옆 '더 보기' → 여행 관리 메뉴: 수정(/trips/:id/edit), 삭제.
  * 삭제는 되돌릴 수 없으니 무엇이 지워지는지 보여 주고 한 번 더 확인받는다.
  */
 function TripActions({ trip, itemCount }: { trip: Trip; itemCount: number | null }) {
@@ -291,6 +292,19 @@ function TripActions({ trip, itemCount }: { trip: Trip; itemCount: number | null
           <div className="pt-2">
             <p className="pr-8 text-subtitle font-semibold text-ink">{trip.name}</p>
             <ul className="mt-3 flex flex-col">
+              <li>
+                <Link
+                  to={`/trips/${trip.id}/edit`}
+                  onClick={close}
+                  className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-md px-2 py-3 text-left text-body font-semibold text-ink transition-colors duration-150 hover:bg-subtle"
+                >
+                  <Pencil size={20} aria-hidden className="shrink-0 text-ink-3" />
+                  여행 수정
+                  <span className="ml-auto text-label font-normal text-ink-3">
+                    이름·기간·여행지
+                  </span>
+                </Link>
+              </li>
               <li>
                 <button
                   type="button"

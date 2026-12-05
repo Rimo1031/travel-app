@@ -31,8 +31,10 @@ export async function createTrip(scope: FamilyScope, input: TripInput): Promise<
 }
 
 /**
- * 여행 전체를 새 값으로 바꾼다. 기간이 줄어 범위 밖이 된 날짜의 일정은 같은 트랜잭션에서 삭제한다.
- * (삭제를 막는 확인은 화면에서 한다.)
+ * 여행 전체를 새 값으로 바꾼다. 같은 트랜잭션에서
+ * 1) 시작일이 바뀐 만큼 모든 일정의 날짜를 함께 옮기고 (n일차는 그대로 n일차)
+ * 2) 새 기간 밖으로 밀려난 일정(기간이 짧아져 없어진 일차)을 지운다.
+ * 지울지 확인은 화면에서 먼저 한다.
  */
 export async function updateTrip(
   scope: FamilyScope,
@@ -42,11 +44,15 @@ export async function updateTrip(
   return prisma.$transaction(async (tx) => {
     const found = await tx.trip.findFirst({
       where: { id: tripId, familyId: scope.familyId },
-      select: { id: true },
+      select: { id: true, startDate: true },
     });
     if (!found) return null;
 
     const data = tripData(input);
+    const shift = Math.round((data.startDate.getTime() - found.startDate.getTime()) / 86_400_000);
+    if (shift !== 0) {
+      await tx.$executeRaw`UPDATE "trip_item" SET "date" = "date" + ${shift}::int WHERE "trip_id" = ${found.id}`;
+    }
     const row = await tx.trip.update({ where: { id: found.id }, data });
     const removed = await tx.tripItem.deleteMany({
       where: {
