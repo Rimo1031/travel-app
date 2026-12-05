@@ -5,12 +5,14 @@ import { createBrowserRouter, RouterProvider, useParams } from "react-router";
 import "./index.css";
 import { ChatPage } from "./routes/chat.tsx";
 import { DesignPage } from "./routes/design.tsx";
+import { EditTripPage } from "./routes/edit-trip.tsx";
 import { FamilyPage } from "./routes/family.tsx";
 import { HomePage } from "./routes/home.tsx";
 import { Layout } from "./routes/layout.tsx";
 import { InvitePage, LoginPage } from "./routes/login.tsx";
-import { NewTripPage, TripsPage } from "./routes/trip.tsx";
+import { NewTripPage } from "./routes/new-trip.tsx";
 import { TripPage } from "./routes/trip-page.tsx";
+import { TripsPage } from "./routes/trips.tsx";
 
 const queryClient = new QueryClient();
 
@@ -30,6 +32,7 @@ const router = createBrowserRouter([
       { path: "/trips/new", element: <NewTripPage /> },
       { path: "/trips/:tripId", element: <TripPage /> },
       { path: "/trips/:tripId/day/:day", element: <TripPage /> },
+      { path: "/trips/:tripId/edit", element: <EditTripPage /> },
       { path: "/chat", element: <ChatPage /> },
       { path: "/design", element: <DesignPage /> },
       { path: "/family", element: <FamilyPage /> },

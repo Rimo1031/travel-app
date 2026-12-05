@@ -23,6 +23,8 @@ const precipitation = z
   .optional();
 const ymd = z.object({ year: z.number(), month: z.number(), day: z.number() });
 
+const timeZoneResponse = z.object({ timeZone: z.object({ id: z.string().min(1) }) });
+
 const currentResponse = z.object({
   weatherCondition: conditionSchema,
   temperature: degrees,
@@ -65,6 +67,8 @@ export type WeatherClient = {
    * (시간별 예보를 그 날짜까지만 받는다). 실패하면 null.
    */
   get(lat: number, lng: number, opts?: { throughDate?: string }): Promise<WeatherReport | null>;
+  /** 좌표의 IANA 시간대 (현재 날씨 응답의 timeZone.id). 지원하지 않는 지역이거나 실패하면 null. */
+  timeZone(lat: number, lng: number): Promise<string | null>;
 };
 
 export function createWeatherClient(options: {
@@ -197,7 +201,27 @@ export function createWeatherClient(options: {
     return byDate;
   }
 
+  const zoneCache = new Map<string, string>();
+
   return {
+    async timeZone(lat, lng) {
+      // 시간대는 바뀌지 않으니 성공한 값은 계속 캐시한다
+      const key = `${lat.toFixed(2)},${lng.toFixed(2)}`;
+      const hit = zoneCache.get(key);
+      if (hit) return hit;
+      try {
+        const r = await call(
+          "currentConditions:lookup",
+          { "location.latitude": lat, "location.longitude": lng },
+          timeZoneResponse,
+        );
+        zoneCache.set(key, r.timeZone.id);
+        return r.timeZone.id;
+      } catch {
+        return null;
+      }
+    },
+
     get(lat, lng, opts = {}) {
       // 소수 둘째 자리(약 1km)로 묶어 캐시한다
       const key = `${lat.toFixed(2)},${lng.toFixed(2)},${opts.throughDate ?? ""}`;

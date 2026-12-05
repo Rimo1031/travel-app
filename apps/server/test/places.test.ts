@@ -7,6 +7,7 @@ import {
   mapsUrl,
   type PlacesClient,
 } from "../src/places/index.ts";
+import type { WeatherClient } from "../src/weather/index.ts";
 
 type Call = { url: URL; init: RequestInit | undefined };
 
@@ -70,6 +71,16 @@ describe("Google Places 클라이언트", () => {
     });
   });
 
+  test("여행지 고르기(region)는 도시·지역·나라만 찾는다", async () => {
+    const { f, calls } = fakeFetch();
+    const client = createPlacesClient({ apiKey: "KEY", fetch: f });
+    await client.autocomplete({ input: "오사카", sessionToken: session, scope: "region" });
+    await client.autocomplete({ input: "한림", sessionToken: session });
+    const bodies = calls.map((c) => JSON.parse(String(c.init?.body)));
+    expect(bodies[0].includedPrimaryTypes).toEqual(["(regions)"]);
+    expect(bodies[1].includedPrimaryTypes).toBeUndefined();
+  });
+
   test("상세: Essentials 필드만 요청하고, 이름은 넘긴 값, 지도 링크는 직접 만든다", async () => {
     const { f, calls } = fakeFetch();
     const client = createPlacesClient({ apiKey: "KEY", fetch: f });
@@ -117,9 +128,11 @@ describe("Google Places 클라이언트", () => {
 /* ── 라우트 ─────────────────────────────────────────────────────── */
 
 let lastNear: unknown = "unset";
+let lastScope: unknown = "unset";
 const fakePlaces: PlacesClient = {
-  autocomplete: async ({ near }) => {
+  autocomplete: async ({ near, scope }) => {
     lastNear = near;
+    lastScope = scope;
     return [
       { placeId: "P1", name: "한림공원", address: "제주시 한림읍", category: "sight" as const },
     ];
@@ -135,7 +148,11 @@ const fakePlaces: PlacesClient = {
 };
 const resolveUserId = async (req: { headers: Record<string, unknown> }) =>
   (req.headers["x-test-user"] as string | undefined) ?? null;
-const app = buildApp({}, { resolveUserId, places: fakePlaces, weather: null, google: null });
+const fakeZones: WeatherClient = {
+  get: async () => null,
+  timeZone: async (lat) => (lat > 30 ? "Asia/Seoul" : null),
+};
+const app = buildApp({}, { resolveUserId, places: fakePlaces, weather: fakeZones, google: null });
 const offApp = buildApp({}, { resolveUserId, places: null, weather: null, google: null });
 
 beforeAll(async () => {
@@ -201,6 +218,28 @@ describe("장소 검색 API", () => {
 
     await app.inject({ method: "POST", url: "/api/places/search", headers: lee.h, payload });
     expect(lastNear).toBeNull();
+  });
+
+  test("여행지 고르기 범위(scope)를 넘기고, 시간대를 찾는다(모르면 null)", async () => {
+    const kim = await user("kim");
+    await app.inject({
+      method: "POST",
+      url: "/api/places/search",
+      headers: kim.h,
+      payload: { input: "오사카", sessionToken: session, scope: "region" },
+    });
+    expect(lastScope).toBe("region");
+
+    const tz = await app.inject({ url: "/api/places/timezone?lat=33.5&lng=126.5", headers: kim.h });
+    expect(tz.json()).toEqual({ timeZone: "Asia/Seoul" });
+    const unknown = await app.inject({
+      url: "/api/places/timezone?lat=10&lng=106",
+      headers: kim.h,
+    });
+    expect(unknown.json()).toEqual({ timeZone: null });
+    const bad = await app.inject({ url: "/api/places/timezone?lat=999&lng=1", headers: kim.h });
+    expect(bad.statusCode).toBe(400);
+    expect((await app.inject({ url: "/api/places/timezone?lat=1&lng=1" })).statusCode).toBe(401);
   });
 
   test("상세는 일정에 넣을 장소 정보를 준다", async () => {

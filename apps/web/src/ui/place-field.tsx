@@ -47,9 +47,16 @@ export function PlaceSearchBox({
   onPick,
   onUnavailable,
   onAddText,
+  scope = "any",
   placeholder = "구글 지도에서 장소 검색",
+  invalid = false,
 }: {
-  tripId: TripId;
+  /** 입력 오류 표시 (빨간 테두리) */
+  invalid?: boolean;
+  /** 이 여행의 여행지 근처 결과를 먼저 (없으면 전체) */
+  tripId?: TripId;
+  /** region이면 도시·지역·나라만 (여행지 고르기) */
+  scope?: "any" | "region";
   label: string;
   onPick: (p: PickedPlace) => void;
   onUnavailable: (reason: SearchUnavailable) => void;
@@ -95,7 +102,7 @@ export function PlaceSearchBox({
         const r = await apiSend(
           "POST",
           "/api/places/search",
-          { input: q, sessionToken: session.current, tripId },
+          { input: q, sessionToken: session.current, tripId, scope },
           placeSearchResultSchema,
         );
         if (cancelled) return;
@@ -117,7 +124,7 @@ export function PlaceSearchBox({
       cancelled = true;
       clearTimeout(t);
     };
-  }, [query, tripId]);
+  }, [query, tripId, scope]);
 
   async function choose(s: PlaceSuggestion) {
     setOpen(false);
@@ -194,7 +201,8 @@ export function PlaceSearchBox({
           onFocus={() => suggestions.length && setOpen(true)}
           placeholder={placeholder}
           autoComplete="off"
-          className="h-12 w-full rounded-md border border-line-control bg-bg pr-10 pl-10 text-body text-ink transition-[border-color,box-shadow] duration-150 hover:border-ink-3 focus:border-primary focus:ring-3 focus:ring-primary-soft-hover focus:outline-none"
+          aria-invalid={invalid || undefined}
+          className="h-12 w-full aria-invalid:border-danger rounded-md border border-line-control bg-bg pr-10 pl-10 text-body text-ink transition-[border-color,box-shadow] duration-150 hover:border-ink-3 focus:border-primary focus:ring-3 focus:ring-primary-soft-hover focus:outline-none"
         />
         {loading && (
           <LoaderCircle

@@ -42,7 +42,10 @@ function isTimeZone(tz: string): boolean {
   }
 }
 
-/** 여행 만들기·수정 입력. 수정은 전체를 다시 보낸다. 기간을 줄이면 범위 밖 일정은 서버에서 삭제된다. */
+/**
+ * 여행 만들기·수정 입력. 수정은 전체를 다시 보낸다.
+ * 수정 시 시작일이 바뀌면 일정도 n일차를 따라 옮겨지고, 새 기간보다 뒤 일차의 일정은 서버에서 삭제된다.
+ */
 export const tripInputSchema = tripSchema
   .pick({ name: true, startDate: true, endDate: true, destinationName: true, timeZone: true })
   .extend({
@@ -204,7 +207,10 @@ export const familyUpdateSchema = z.object({
 });
 export type FamilyUpdate = z.infer<typeof familyUpdateSchema>;
 
-export const tripListSchema = z.object({ trips: z.array(tripSchema) });
+/** 여행 목록의 한 줄: 여행 + 일정 개수 */
+export const tripSummarySchema = tripSchema.extend({ itemCount: z.int().min(0) });
+export type TripSummary = z.infer<typeof tripSummarySchema>;
+export const tripListSchema = z.object({ trips: z.array(tripSummarySchema) });
 export const tripUpdateResultSchema = z.object({
   trip: tripSchema,
   /** 기간이 줄어 함께 지워진 일정 수 */
@@ -343,7 +349,12 @@ export const placeSearchInputSchema = z.object({
   sessionToken: placeSessionSchema,
   /** 이 여행의 여행지 근처 결과를 먼저 보여 준다 */
   tripId: tripIdSchema.optional(),
+  /** region이면 도시·지역·나라만 (여행지 고르기) */
+  scope: z.enum(["any", "region"]).default("any"),
 });
+
+/** 좌표의 IANA 시간대 (모르면 null — 화면에서 직접 고른다) */
+export const timeZoneLookupSchema = z.object({ timeZone: z.string().nullable() });
 
 export const placeSuggestionSchema = z.object({
   placeId: z.string(),

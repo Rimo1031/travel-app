@@ -1,17 +1,18 @@
-import type { Trip, TripInput } from "@travel/shared";
+import type { Trip, TripInput, TripSummary } from "@travel/shared";
 import type { FamilyScope } from "../auth/index.ts";
 import { prisma } from "../db/index.ts";
 import { toDbDate, toTrip } from "./mapping.ts";
 
 // 모든 쿼리는 scope.familyId로 한정한다. 다른 가족의 여행 ID를 받으면 '없음'(null/false)으로 답한다.
 
-/** 가족의 여행 전체. 시작일이 늦은 순. */
-export async function listTrips(scope: FamilyScope): Promise<Trip[]> {
+/** 가족의 여행 전체(일정 개수 포함). 시작일이 늦은 순. */
+export async function listTrips(scope: FamilyScope): Promise<TripSummary[]> {
   const rows = await prisma.trip.findMany({
     where: { familyId: scope.familyId },
     orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
+    include: { _count: { select: { items: true } } },
   });
-  return rows.map(toTrip);
+  return rows.map(({ _count, ...row }) => ({ ...toTrip(row), itemCount: _count.items }));
 }
 
 export async function getTrip(scope: FamilyScope, tripId: string): Promise<Trip | null> {
@@ -31,8 +32,10 @@ export async function createTrip(scope: FamilyScope, input: TripInput): Promise<
 }
 
 /**
- * 여행 전체를 새 값으로 바꾼다. 기간이 줄어 범위 밖이 된 날짜의 일정은 같은 트랜잭션에서 삭제한다.
- * (삭제를 막는 확인은 화면에서 한다.)
+ * 여행 전체를 새 값으로 바꾼다. 같은 트랜잭션에서
+ * 1) 시작일이 바뀐 만큼 모든 일정의 날짜를 함께 옮기고 (n일차는 그대로 n일차)
+ * 2) 새 기간 밖으로 밀려난 일정(기간이 짧아져 없어진 일차)을 지운다.
+ * 지울지 확인은 화면에서 먼저 한다.
  */
 export async function updateTrip(
   scope: FamilyScope,
@@ -42,11 +45,15 @@ export async function updateTrip(
   return prisma.$transaction(async (tx) => {
     const found = await tx.trip.findFirst({
       where: { id: tripId, familyId: scope.familyId },
-      select: { id: true },
+      select: { id: true, startDate: true },
     });
     if (!found) return null;
 
     const data = tripData(input);
+    const shift = Math.round((data.startDate.getTime() - found.startDate.getTime()) / 86_400_000);
+    if (shift !== 0) {
+      await tx.$executeRaw`UPDATE "trip_item" SET "date" = "date" + ${shift}::int WHERE "trip_id" = ${found.id}`;
+    }
     const row = await tx.trip.update({ where: { id: found.id }, data });
     const removed = await tx.tripItem.deleteMany({
       where: {

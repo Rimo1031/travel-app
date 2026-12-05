@@ -4,18 +4,22 @@ import {
   placeSearchInputSchema,
   placeSearchResultSchema,
   placeSessionSchema,
+  timeZoneLookupSchema,
 } from "@travel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { authenticate, type ResolveUserId, scopeOf } from "../auth/index.ts";
 import type { PlacesClient } from "../places/index.ts";
 import { getTrip } from "../trips/index.ts";
+import type { WeatherClient } from "../weather/index.ts";
 
 // 장소 검색 (로그인 필요). 브라우저는 Google을 직접 부르지 않는다.
 
 export function placeRoutes(deps: {
   resolveUserId: ResolveUserId;
   places: PlacesClient | null;
+  /** 시간대 찾기에 쓴다 (Google Weather 응답의 timeZone) */
+  weather: WeatherClient | null;
 }): FastifyPluginAsyncZod {
   return async (app) => {
     app.addHook("preHandler", authenticate(deps.resolveUserId));
@@ -39,11 +43,29 @@ export function placeRoutes(deps: {
           input: req.body.input,
           sessionToken: req.body.sessionToken,
           near,
+          scope: req.body.scope,
         });
         return suggestions
           ? { available: true as const, suggestions }
           : { available: false as const, reason: "unavailable" as const };
       },
+    );
+
+    /** 좌표의 IANA 시간대. 새 여행의 여행지를 고르면 화면이 부른다. 모르면 null. */
+    app.get(
+      "/places/timezone",
+      {
+        schema: {
+          querystring: z.object({
+            lat: z.coerce.number().min(-90).max(90),
+            lng: z.coerce.number().min(-180).max(180),
+          }),
+          response: { 200: timeZoneLookupSchema, 401: apiErrorSchema },
+        },
+      },
+      async (req) => ({
+        timeZone: deps.weather ? await deps.weather.timeZone(req.query.lat, req.query.lng) : null,
+      }),
     );
 
     app.post(

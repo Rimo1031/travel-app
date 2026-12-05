@@ -71,28 +71,57 @@ describe("여행", () => {
       timeZone: "Asia/Seoul",
     });
     expect(await getTrip(scope, trip.id)).toEqual(trip);
-    expect(await listTrips(scope)).toEqual([trip]);
+    expect(await listTrips(scope)).toEqual([{ ...trip, itemCount: 0 }]);
+    await createItem(scope, trip.id, { date: "2027-03-01", title: "공항 도착" });
+    expect((await listTrips(scope))[0]?.itemCount).toBe(1);
   });
 
-  test("기간을 줄이면 범위 밖 날짜의 일정만 지워진다", async () => {
+  test("끝나는 날만 당기면 뒤 일차의 일정만 지워진다", async () => {
     const scope = await makeScope("kim");
     const trip = await createTrip(scope, jeju);
     for (const date of ["2027-03-01", "2027-03-02", "2027-03-03", "2027-03-04"]) {
       await createItem(scope, trip.id, { date, title: `일정 ${date}` });
     }
+    const result = await updateTrip(scope, trip.id, { ...jeju, endDate: "2027-03-02" });
+    expect(result?.removedItemCount).toBe(2);
+    expect(await titles(scope, trip.id)).toEqual([
+      "2027-03-01#0 일정 2027-03-01",
+      "2027-03-02#0 일정 2027-03-02",
+    ]);
+  });
 
+  test("시작일을 옮기면 일정이 n일차를 따라 옮겨지고, 짧아진 만큼 뒤 일차만 지워진다", async () => {
+    const scope = await makeScope("kim");
+    const trip = await createTrip(scope, jeju);
+    for (const [date, title] of [
+      ["2027-03-01", "1일차 A"],
+      ["2027-03-01", "1일차 B"],
+      ["2027-03-02", "2일차"],
+      ["2027-03-04", "4일차"],
+    ] as const) {
+      await createItem(scope, trip.id, { date, title });
+    }
+
+    // 한 주 미루고 하루 짧게: 3/1–3/4 → 3/8–3/10
     const result = await updateTrip(scope, trip.id, {
       ...jeju,
-      startDate: "2027-03-02",
-      endDate: "2027-03-03",
+      startDate: "2027-03-08",
+      endDate: "2027-03-10",
     });
-
-    expect(result?.removedItemCount).toBe(2);
-    expect(result?.trip).toMatchObject({ startDate: "2027-03-02", endDate: "2027-03-03" });
+    expect(result?.removedItemCount).toBe(1);
     expect(await titles(scope, trip.id)).toEqual([
-      "2027-03-02#0 일정 2027-03-02",
-      "2027-03-03#0 일정 2027-03-03",
+      "2027-03-08#0 1일차 A",
+      "2027-03-08#1 1일차 B",
+      "2027-03-09#0 2일차",
     ]);
+  });
+
+  test("시작일을 앞당겨도 n일차는 그대로", async () => {
+    const scope = await makeScope("kim");
+    const trip = await createTrip(scope, jeju);
+    await createItem(scope, trip.id, { date: "2027-03-03", title: "3일차" });
+    await updateTrip(scope, trip.id, { ...jeju, startDate: "2027-02-26", endDate: "2027-03-01" });
+    expect(await titles(scope, trip.id)).toEqual(["2027-02-28#0 3일차"]);
   });
 
   test("여행을 지우면 일정도 지워진다", async () => {

@@ -44,6 +44,8 @@ export type PlacesClient = {
     input: string;
     sessionToken: string;
     near?: { lat: number; lng: number } | null;
+    /** region이면 도시·지역·나라만 ("(regions)") */
+    scope?: "any" | "region";
   }): Promise<PlaceSuggestion[] | null>;
   /** name은 자동완성에서 고른 이름(화면이 넘긴다) */
   detail(p: { placeId: string; sessionToken: string; name: string }): Promise<PlaceDetail | null>;
@@ -63,7 +65,7 @@ export function createPlacesClient(options: {
   });
 
   return {
-    async autocomplete({ input, sessionToken, near }) {
+    async autocomplete({ input, sessionToken, near, scope = "any" }) {
       try {
         const res = await doFetch(`${BASE}/places:autocomplete`, {
           method: "POST",
@@ -74,6 +76,7 @@ export function createPlacesClient(options: {
             input,
             sessionToken,
             languageCode: "ko",
+            ...(scope === "region" ? { includedPrimaryTypes: ["(regions)"] } : {}),
             ...(near
               ? {
                   locationBias: {
