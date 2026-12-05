@@ -1,0 +1,166 @@
+import type { TripItem, TripItemInput, TripItemMove, TripItemPatch } from "@travel/shared";
+import type { FamilyScope } from "../auth/index.ts";
+import { prisma } from "../db/index.ts";
+import { TripsRuleError } from "./errors.ts";
+import { fromDbDate, toDbDate, toTripItem } from "./mapping.ts";
+
+// 일정 항목은 시각 없이 날짜 안의 position으로 정렬한다. 같은 날짜 안에서 0부터 차례로 둔다.
+// 모든 접근은 항목 → 여행 → scope.familyId로 한정한다.
+
+const itemOrder = [
+  { date: "asc" as const },
+  { position: "asc" as const },
+  { createdAt: "asc" as const },
+];
+
+/** 여행의 일정 항목. date를 주면 그날만. 여행이 없으면 null. */
+export async function listItems(
+  scope: FamilyScope,
+  tripId: string,
+  date?: string,
+): Promise<TripItem[] | null> {
+  const trip = await findTrip(scope, tripId);
+  if (!trip) return null;
+  const rows = await prisma.tripItem.findMany({
+    where: { tripId: trip.id, ...(date ? { date: toDbDate(date) } : {}) },
+    orderBy: itemOrder,
+  });
+  return rows.map(toTripItem);
+}
+
+/** 그날의 맨 뒤에 추가한다. 여행이 없으면 null. 날짜가 여행 기간 밖이면 TripsRuleError. */
+export async function createItem(
+  scope: FamilyScope,
+  tripId: string,
+  input: TripItemInput,
+): Promise<TripItem | null> {
+  return prisma.$transaction(async (tx) => {
+    const trip = await tx.trip.findFirst({ where: { id: tripId, familyId: scope.familyId } });
+    if (!trip) return null;
+    assertInTrip(trip, input.date);
+
+    const date = toDbDate(input.date);
+    const last = await tx.tripItem.aggregate({
+      where: { tripId: trip.id, date },
+      _max: { position: true },
+    });
+    const row = await tx.tripItem.create({
+      data: {
+        tripId: trip.id,
+        date,
+        position: (last._max.position ?? -1) + 1,
+        title: input.title,
+        category: input.category ?? null,
+        placeName: input.placeName ?? null,
+        address: input.address ?? null,
+        placeLat: input.placeLat ?? null,
+        placeLng: input.placeLng ?? null,
+        mapUrl: input.mapUrl ?? null,
+        memo: input.memo ?? null,
+        createdById: scope.userId,
+        updatedById: scope.userId,
+      },
+    });
+    return toTripItem(row);
+  });
+}
+
+/** 빠진 필드는 그대로 두고 고친다. 항목이 없으면 null. */
+export async function updateItem(
+  scope: FamilyScope,
+  itemId: string,
+  patch: TripItemPatch,
+): Promise<TripItem | null> {
+  return prisma.$transaction(async (tx) => {
+    const found = await tx.tripItem.findFirst({
+      where: { id: itemId, trip: { familyId: scope.familyId } },
+      select: { id: true },
+    });
+    if (!found) return null;
+    const row = await tx.tripItem.update({
+      where: { id: found.id },
+      data: { ...patch, updatedById: scope.userId },
+    });
+    return toTripItem(row);
+  });
+}
+
+/** 항목을 지운다. 없으면 false. 남은 항목의 순서 번호는 비어도 정렬에는 문제없다. */
+export async function deleteItem(scope: FamilyScope, itemId: string): Promise<boolean> {
+  const { count } = await prisma.tripItem.deleteMany({
+    where: { id: itemId, trip: { familyId: scope.familyId } },
+  });
+  return count > 0;
+}
+
+/**
+ * 항목을 move.date의 move.index번째로 옮긴다(다른 날로 옮기기 포함).
+ * 옮긴 날과 원래 날의 순서를 0부터 다시 매긴다. 옮긴 뒤 그날의 목록을 돌려준다. 항목이 없으면 null.
+ */
+export async function moveItem(
+  scope: FamilyScope,
+  itemId: string,
+  move: TripItemMove,
+): Promise<TripItem[] | null> {
+  return prisma.$transaction(async (tx) => {
+    const item = await tx.tripItem.findFirst({
+      where: { id: itemId, trip: { familyId: scope.familyId } },
+      include: { trip: true },
+    });
+    if (!item) return null;
+    assertInTrip(item.trip, move.date);
+
+    const fromDate = item.date;
+    const toDate = toDbDate(move.date);
+    const sameDay = fromDbDate(fromDate) === move.date;
+
+    const targetIds = (
+      await tx.tripItem.findMany({
+        where: { tripId: item.tripId, date: toDate, id: { not: item.id } },
+        orderBy: itemOrder,
+        select: { id: true },
+      })
+    ).map((r) => r.id);
+    targetIds.splice(Math.min(move.index, targetIds.length), 0, item.id);
+
+    for (const [position, id] of targetIds.entries()) {
+      await tx.tripItem.update({
+        where: { id },
+        data: id === item.id ? { date: toDate, position, updatedById: scope.userId } : { position },
+      });
+    }
+
+    if (!sameDay) {
+      const sourceIds = await tx.tripItem.findMany({
+        where: { tripId: item.tripId, date: fromDate },
+        orderBy: itemOrder,
+        select: { id: true },
+      });
+      for (const [position, { id }] of sourceIds.entries()) {
+        await tx.tripItem.update({ where: { id }, data: { position } });
+      }
+    }
+
+    const rows = await tx.tripItem.findMany({
+      where: { tripId: item.tripId, date: toDate },
+      orderBy: itemOrder,
+    });
+    return rows.map(toTripItem);
+  });
+}
+
+async function findTrip(scope: FamilyScope, tripId: string) {
+  return prisma.trip.findFirst({
+    where: { id: tripId, familyId: scope.familyId },
+    select: { id: true },
+  });
+}
+
+function assertInTrip(trip: { startDate: Date; endDate: Date }, date: string) {
+  if (date < fromDbDate(trip.startDate) || date > fromDbDate(trip.endDate)) {
+    throw new TripsRuleError(
+      "date_out_of_range",
+      `여행 기간(${fromDbDate(trip.startDate)}–${fromDbDate(trip.endDate)}) 밖의 날짜예요: ${date}`,
+    );
+  }
+}
