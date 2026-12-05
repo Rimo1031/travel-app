@@ -94,13 +94,6 @@ function MapCanvas({
       clickableIcons: false,
       gestureHandling: "cooperative",
     });
-    line.current = new libs.Polyline({
-      map: map.current,
-      geodesic: true,
-      strokeColor: PRIMARY,
-      strokeOpacity: 0.85,
-      strokeWeight: 3,
-    });
   }, [libs, center]);
 
   // 날짜·순서가 바뀌면 핀과 선을 다시 그리고 모두 보이게 맞춘다
@@ -128,7 +121,19 @@ function MapCanvas({
         marker.zIndex = 10;
       }
     }
-    line.current?.setPath(stops.map((s) => ({ lat: s.lat, lng: s.lng })));
+    // 선은 매번 새로 만든다 (setPath가 Google 스크립트 안에서 실패하는 경우가 있어 쓰지 않는다)
+    line.current?.setMap(null);
+    line.current =
+      stops.length > 1
+        ? new libs.Polyline({
+            map: m,
+            path: stops.map((s) => ({ lat: s.lat, lng: s.lng })),
+            geodesic: true,
+            strokeColor: PRIMARY,
+            strokeOpacity: 0.85,
+            strokeWeight: 3,
+          })
+        : null;
 
     if (stops.length === 1) {
       const only = stops[0] as MapStop;
