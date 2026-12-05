@@ -63,6 +63,15 @@ test("좌표는 위도·경도가 함께 있어야 한다", async () => {
   ).rejects.toThrow(/trip_destination_coords_check/);
 });
 
+test("여행 ID는 짧은 형식만 DB에 들어간다", async () => {
+  const family = await makeFamily();
+  const trip = await prisma.trip.create({ data: { ...baseTrip, familyId: family.id } });
+  expect(trip.id).toMatch(/^[A-Za-z0-9_-]{10}$/);
+  await expect(
+    prisma.trip.create({ data: { ...baseTrip, id: "not a short id", familyId: family.id } }),
+  ).rejects.toThrow(/trip_id_format_check/);
+});
+
 test("음수 순서는 거부한다", async () => {
   const family = await makeFamily();
   const trip = await prisma.trip.create({ data: { ...baseTrip, familyId: family.id } });

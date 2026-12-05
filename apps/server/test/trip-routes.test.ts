@@ -119,6 +119,24 @@ describe("여행·일정 API", () => {
     expect(items.json().items.map((i: { date: string }) => i.date)).toEqual(["2027-03-02"]);
   });
 
+  test("여행 ID는 URL용 짧은 무작위 문자열이고, UUID나 다른 형식은 400", async () => {
+    const kim = await makeUser("kim");
+    const h = as(kim.id);
+    const a = (
+      await app.inject({ method: "POST", url: "/api/trips", headers: h, payload: jeju })
+    ).json();
+    const b = (
+      await app.inject({ method: "POST", url: "/api/trips", headers: h, payload: jeju })
+    ).json();
+    expect(a.id).toMatch(/^[A-Za-z0-9_-]{10}$/);
+    expect(a.id).not.toBe(b.id);
+
+    for (const bad of ["3f2a9c1e-7b4d-4e8a-9f21-6c0d5e8b1a47", "short", "has%20space1"]) {
+      const res = await app.inject({ method: "GET", url: `/api/trips/${bad}`, headers: h });
+      expect(res.statusCode, bad).toBe(400);
+    }
+  });
+
   test("입력 검증: 기간 역전, 모르는 시간대, 기간 밖 날짜는 400", async () => {
     const kim = await makeUser("kim");
     const h = as(kim.id);

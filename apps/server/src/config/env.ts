@@ -20,6 +20,8 @@ const envSchema = z
      * production에서는 설정할 수 없다.
      */
     DEV_AUTH_USER_EMAIL: z.email().optional(),
+    /** OpenWeather API 키. 없으면 날씨 없이 동작한다. */
+    OPENWEATHER_API_KEY: z.string().min(1).optional(),
   })
   .refine((e) => !(e.NODE_ENV === "production" && e.DEV_AUTH_USER_EMAIL), {
     message: "DEV_AUTH_USER_EMAIL은 production에서 쓸 수 없습니다 (개발 전용 임시 로그인)",

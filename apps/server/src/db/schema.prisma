@@ -46,8 +46,9 @@ model AppUser {
 }
 
 /// 여행. 날짜는 여행지 현지 날짜(시각 없음).
+/// id는 URL에 그대로 쓰는 짧은 무작위 문자열(10자, A-Za-z0-9_-). 다른 테이블은 UUID.
 model Trip {
-  id              String        @id @default(uuid()) @db.Uuid
+  id              String        @id @default(nanoid(10))
   familyId        String        @map("family_id") @db.Uuid
   name            String
   startDate       DateTime      @map("start_date") @db.Date
@@ -83,7 +84,7 @@ enum ItemCategory {
 /// 일정 항목. 시각 없이 날짜 안의 순서(position)로만 정렬한다.
 model TripItem {
   id          String        @id @default(uuid()) @db.Uuid
-  tripId      String        @map("trip_id") @db.Uuid
+  tripId      String        @map("trip_id")
   /// 여행 기간 안의 날짜 (trips 모듈에서 검증)
   date        DateTime      @db.Date
   /// 그날 안의 순서. 작을수록 먼저.
@@ -138,7 +139,7 @@ enum ChatRole {
 /// AI 비서 대화. 여행별·사람별(1:1)로 쌓인다.
 model ChatMessage {
   id        String   @id @default(uuid()) @db.Uuid
-  tripId    String   @map("trip_id") @db.Uuid
+  tripId    String   @map("trip_id")
   userId    String   @map("user_id") @db.Uuid
   role      ChatRole
   content   String

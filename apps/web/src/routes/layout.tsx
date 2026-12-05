@@ -4,7 +4,7 @@ import { cn } from "../ui/cn.ts";
 
 const nav = [
   { to: "/", label: "홈", Icon: House, end: true },
-  { to: "/trips/example", label: "일정", Icon: CalendarDays, end: false },
+  { to: "/trips", label: "일정", Icon: CalendarDays, end: false },
   { to: "/chat", label: "AI 비서", Icon: MessageCircle, end: false },
 ];
 

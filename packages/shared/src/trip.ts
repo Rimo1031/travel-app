@@ -14,8 +14,12 @@ function coordsTogether(v: { lat?: number | null; lng?: number | null }) {
   return (v.lat == null) === (v.lng == null);
 }
 
+/** 여행 ID: URL에 그대로 쓰는 짧은 무작위 문자열 (10자, A-Za-z0-9_-) */
+export const tripIdSchema = z.string().regex(/^[A-Za-z0-9_-]{10}$/, "여행 ID 형식이 아니에요");
+export type TripId = z.infer<typeof tripIdSchema>;
+
 export const tripSchema = z.object({
-  id: z.uuid(),
+  id: tripIdSchema,
   name: z.string().min(1).max(100),
   startDate: z.iso.date(),
   endDate: z.iso.date(),
@@ -61,7 +65,7 @@ export type ItemCategory = z.infer<typeof itemCategorySchema>;
 
 export const tripItemSchema = z.object({
   id: z.uuid(),
-  tripId: z.uuid(),
+  tripId: tripIdSchema,
   date: z.iso.date(),
   position: z.int().min(0),
   title: z.string().min(1).max(200),
@@ -129,7 +133,7 @@ export type TripItemMove = z.infer<typeof tripItemMoveSchema>;
 export const chatRoleSchema = z.enum(["user", "assistant"]);
 export const chatMessageSchema = z.object({
   id: z.uuid(),
-  tripId: z.uuid(),
+  tripId: tripIdSchema,
   role: chatRoleSchema,
   content: z.string().min(1).max(8000),
   createdAt: z.iso.datetime(),
@@ -161,3 +165,111 @@ export const tripUpdateResultSchema = z.object({
 });
 export type TripUpdateResult = z.infer<typeof tripUpdateResultSchema>;
 export const tripItemListSchema = z.object({ items: z.array(tripItemSchema) });
+
+/* ── 메인 화면 ────────────────────────────────────────────────────── */
+
+/** 하루치 일정. dayIndex는 1부터(1일차). */
+export const homeDaySchema = z.object({
+  date: z.iso.date(),
+  dayIndex: z.int().min(1),
+  items: z.array(tripItemSchema),
+});
+export type HomeDay = z.infer<typeof homeDaySchema>;
+
+const homeTripSchema = tripSchema.pick({
+  id: true,
+  name: true,
+  startDate: true,
+  endDate: true,
+  destinationName: true,
+  timeZone: true,
+});
+
+/** 여행지 현지 시각과 한국과의 시차. 시차가 없으면 diffMinutes는 0. */
+const localClockSchema = z.object({
+  time: z.string().regex(/^\d{2}:\d{2}$/),
+  /** 현지 시각 - 한국 시각 (분). 일본 0, 파리(서머타임) -420 */
+  diffMinutes: z.int(),
+});
+export type LocalClock = z.infer<typeof localClockSchema>;
+
+/**
+ * 메인 화면. 서버가 여행지 현지 시각으로 판단한다.
+ * - in_trip.focus: 00–08시 today_preview, 08–20시 today, 20–24시 tomorrow_preview(마지막 날은 today)
+ * - upcoming.firstDayPreview: 출발 전날 20시 이후에만
+ */
+export const homeViewSchema = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("none") }),
+  z.object({
+    state: z.literal("upcoming"),
+    trip: homeTripSchema,
+    dDay: z.int().min(1),
+    nights: z.int().min(0),
+    emptyDays: z.int().min(0),
+    clock: localClockSchema,
+    firstDayPreview: homeDaySchema.nullable(),
+  }),
+  z.object({
+    state: z.literal("in_trip"),
+    trip: homeTripSchema,
+    dayCount: z.int().min(1),
+    clock: localClockSchema,
+    focus: z.enum(["today_preview", "today", "tomorrow_preview"]),
+    /** focus가 tomorrow_preview면 내일, 아니면 오늘 */
+    day: homeDaySchema,
+    /** 오늘 묵는 곳: 오늘의 숙소 일정, 없으면 그 전 가장 가까운 날의 숙소 */
+    stay: tripItemSchema.nullable(),
+  }),
+]);
+export type HomeView = z.infer<typeof homeViewSchema>;
+
+/* ── 날씨 ─────────────────────────────────────────────────────────── */
+
+export const weatherKindSchema = z.enum([
+  "clear",
+  "partly",
+  "cloudy",
+  "rain",
+  "snow",
+  "thunder",
+  "fog",
+]);
+export type WeatherKind = z.infer<typeof weatherKindSchema>;
+
+export const currentWeatherSchema = z.object({
+  kind: weatherKindSchema,
+  /** OpenWeather 설명(한국어), 예: "튼구름" */
+  description: z.string(),
+  tempC: z.number(),
+  feelsLikeC: z.number(),
+});
+export type CurrentWeather = z.infer<typeof currentWeatherSchema>;
+
+/** 여행지 현지 날짜 하루의 예보 (3시간 예보를 묶은 값) */
+export const dailyWeatherSchema = z.object({
+  date: z.iso.date(),
+  kind: weatherKindSchema,
+  description: z.string(),
+  highC: z.number(),
+  lowC: z.number(),
+  /** 그날 가장 높은 강수 확률 (0–1) */
+  pop: z.number().min(0).max(1),
+});
+export type DailyWeather = z.infer<typeof dailyWeatherSchema>;
+
+/**
+ * 여행지 날씨. available이 false면 이유와 함께 날씨 없이 그린다.
+ * daily는 여행 기간 중 예보가 있는 날만 (오늘부터 약 5일).
+ */
+export const tripWeatherSchema = z.discriminatedUnion("available", [
+  z.object({
+    available: z.literal(true),
+    current: currentWeatherSchema,
+    daily: z.array(dailyWeatherSchema),
+  }),
+  z.object({
+    available: z.literal(false),
+    reason: z.enum(["no_location", "not_configured", "unavailable"]),
+  }),
+]);
+export type TripWeather = z.infer<typeof tripWeatherSchema>;

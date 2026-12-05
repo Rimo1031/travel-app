@@ -4,7 +4,7 @@ import { disconnectDb, prisma } from "../db/index.ts";
 
 const DEMO_FAMILY_ID = "00000000-0000-4000-8000-000000000001";
 const DEMO_USER_ID = "00000000-0000-4000-8000-000000000002";
-const DEMO_TRIP_ID = "00000000-0000-4000-8000-000000000003";
+const DEMO_TRIP_NAME = "제주 가족여행 (샘플)";
 
 await prisma.family.upsert({
   where: { id: DEMO_FAMILY_ID },
@@ -24,15 +24,16 @@ await prisma.appUser.upsert({
   },
 });
 
-const existing = await prisma.trip.findUnique({ where: { id: DEMO_TRIP_ID } });
+const existing = await prisma.trip.findFirst({
+  where: { familyId: DEMO_FAMILY_ID, name: DEMO_TRIP_NAME },
+});
 if (!existing) {
   const day = (d: string) => new Date(`${d}T00:00:00.000Z`);
   await prisma.trip.create({
     data: {
-      id: DEMO_TRIP_ID,
       familyId: DEMO_FAMILY_ID,
       createdById: DEMO_USER_ID,
-      name: "제주 가족여행 (샘플)",
+      name: DEMO_TRIP_NAME,
       startDate: day("2027-03-01"),
       endDate: day("2027-03-04"),
       destinationName: "제주",

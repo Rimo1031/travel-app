@@ -1,0 +1,138 @@
+import type { TripInput } from "@travel/shared";
+import { afterAll, beforeEach, describe, expect, test } from "vitest";
+import { type FamilyScope, loadScope } from "../src/auth/index.ts";
+import { disconnectDb, prisma } from "../src/db/index.ts";
+import { createItem, createTrip, getHome } from "../src/trips/index.ts";
+
+beforeEach(async () => {
+  await prisma.$executeRaw`TRUNCATE TABLE "family" CASCADE`;
+});
+
+afterAll(async () => {
+  await disconnectDb();
+});
+
+async function makeScope(): Promise<FamilyScope> {
+  const family = await prisma.family.create({ data: { name: "김씨네" } });
+  const user = await prisma.appUser.create({
+    data: { familyId: family.id, cognitoSub: "sub", email: "a@example.com", displayName: "엄마" },
+  });
+  const scope = await loadScope(user.id);
+  if (!scope) throw new Error("no scope");
+  return scope;
+}
+
+const jeju: TripInput = {
+  name: "제주 가족여행",
+  startDate: "2027-03-01",
+  endDate: "2027-03-04",
+  destinationName: "제주",
+  timeZone: "Asia/Seoul",
+};
+
+/** 한국 시각으로 만든 순간 */
+const kst = (iso: string) => new Date(`${iso}+09:00`);
+
+async function seedJeju(scope: FamilyScope) {
+  const trip = await createTrip(scope, jeju);
+  const add = (date: string, title: string, category?: "stay" | "sight" | "meal") =>
+    createItem(scope, trip.id, { date, title, category });
+  await add("2027-03-01", "공항 도착");
+  await add("2027-03-01", "애월 해안 펜션", "stay");
+  await add("2027-03-02", "한림공원", "sight");
+  await add("2027-03-02", "협재 카페", "meal");
+  await add("2027-03-03", "우도", "sight");
+  return trip;
+}
+
+const titles = (day: { items: { title: string }[] }) => day.items.map((i) => i.title);
+
+test("여행이 없으면 none", async () => {
+  const scope = await makeScope();
+  expect(await getHome(scope, kst("2027-03-02T12:00:00"))).toEqual({ state: "none" });
+});
+
+describe("여행 전", () => {
+  test("D-day, 박 수, 일정 없는 날 수", async () => {
+    const scope = await makeScope();
+    await seedJeju(scope);
+    const home = await getHome(scope, kst("2027-02-22T10:00:00"));
+    expect(home).toMatchObject({ state: "upcoming", dDay: 7, nights: 3, emptyDays: 1 });
+    expect(home.state === "upcoming" && home.firstDayPreview).toBeNull();
+  });
+
+  test("출발 전날 20시 이후에는 첫날 미리보기", async () => {
+    const scope = await makeScope();
+    await seedJeju(scope);
+    const before = await getHome(scope, kst("2027-02-28T19:59:00"));
+    const after = await getHome(scope, kst("2027-02-28T20:00:00"));
+    expect(before.state === "upcoming" && before.firstDayPreview).toBeNull();
+    if (after.state !== "upcoming" || !after.firstDayPreview) throw new Error("no preview");
+    expect(after.firstDayPreview.dayIndex).toBe(1);
+    expect(titles(after.firstDayPreview)).toEqual(["공항 도착", "애월 해안 펜션"]);
+  });
+});
+
+describe("여행 중: 현지 시각으로 맨 위가 바뀐다", () => {
+  test.each([
+    ["07:59", "today_preview", 2, ["한림공원", "협재 카페"]],
+    ["08:00", "today", 2, ["한림공원", "협재 카페"]],
+    ["19:59", "today", 2, ["한림공원", "협재 카페"]],
+    ["20:00", "tomorrow_preview", 3, ["우도"]],
+  ] as const)("2일차 %s → %s", async (time, focus, dayIndex, expected) => {
+    const scope = await makeScope();
+    await seedJeju(scope);
+    const home = await getHome(scope, kst(`2027-03-02T${time}:00`));
+    if (home.state !== "in_trip") throw new Error(home.state);
+    expect(home.focus).toBe(focus);
+    expect(home.day.dayIndex).toBe(dayIndex);
+    expect(titles(home.day)).toEqual(expected);
+    expect(home).toMatchObject({ dayCount: 4, clock: { time, diffMinutes: 0 } });
+  });
+
+  test("마지막 날 20시 이후에는 오늘 일정 그대로", async () => {
+    const scope = await makeScope();
+    await seedJeju(scope);
+    const home = await getHome(scope, kst("2027-03-04T21:00:00"));
+    expect(home).toMatchObject({ state: "in_trip", focus: "today", day: { dayIndex: 4 } });
+  });
+
+  test("오늘 숙소가 없으면 그 전 가장 가까운 숙소", async () => {
+    const scope = await makeScope();
+    await seedJeju(scope);
+    const home = await getHome(scope, kst("2027-03-02T12:00:00"));
+    expect(home.state === "in_trip" && home.stay?.title).toBe("애월 해안 펜션");
+  });
+});
+
+describe("해외 여행", () => {
+  test("파리: 오늘·시간대·시차를 현지 기준으로", async () => {
+    const scope = await makeScope();
+    await createTrip(scope, {
+      ...jeju,
+      name: "파리",
+      destinationName: "파리",
+      timeZone: "Europe/Paris",
+    });
+    // 한국 3월 2일 06:00 = 파리 3월 1일 22:00 (CET, 한국보다 8시간 늦음) → 1일차 밤
+    const home = await getHome(scope, kst("2027-03-02T06:00:00"));
+    expect(home).toMatchObject({
+      state: "in_trip",
+      focus: "tomorrow_preview",
+      day: { dayIndex: 2 },
+      clock: { time: "22:00", diffMinutes: -480 },
+    });
+  });
+
+  test("한국은 이미 여행 첫날이어도 현지가 아직 전날이면 여행 전", async () => {
+    const scope = await makeScope();
+    await createTrip(scope, {
+      ...jeju,
+      name: "파리",
+      destinationName: "파리",
+      timeZone: "Europe/Paris",
+    });
+    const home = await getHome(scope, kst("2027-03-01T05:00:00")); // 파리 2월 28일 21:00
+    expect(home).toMatchObject({ state: "upcoming", dDay: 1, clock: { time: "21:00" } });
+  });
+});
