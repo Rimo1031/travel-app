@@ -11,3 +11,6 @@ allowBuilds:
   prisma: true
   # tsx가 쓰는 esbuild의 플랫폼 바이너리 검증.
   esbuild: true
+
+minimumReleaseAgeExclude:
+  - lucide-react@1.88.0

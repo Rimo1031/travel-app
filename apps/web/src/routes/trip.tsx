@@ -2,5 +2,9 @@ import { useParams } from "react-router";
 
 export function TripPage() {
   const { id } = useParams();
-  return <p className="text-slate-600">일정 {id} — 준비 중</p>;
+  return (
+    <main className="mx-auto max-w-3xl px-5 py-8 md:px-8">
+      <p className="text-body text-ink-3">일정 {id} — 준비 중</p>
+    </main>
+  );
 }

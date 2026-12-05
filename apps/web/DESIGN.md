@@ -1,0 +1,400 @@
+---
+name: 가족 여행
+description: 한 가족이 함께 고치는 여행 일정표와, 그 일정을 바꿔 주는 AI 비서
+colors:
+  bg: "#ffffff"
+  subtle: "#f3f5f7"
+  muted: "#e9ecef"
+  line: "#e5e8eb"
+  line-strong: "#d1d6db"
+  ink: "#191f28"
+  ink-2: "#4e5968"
+  ink-3: "#636d7b"
+  ink-disabled: "#b0b8c1"
+  primary: "#1c64e0"
+  primary-hover: "#1756c4"
+  primary-active: "#144bab"
+  primary-soft: "#eaf2fe"
+  primary-soft-hover: "#dbe8fd"
+  primary-ink: "#1550b8"
+  success: "#0f7a54"
+  success-soft: "#e6f6ef"
+  warning: "#a35200"
+  warning-soft: "#fff4e0"
+  danger: "#d92d20"
+  danger-hover: "#bf2418"
+  danger-ink: "#c8261b"
+  danger-soft: "#fdecea"
+  ai: "#5b3fd6"
+  ai-soft: "#f1edfd"
+typography:
+  display:
+    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Apple SD Gothic Neo, Noto Sans KR, sans-serif"
+    fontSize: "1.75rem"
+    fontWeight: 700
+    lineHeight: "2.25rem"
+    letterSpacing: "-0.02em"
+  headline:
+    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Apple SD Gothic Neo, Noto Sans KR, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 700
+    lineHeight: "2rem"
+    letterSpacing: "-0.02em"
+  title:
+    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Apple SD Gothic Neo, Noto Sans KR, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 700
+    lineHeight: "1.75rem"
+    letterSpacing: "-0.02em"
+  subtitle:
+    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Apple SD Gothic Neo, Noto Sans KR, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 600
+    lineHeight: "1.625rem"
+    letterSpacing: "-0.01em"
+  body:
+    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Apple SD Gothic Neo, Noto Sans KR, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: "1.5rem"
+    letterSpacing: "-0.01em"
+  label:
+    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Apple SD Gothic Neo, Noto Sans KR, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 500
+    lineHeight: "1.25rem"
+    letterSpacing: "-0.01em"
+  caption:
+    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Apple SD Gothic Neo, Noto Sans KR, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 400
+    lineHeight: "1.125rem"
+    letterSpacing: "-0.01em"
+  tabular:
+    fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Apple SD Gothic Neo, Noto Sans KR, sans-serif"
+    fontFeature: "tnum"
+    letterSpacing: "0em"
+rounded:
+  sm: "8px"
+  md: "12px"
+  lg: "16px"
+  xl: "20px"
+  full: "9999px"
+spacing:
+  stack-xs: "6px"
+  stack-sm: "12px"
+  row-y: "14px"
+  row-x: "16px"
+  panel: "20px"
+  panel-lg: "24px"
+  gutter-md: "32px"
+  section: "80px"
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.bg}"
+    typography: "{typography.label}"
+    rounded: "{rounded.md}"
+    padding: "0 16px"
+    height: "40px"
+  button-primary-hover:
+    backgroundColor: "{colors.primary-hover}"
+  button-primary-active:
+    backgroundColor: "{colors.primary-active}"
+  button-primary-disabled:
+    backgroundColor: "{colors.muted}"
+    textColor: "{colors.ink-disabled}"
+  button-secondary:
+    backgroundColor: "{colors.primary-soft}"
+    textColor: "{colors.primary-ink}"
+    rounded: "{rounded.md}"
+    height: "40px"
+  button-secondary-hover:
+    backgroundColor: "{colors.primary-soft-hover}"
+  button-ghost:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink-2}"
+    rounded: "{rounded.md}"
+    height: "40px"
+  button-ghost-hover:
+    backgroundColor: "{colors.subtle}"
+    textColor: "{colors.ink}"
+  button-danger:
+    backgroundColor: "{colors.danger}"
+    textColor: "{colors.bg}"
+    rounded: "{rounded.md}"
+    height: "40px"
+  button-danger-hover:
+    backgroundColor: "{colors.danger-hover}"
+  button-sm:
+    rounded: "{rounded.sm}"
+    padding: "0 12px"
+    height: "32px"
+  button-lg:
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    padding: "0 20px"
+    height: "48px"
+  input:
+    backgroundColor: "{colors.bg}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    padding: "0 14px"
+    height: "48px"
+  input-disabled:
+    backgroundColor: "{colors.subtle}"
+    textColor: "{colors.ink-disabled}"
+  badge-neutral:
+    backgroundColor: "{colors.subtle}"
+    textColor: "{colors.ink-2}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: "0 8px"
+    height: "24px"
+  badge-primary:
+    backgroundColor: "{colors.primary-soft}"
+    textColor: "{colors.primary-ink}"
+  badge-success:
+    backgroundColor: "{colors.success-soft}"
+    textColor: "{colors.success}"
+  badge-warning:
+    backgroundColor: "{colors.warning-soft}"
+    textColor: "{colors.warning}"
+  badge-danger:
+    backgroundColor: "{colors.danger-soft}"
+    textColor: "{colors.danger-ink}"
+  badge-ai:
+    backgroundColor: "{colors.ai-soft}"
+    textColor: "{colors.ai}"
+  notice-info:
+    backgroundColor: "{colors.primary-soft}"
+    textColor: "{colors.primary-ink}"
+    rounded: "{rounded.md}"
+    padding: "12px 16px"
+  notice-ai:
+    backgroundColor: "{colors.ai-soft}"
+    textColor: "{colors.ai}"
+    rounded: "{rounded.md}"
+    padding: "12px 16px"
+  day-tab:
+    backgroundColor: "{colors.subtle}"
+    textColor: "{colors.ink-2}"
+    rounded: "{rounded.md}"
+    padding: "8px 12px"
+    width: "64px"
+  day-tab-hover:
+    backgroundColor: "{colors.muted}"
+    textColor: "{colors.ink}"
+  day-tab-selected:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.bg}"
+  itinerary-row:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "14px 16px"
+  itinerary-row-hover:
+    backgroundColor: "{colors.subtle}"
+  itinerary-row-now:
+    backgroundColor: "{colors.primary-soft}"
+  itinerary-row-now-hover:
+    backgroundColor: "{colors.primary-soft-hover}"
+  itinerary-row-ai:
+    backgroundColor: "{colors.ai-soft}"
+  bubble-me:
+    backgroundColor: "{colors.primary-soft}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.xl}"
+    padding: "10px 16px"
+  bubble-assistant:
+    backgroundColor: "{colors.bg}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.xl}"
+    padding: "10px 16px"
+  change-summary:
+    backgroundColor: "{colors.bg}"
+    rounded: "{rounded.lg}"
+    padding: "16px"
+  nav-item:
+    textColor: "{colors.ink-2}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    padding: "6px 12px"
+  nav-item-active:
+    backgroundColor: "{colors.primary-soft}"
+    textColor: "{colors.primary-ink}"
+  tab-bar-item-active:
+    textColor: "{colors.primary}"
+    height: "64px"
+---
+
+# Design System: 가족 여행
+
+## Overview
+
+**Creative North Star: "조용한 일정표 (The Quiet Itinerary)"**
+
+카테고리 표준을 정공법으로 따르는 시스템이다. 흰 바탕과 차가운 회색 단계 위에 파랑 하나가 주요 동작·선택·'지금'을 가리키고, 나머지는 모두 물러선다. 장식이나 말장난 대신 여백, 정밀한 글자 크기 단계, 고정폭 숫자로 정리된 시각 열이 완성도를 만든다. 품질 기준은 토스, 트리플·마이리얼트립 수준이다.
+
+정보는 카드가 아니라 목록으로 놓인다. 하루 일정은 "시각 | 제목·장소·메모 | 상태 배지" 순서로 읽히는 평평한 행의 나열이고, 상태는 행의 옅은 틴트와 작은 배지로만 표시된다. 깊이는 대부분 회색 면(`subtle`)과 1px 선(`line`)의 층으로 표현하며, 그림자는 화면 위에 떠 있는 요소에만 붙는다.
+
+AI 비서가 만든 변화는 보라 계열 하나로 구분한다. 사용자가 눈으로 "무엇이 바뀌었는지"를 즉시 찾을 수 있도록, 보라는 AI가 관여한 내용에만 쓰인다.
+
+**Key Characteristics:**
+- 흰 바탕, 차가운 회색 중립 단계, 단일 파랑 포인트
+- 카드보다 목록, 시각이 앞서는 일정 행
+- Pretendard 한 서체, 시각·날짜는 고정폭 숫자
+- 12–16px 모서리, 평평한 면, 그림자는 떠 있는 요소에만
+- AI가 바꾼 것은 보라 틴트와 "AI 수정" 배지로 드러난다
+- Tailwind 기본 팔레트를 비워 토큰 밖의 색은 쓸 수 없다
+
+## Colors
+
+차가운 회색 위에 파랑 하나, 상태색 셋, AI 보라 하나. 각 색은 진한 글자색과 옅은 바탕색(`-soft`)의 짝으로 쓰인다.
+
+### Primary
+- **확신의 파랑 (Confident Blue)** (`primary`): 화면의 주요 동작 버튼, 선택된 날짜 탭, 모바일 하단 탭의 활성 항목, 포커스 링과 입력 캐럿. hover는 `primary-hover`, 눌림은 `primary-active`.
+- **새벽 하늘 틴트 (Dawn Tint)** (`primary-soft`): 지금 진행 중인 일정 행의 바탕, 보조 버튼, 상단 내비 활성 항목, 사용자 말풍선, info 안내. hover는 `primary-soft-hover`(텍스트 선택 영역과 입력 포커스 링에도 쓰인다).
+- **깊은 파랑 글자 (Deep Blue Ink)** (`primary-ink`): `primary-soft` 위에 놓이는 글자와 진행 중 행의 시각.
+
+### Tertiary
+- **비서의 보라 (Assistant Violet)** (`ai`): AI 비서 아바타, "AI 수정" 배지, ai 안내, 변경 내역의 '변경' 표식.
+- **라벤더 틴트 (Lavender Tint)** (`ai-soft`): AI가 바꾼 일정 행의 바탕과 위 요소들의 바탕.
+
+### 상태
+- **숲의 초록** (`success` / `success-soft`): '다음' 일정 배지, 변경 내역의 '추가'.
+- **호박색 주의** (`warning` / `warning-soft`): 예약 필요, 마감 임박 같은 주의 안내.
+- **신호 빨강** (`danger` / `danger-hover` / `danger-soft`): 삭제 버튼과 오류 안내의 바탕. 옅은 바탕 위 글자와 오류 문구는 `danger-ink`.
+
+### Neutral
+- **종이 흰색** (`bg`): 기본 바탕, 어시스턴트 말풍선, 입력칸, 떠 있는 카드.
+- **안개 회색** (`subtle`): 보조 면(AI 비서 패널), 선택되지 않은 날짜 탭, 중립 배지, 행·고스트 버튼의 hover.
+- **눌림 회색** (`muted`): 눌림, 스켈레톤, 비활성 버튼 바탕.
+- **머리카락 선** (`line`): 구분선, 컨테이너 테두리. **진한 선** (`line-strong`): 입력 hover 테두리, 스크롤바.
+- **먹색** (`ink`): 본문과 제목. **먹 2** (`ink-2`): 본문 보조, 필드 라벨, 고스트 버튼 글자. **먹 3** (`ink-3`): 장소, 시각 보조, 힌트, placeholder. **비활성 먹** (`ink-disabled`): 비활성 상태 글자에만.
+
+### Named Rules
+**The 파랑 하나 Rule.** `primary`는 주요 동작, 선택, '지금'에만 쓴다. 장식, 제목 강조, 링크 색칠에는 쓰지 않는다.
+
+**The 보라는 AI만 Rule.** `ai`와 `ai-soft`는 AI 비서가 만들거나 바꾼 것에만 쓴다. 사람의 편집이나 일반 강조에 보라를 쓰면 이 신호가 무너진다.
+
+**The 토큰 밖 금지 Rule.** `@theme`에서 `--color-*: initial`로 기본 팔레트를 비웠다. 새 색이 필요하면 `src/index.css`에 이름 있는 토큰으로 추가하고 이 문서에 역할을 적는다. 글자는 바탕 대비 4.5:1 이상(현재 짝들은 4.56–14.7:1).
+
+## Typography
+
+**Body Font:** Pretendard Variable (Apple SD Gothic Neo, Noto Sans KR, system-ui로 대체)
+
+**Character:** 한 서체로 모든 위계를 만든다. 위계는 크기보다 굵기(Bold 700 / SemiBold 600 / Medium 500 / Regular 400)와 색 단계(`ink` → `ink-3`)로 나뉜다. 본문 자간 -0.01em, 제목(h1–h3) -0.02em, `word-break: keep-all`로 한국어 어절을 끊지 않는다.
+
+### Hierarchy
+- **Display** (700, 28/36): 화면의 단 하나의 제목(페이지 h1).
+- **Headline** (700, 24/32): 큰 구획 제목.
+- **Title** (700, 20/28): 여행 이름 같은 패널 제목.
+- **Subtitle** (600, 18/26): 날짜 제목, 패널 헤더(AI 비서), 앱 이름(700), 빈 화면 제목.
+- **Body** (400, 16/24): 본문, 말풍선, 입력값, 일정 제목(600)과 시각(600).
+- **Label** (500–600, 14/20): 버튼, 필드 라벨, 장소·메모, 안내 문구.
+- **Caption** (400–600, 13/18): 배지, 힌트·오류 문구, 날짜 탭 보조 줄, 말풍선 시각.
+
+### Named Rules
+**The 고정폭 숫자 Rule.** 시각, 날짜, 기간, 숫자 상세는 `tabular`(tabular-nums, 자간 0)로 쓴다. 일정 행의 시각 열은 48px 폭으로 고정되어 세로로 줄이 맞는다.
+
+**The 시각 먼저 Rule.** 일정 행은 시각이 맨 앞에 온다. 시간이 정해지지 않은 항목도 자리를 비우지 않고 대시로 채워 열을 지킨다.
+
+## Layout
+
+- **컨테이너:** 본문 최대 폭 1152px(`max-w-6xl`), 좌우 여백 20px, md 이상 32px. 단일 목적 화면은 768px(`max-w-3xl`).
+- **셸:** 상단 56px 고정 헤더(흰색 95% + 배경 흐림, 아래 `line`). md 미만에서는 상단 내비를 숨기고 64px 하단 탭 바(아이콘 22px + caption 라벨, safe-area 여백 포함)로 바꾼다.
+- **일정 + 비서 조립:** lg(1024px) 이상에서 왼쪽 일정(가변), 오른쪽 AI 비서 패널(400px, `subtle` 바탕, 왼쪽 `line`)의 2열. 그 아래로는 위아래로 쌓인다. 바깥 컨테이너는 `rounded.xl` + `line` 테두리.
+- **리듬:** 일정 행 안쪽 14px/16px, 행 간격 4px, 패널 안쪽 20px(md 24px), 필드 라벨–입력 6px, 큰 구획 사이 80px + 위 `line` 구분선.
+- **밀도:** 터치 대상은 32px(sm) 이상, 주요 입력과 하단 고정 버튼은 48px.
+
+## Elevation & Depth
+
+평평함이 기본이다. 깊이는 흰 면과 `subtle` 면의 층, 1px `line`으로 만든다. 그림자는 화면 위에 떠 있는 요소에만 붙는다.
+
+### Shadow Vocabulary
+- **raised** (`box-shadow: 0 1px 2px rgb(25 31 40 / 0.04), 0 2px 8px rgb(25 31 40 / 0.06)`): 대화 흐름 위에 얹히는 카드(변경 내역).
+- **overlay** (`box-shadow: 0 4px 12px rgb(25 31 40 / 0.08), 0 16px 40px rgb(25 31 40 / 0.12)`): 팝오버, 바텀시트용으로 정의되어 있다. 아직 이를 쓰는 컴포넌트는 없다.
+
+### Named Rules
+**The 떠 있는 것만 Rule.** 목록 행, 입력칸, 탭, 버튼, 안내 문구는 그림자가 없다. 상태는 그림자가 아니라 틴트로 표시한다.
+
+## Shapes
+
+부드럽지만 둥글둥글하지 않은 모서리. 작은 요소일수록 작은 반경을 쓴다.
+
+- **sm (8px):** 배지, sm 버튼, 상단 내비 항목, 스켈레톤.
+- **md (12px):** 버튼, 입력, 일정 행, 날짜 탭, 안내 문구.
+- **lg (16px):** 떠 있는 카드(변경 내역), 빈 화면 아이콘 타일.
+- **xl (20px):** 말풍선, 채팅 입력창, 큰 조립 컨테이너. 말풍선은 말하는 쪽 아래 모서리만 sm으로 접는다(사용자 오른쪽 아래, 비서 왼쪽 아래).
+- **full:** AI 아바타(32px), 변경 내역 표식(20px).
+
+테두리는 1px `line` 하나뿐이다. 아이콘은 lucide 선 아이콘(버튼 16/18/20px, 행 안 12–14px)을 쓴다.
+
+## Components
+
+### Buttons
+차분하고 단단하다. 누르면 살짝(0.98) 줄어든다.
+- **Shape:** md 12px(sm 크기는 8px). 높이 sm 32 / md 40 / lg 48px, 글자 label(lg는 body), SemiBold.
+- **Primary:** `primary` 바탕, 흰 글자. 영역마다 하나: 일정 목록 헤더의 '일정 추가', 모바일 하단 고정 '저장'(lg, 전체 폭).
+- **Secondary:** `primary-soft` 바탕 + `primary-ink` 글자. 빈 화면 안의 추가, '일정에서 보기'.
+- **Ghost:** 투명 바탕 + `ink-2`, hover 시 `subtle`. 취소, 되돌리기, 다시 시도.
+- **Danger:** `danger` 바탕 + 흰 글자. 삭제에만.
+- **Hover / Focus:** 배경색 전환 150ms `ease-out-expo`. 포커스는 전역 2px `primary` 외곽선(2px 띄움). 비활성은 `muted` 바탕 + `ink-disabled`. 로딩은 아이콘 자리에 회전 스피너, `aria-busy`.
+- **Icon Button:** 정사각(32/40/48), 기본 ghost, 라벨은 필수(`aria-label` + title).
+
+### Badges
+- **Style:** 24px 높이, sm 모서리, caption SemiBold, 옅은 바탕 + 진한 같은 계열 글자. 아이콘이 있으면 12px.
+- **용도:** 일정 상태(완료 neutral / 진행 중 primary / 다음 success), 'AI 수정' ai, 예약 필요 warning, 취소됨 danger.
+
+### Inputs / Fields
+- **Style:** 흰 바탕, 1px `line` 테두리, md 모서리, 높이 48px, 좌우 14px, body 글자. 라벨은 항상 위(label Medium `ink-2`), 선택 항목은 "(선택)", 힌트·오류는 아래 caption.
+- **Focus:** 테두리 `primary` + 3px `primary-soft-hover` 링. hover 시 테두리 `line-strong`.
+- **Error / Disabled:** 오류는 테두리 `danger`, 문구 `danger-ink`(무엇이 틀렸고 어떻게 고치는지). 비활성은 `subtle` 바탕 + `ink-disabled`.
+- **Select:** 같은 모양에 오른쪽 18px 아래 화살표(`ink-3`).
+- **알려진 결함:** 쉬는 상태의 테두리 `line`은 흰 바탕 대비 1.23:1로, 컨트롤 경계에 필요한 3:1(WCAG 1.4.11)에 못 미친다. 이 값은 규칙이 아니라 고칠 대상이다. 새 컨트롤에 그대로 따라 쓰지 않는다.
+
+### Navigation
+- **상단(md 이상):** 앱 이름(subtitle Bold) 왼쪽, 내비 항목 오른쪽. 항목은 label SemiBold `ink-2`, hover `subtle`, 활성은 `primary-soft` + `primary-ink`.
+- **하단 탭 바(md 미만):** 3칸, 높이 64px, 위 `line`. 비활성 `ink-3`, 활성 `primary`(글자와 아이콘).
+
+### Day Tabs (signature)
+날짜를 고르는 가로 스크롤 탭. 각 탭은 최소 64px 폭, 두 줄(label SemiBold "1일차" + caption tabular "3.1 월"). 선택되지 않은 탭은 `subtle` 바탕 + `ink-2`(hover `muted`), **선택된 탭은 `primary` 바탕 + 흰 글자, 보조 줄은 `primary-soft`**. 좌우 화살표·Home·End 키로 이동한다.
+
+### Itinerary Row (signature)
+하루 일정의 한 줄. 시각(48px, body SemiBold tabular) | 제목(body SemiBold) · 장소(label `ink-3`, 14px 핀 아이콘) · 메모(label `ink-2`) | 오른쪽 배지 열. 행 전체가 버튼이며 md 모서리, 안쪽 14/16px, hover `subtle`.
+- **진행 중:** `primary-soft` 바탕, 시각 `primary-ink`, '진행 중' 배지, `aria-current="step"`.
+- **AI가 바꾼 행:** `ai-soft` 바탕 + 'AI 수정' 배지(반짝이 아이콘). 진행 중과 겹치면 진행 중 틴트가 이기고 배지만 남는다.
+- **완료:** 시각과 제목이 `ink-3`, '완료' 배지.
+- 로딩은 같은 행 모양의 스켈레톤(1.4s 맥박)으로 보여 준다.
+
+### Chat (signature)
+- **말풍선:** 최대 80% 폭, xl 모서리, body 글자, 안쪽 10/16px. 사용자는 오른쪽 `primary-soft` 바탕 + `ink`. AI 비서는 왼쪽 흰 바탕 + `line` 테두리, 앞에 32px 원형 `ai-soft` 아바타(반짝이 아이콘). 아래에 caption tabular 시각.
+- **변경 내역 카드:** 흰 바탕, `line` 테두리, lg 모서리, raised 그림자, 안쪽 16px. 항목마다 20px 원형 표식(추가 success / 변경 ai / 삭제 danger, 삭제는 취소선 `ink-3`)과 tabular 상세("18:00 → 19:00"). 아래에 '일정에서 보기'(secondary sm) + '되돌리기'(ghost sm).
+- **입력창:** xl 모서리, `line` 테두리, 내용 따라 늘어나는 textarea(최대 128px) + 오른쪽 primary 보내기 아이콘 버튼. 포커스 시 필드와 같은 테두리 + 링.
+
+### Notices · Empty State
+- **Notice:** 화면 안에 놓이는 안내. md 모서리, 안쪽 12/16px, 20px 아이콘 + label SemiBold 제목 + label 본문, 필요하면 오른쪽에 버튼. 톤은 info(primary-soft) / success / warning / danger(`role="alert"`) / ai(ai-soft, 반짝이 아이콘).
+- **Empty State:** 가운데 정렬, 48px `subtle` 아이콘 타일(lg 모서리), subtitle 제목, 32ch label 설명(채우는 방법을 알려 준다), 그 아래 버튼.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** 색은 `src/index.css`의 토큰 이름(`bg-subtle`, `text-ink-3`, `bg-primary-soft`)으로만 쓴다.
+- **Do** 일정은 카드 묶음이 아니라 평평한 행 목록으로, 시각을 맨 앞에 tabular로 둔다.
+- **Do** 상태는 옅은 틴트(`primary-soft`, `ai-soft`)와 배지로 표시한다.
+- **Do** AI가 바꾼 것은 `ai-soft` 틴트, 'AI 수정' 배지, 변경 내역 카드로 무엇이 바뀌었는지 보이게 한다.
+- **Do** 영역마다 primary 버튼은 하나로 둔다. 나머지는 secondary나 ghost.
+- **Do** 필드 라벨은 항상 입력칸 위에 보이게 두고, 오류 문구는 고치는 방법까지 말한다.
+- **Do** 안내와 오류는 화면 안의 Notice로 보여 준다.
+
+### Don't:
+- **Don't** Tailwind 기본 팔레트(slate, sky, gray 등)나 임의의 hex를 쓰지 않는다. 기본 팔레트는 비워져 있다.
+- **Don't** `primary` 파랑을 장식, 제목, 일반 강조에 쓰지 않는다.
+- **Don't** 보라(`ai`, `ai-soft`)를 AI와 관계없는 내용에 쓰지 않는다.
+- **Don't** 목록 행, 입력칸, 탭, 버튼에 그림자를 넣지 않는다. 그림자는 raised/overlay 두 가지뿐이다.
+- **Don't** 두 번째 서체를 들이지 않는다. 위계는 Pretendard의 굵기와 색 단계로 만든다.
+- **Don't** 안내나 오류를 모달로 띄우지 않는다.

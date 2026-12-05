@@ -1,0 +1,531 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T11:34:38+00:00",
+  "title": "Design System: 가족 여행",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "확신의 파랑 (Confident Blue)",
+        "canonical": "#1c64e0",
+        "oklch": "oklch(53.7% 0.202 260.8)",
+        "tonalRamp": [
+          "#00062b",
+          "#001e58",
+          "#08398b",
+          "#1755c1",
+          "#3477eb",
+          "#659dfe",
+          "#9dc8ff",
+          "#d1f0ff"
+        ]
+      },
+      "primary-soft": {
+        "role": "primary",
+        "displayName": "새벽 하늘 틴트 (Dawn Tint)",
+        "canonical": "#eaf2fe",
+        "oklch": "oklch(95.9% 0.018 258.4)",
+        "tonalRamp": [
+          "#090b0e",
+          "#212429",
+          "#3c4047",
+          "#585e67",
+          "#777e88",
+          "#999fa7",
+          "#c3c8ce",
+          "#eceff3"
+        ]
+      },
+      "primary-ink": {
+        "role": "primary",
+        "displayName": "깊은 파랑 글자 (Deep Blue Ink)",
+        "canonical": "#1550b8",
+        "oklch": "oklch(46.2% 0.175 261.0)",
+        "tonalRamp": [
+          "#000827",
+          "#052052",
+          "#143b81",
+          "#2558b4",
+          "#4179dd",
+          "#6e9ef2",
+          "#a3c8ff",
+          "#d6f0ff"
+        ]
+      },
+      "ai": {
+        "role": "tertiary",
+        "displayName": "비서의 보라 (Assistant Violet)",
+        "canonical": "#5b3fd6",
+        "oklch": "oklch(49.6% 0.217 283.6)",
+        "tonalRamp": [
+          "#0a012c",
+          "#21125a",
+          "#3b298d",
+          "#5641c4",
+          "#7362f0",
+          "#938dff",
+          "#bdbcff",
+          "#e6e8ff"
+        ]
+      },
+      "ai-soft": {
+        "role": "tertiary",
+        "displayName": "라벤더 틴트 (Lavender Tint)",
+        "canonical": "#f1edfd",
+        "oklch": "oklch(95.4% 0.022 297.4)",
+        "tonalRamp": [
+          "#0b0a0e",
+          "#252329",
+          "#403e47",
+          "#5f5b67",
+          "#7e7b88",
+          "#9f9ca8",
+          "#c8c6ce",
+          "#efedf3"
+        ]
+      },
+      "success": {
+        "role": "status",
+        "displayName": "숲의 초록",
+        "canonical": "#0f7a54",
+        "oklch": "oklch(51.4% 0.108 162.2)",
+        "tonalRamp": [
+          "#001006",
+          "#002d1b",
+          "#054c33",
+          "#176e4d",
+          "#3a906b",
+          "#6daf8f",
+          "#a4d4bb",
+          "#d7f8e6"
+        ]
+      },
+      "warning": {
+        "role": "status",
+        "displayName": "호박색 주의",
+        "canonical": "#a35200",
+        "oklch": "oklch(52.8% 0.131 54.6)",
+        "tonalRamp": [
+          "#1a0400",
+          "#3d1800",
+          "#642f00",
+          "#8e4805",
+          "#b4672b",
+          "#cf8d60",
+          "#eebb9a",
+          "#ffe6cf"
+        ]
+      },
+      "danger": {
+        "role": "status",
+        "displayName": "신호 빨강",
+        "canonical": "#d92d20",
+        "oklch": "oklch(57.6% 0.209 29.5)",
+        "tonalRamp": [
+          "#240000",
+          "#4e0000",
+          "#7c0200",
+          "#ae150c",
+          "#d93c2e",
+          "#f27261",
+          "#ffa99a",
+          "#ffdbd0"
+        ]
+      },
+      "danger-ink": {
+        "role": "status",
+        "displayName": "신호 빨강 글자",
+        "canonical": "#c8261b",
+        "oklch": "oklch(54.0% 0.198 29.3)",
+        "tonalRamp": [
+          "#230000",
+          "#4c0000",
+          "#7a0b06",
+          "#ab1e15",
+          "#d54234",
+          "#ee7565",
+          "#ffab9d",
+          "#ffdcd1"
+        ]
+      },
+      "bg": {
+        "role": "neutral",
+        "displayName": "종이 흰색",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#404040",
+          "#5d5d5d",
+          "#7d7d7d",
+          "#9e9e9e",
+          "#c7c7c7",
+          "#eeeeee"
+        ]
+      },
+      "subtle": {
+        "role": "neutral",
+        "displayName": "안개 회색",
+        "canonical": "#f3f5f7",
+        "oklch": "oklch(96.9% 0.003 247.9)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#232425",
+          "#3f4041",
+          "#5c5e5f",
+          "#7c7d7f",
+          "#9d9ea0",
+          "#c6c7c8",
+          "#eeeeef"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "눌림 회색",
+        "canonical": "#e9ecef",
+        "oklch": "oklch(94.2% 0.005 247.9)",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#232425",
+          "#3e4042",
+          "#5c5e60",
+          "#7b7d80",
+          "#9c9fa1",
+          "#c6c7c9",
+          "#edeef0"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "머리카락 선",
+        "canonical": "#e5e8eb",
+        "oklch": "oklch(93.0% 0.005 247.9)",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#232425",
+          "#3e4042",
+          "#5c5e60",
+          "#7b7d80",
+          "#9c9fa1",
+          "#c6c7c9",
+          "#edeef0"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "진한 선",
+        "canonical": "#d1d6db",
+        "oklch": "oklch(87.4% 0.009 247.9)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#222426",
+          "#3d4043",
+          "#5a5e62",
+          "#797e82",
+          "#9b9fa2",
+          "#c5c8ca",
+          "#edeff1"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "먹색",
+        "canonical": "#191f28",
+        "oklch": "oklch(23.7% 0.020 258.4)",
+        "tonalRamp": [
+          "#090b0e",
+          "#212429",
+          "#3b4047",
+          "#585e68",
+          "#777e88",
+          "#999fa8",
+          "#c3c8cf",
+          "#ebeff4"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "먹 2",
+        "canonical": "#4e5968",
+        "oklch": "oklch(46.0% 0.028 256.2)",
+        "tonalRamp": [
+          "#080b10",
+          "#1f242c",
+          "#39404b",
+          "#555e6c",
+          "#737e8d",
+          "#969fac",
+          "#c1c8d2",
+          "#eaeff6"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "먹 3",
+        "canonical": "#636d7b",
+        "oklch": "oklch(53.1% 0.025 256.8)",
+        "tonalRamp": [
+          "#090b0f",
+          "#20242b",
+          "#3a4049",
+          "#565e6b",
+          "#747e8c",
+          "#979fab",
+          "#c1c8d1",
+          "#eaeff5"
+        ]
+      },
+      "ink-disabled": {
+        "role": "neutral",
+        "displayName": "비활성 먹",
+        "canonical": "#b0b8c1",
+        "oklch": "oklch(77.9% 0.016 251.2)",
+        "tonalRamp": [
+          "#090b0e",
+          "#212428",
+          "#3b4046",
+          "#585e65",
+          "#777e86",
+          "#999fa6",
+          "#c3c8cd",
+          "#eceff2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "페이지의 단 하나의 제목."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "큰 구획 제목."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "여행 이름 같은 패널 제목."
+      },
+      "subtitle": {
+        "displayName": "Subtitle",
+        "purpose": "날짜 제목, 패널 헤더, 앱 이름, 빈 화면 제목."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "본문, 말풍선, 입력값, 일정 제목·시각."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "버튼, 필드 라벨, 장소·메모, 안내 문구."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "배지, 힌트·오류, 탭 보조 줄, 말풍선 시각."
+      },
+      "tabular": {
+        "displayName": "Tabular",
+        "purpose": "시각·날짜·기간·숫자 상세. tabular-nums, 자간 0."
+      }
+    },
+    "shadows": [
+      {
+        "name": "raised",
+        "value": "0 1px 2px rgb(25 31 40 / 0.04), 0 2px 8px rgb(25 31 40 / 0.06)",
+        "purpose": "대화 위에 얹히는 카드(변경 내역)."
+      },
+      {
+        "name": "overlay",
+        "value": "0 4px 12px rgb(25 31 40 / 0.08), 0 16px 40px rgb(25 31 40 / 0.12)",
+        "purpose": "팝오버, 바텀시트용. 아직 이를 쓰는 컴포넌트는 없다."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "버튼 배경·변형 전환(150ms)."
+      },
+      {
+        "name": "duration-state",
+        "value": "150ms",
+        "purpose": "hover·선택·포커스 색 전환 공통."
+      },
+      {
+        "name": "press-scale",
+        "value": "scale(0.98)",
+        "purpose": "버튼 눌림."
+      },
+      {
+        "name": "skeleton",
+        "value": "skeleton 1.4s ease-in-out infinite (opacity 1 → 0.55)",
+        "purpose": "로딩 스켈레톤 맥박."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation/transition 0.01ms",
+        "purpose": "prefers-reduced-motion에서 모든 움직임 정지."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ],
+    "focus": {
+      "value": "outline: 2px solid var(--color-primary); outline-offset: 2px",
+      "fieldFocus": "border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-soft-hover)"
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "영역의 주요 동작 하나(일정 추가, 저장).",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg>일정 추가</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 16px;border:0;border-radius:12px;font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;font-size:0.875rem;line-height:1.25rem;font-weight:600;letter-spacing:-0.01em;cursor:pointer;transition:background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),color 150ms cubic-bezier(0.16, 1, 0.3, 1),transform 150ms cubic-bezier(0.16, 1, 0.3, 1);background:var(--color-primary, #1c64e0);color:#fff;}.ds-btn-primary:hover{background:var(--color-primary-hover, #1756c4);}.ds-btn-primary:active{background:var(--color-primary-active, #144bab);transform:scale(0.98);}.ds-btn-primary:focus-visible{outline:2px solid var(--color-primary, #1c64e0);outline-offset:2px;}.ds-btn-primary:disabled{background:var(--color-muted, #e9ecef);color:var(--color-ink-disabled, #b0b8c1);pointer-events:none;}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "보조 동작(일정에서 보기, 빈 화면의 추가).",
+      "html": "<button class=\"ds-btn-secondary\">일정에서 보기</button>",
+      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 16px;border:0;border-radius:12px;font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;font-size:0.875rem;line-height:1.25rem;font-weight:600;letter-spacing:-0.01em;cursor:pointer;transition:background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),color 150ms cubic-bezier(0.16, 1, 0.3, 1),transform 150ms cubic-bezier(0.16, 1, 0.3, 1);background:var(--color-primary-soft, #eaf2fe);color:var(--color-primary-ink, #1550b8);}.ds-btn-secondary:hover{background:var(--color-primary-soft-hover, #dbe8fd);}.ds-btn-secondary:active{transform:scale(0.98);}.ds-btn-secondary:focus-visible{outline:2px solid var(--color-primary, #1c64e0);outline-offset:2px;}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "취소, 되돌리기, 다시 시도.",
+      "html": "<button class=\"ds-btn-ghost\">되돌리기</button>",
+      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 16px;border:0;border-radius:12px;font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;font-size:0.875rem;line-height:1.25rem;font-weight:600;letter-spacing:-0.01em;cursor:pointer;transition:background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),color 150ms cubic-bezier(0.16, 1, 0.3, 1),transform 150ms cubic-bezier(0.16, 1, 0.3, 1);background:transparent;color:var(--color-ink-2, #4e5968);}.ds-btn-ghost:hover{background:var(--color-subtle, #f3f5f7);color:var(--color-ink, #191f28);}.ds-btn-ghost:active{background:var(--color-muted, #e9ecef);transform:scale(0.98);}.ds-btn-ghost:focus-visible{outline:2px solid var(--color-primary, #1c64e0);outline-offset:2px;}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "라벨은 항상 위, 힌트·오류는 아래. 쉬는 상태 테두리 대비는 알려진 결함.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-field-label\" for=\"ds-f1\">일정 이름</label><input class=\"ds-input\" id=\"ds-f1\" placeholder=\"예: 한림공원\"><p class=\"ds-field-hint\">지도 검색에 그대로 씁니다.</p></div>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;max-width:320px;}.ds-field-label{font-size:0.875rem;line-height:1.25rem;font-weight:500;color:var(--color-ink-2, #4e5968);}.ds-input{height:48px;padding:0 14px;border:1px solid var(--color-line, #e5e8eb);border-radius:12px;background:var(--color-bg, #ffffff);color:var(--color-ink, #191f28);font:inherit;font-size:1rem;caret-color:var(--color-primary, #1c64e0);transition:border-color 150ms,box-shadow 150ms;}.ds-input::placeholder{color:var(--color-ink-3, #636d7b);}.ds-input:hover{border-color:var(--color-line-strong, #d1d6db);}.ds-input:focus{outline:none;border-color:var(--color-primary, #1c64e0);box-shadow:0 0 0 3px var(--color-primary-soft-hover, #dbe8fd);}.ds-field-hint{margin:0;font-size:0.8125rem;line-height:1.125rem;color:var(--color-ink-3, #636d7b);}"
+    },
+    {
+      "name": "Top Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "md 이상 상단 내비. md 미만은 64px 하단 탭 바.",
+      "html": "<nav class=\"ds-nav\"><span class=\"ds-nav-brand\">가족 여행</span><span class=\"ds-nav-links\"><a class=\"ds-nav-item\" href=\"#\">홈</a><a class=\"ds-nav-item is-active\" href=\"#\" aria-current=\"page\">일정</a><a class=\"ds-nav-item\" href=\"#\">AI 비서</a></span></nav>",
+      "css": ".ds-nav{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 20px;border-bottom:1px solid var(--color-line, #e5e8eb);background:var(--color-bg, #ffffff);font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;}.ds-nav-brand{font-size:1.125rem;font-weight:700;color:var(--color-ink, #191f28);}.ds-nav-links{display:flex;gap:4px;}.ds-nav-item{padding:6px 12px;border-radius:8px;font-size:0.875rem;font-weight:600;color:var(--color-ink-2, #4e5968);text-decoration:none;transition:background-color 150ms,color 150ms;}.ds-nav-item:hover{background:var(--color-subtle, #f3f5f7);color:var(--color-ink, #191f28);}.ds-nav-item.is-active{background:var(--color-primary-soft, #eaf2fe);color:var(--color-primary-ink, #1550b8);}.ds-nav-item:focus-visible{outline:2px solid var(--color-primary, #1c64e0);outline-offset:2px;}"
+    },
+    {
+      "name": "Badges",
+      "kind": "chip",
+      "refersTo": "badge-neutral",
+      "description": "일정 상태와 AI 수정 여부.",
+      "html": "<div class=\"ds-badges\"><span class=\"ds-badge ds-badge-neutral\">완료</span><span class=\"ds-badge ds-badge-primary\">진행 중</span><span class=\"ds-badge ds-badge-success\">다음</span><span class=\"ds-badge ds-badge-ai\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/></svg>AI 수정</span><span class=\"ds-badge ds-badge-warning\">예약 필요</span></div>",
+      "css": ".ds-badges{display:flex;flex-wrap:wrap;gap:8px;}.ds-badge{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:8px;font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;font-size:0.8125rem;line-height:1.125rem;font-weight:600;white-space:nowrap;}.ds-badge-neutral{background:var(--color-subtle, #f3f5f7);color:var(--color-ink-2, #4e5968);}.ds-badge-primary{background:var(--color-primary-soft, #eaf2fe);color:var(--color-primary-ink, #1550b8);}.ds-badge-success{background:var(--color-success-soft, #e6f6ef);color:var(--color-success, #0f7a54);}.ds-badge-ai{background:var(--color-ai-soft, #f1edfd);color:var(--color-ai, #5b3fd6);}.ds-badge-warning{background:var(--color-warning-soft, #fff4e0);color:var(--color-warning, #a35200);}"
+    },
+    {
+      "name": "Day Tabs",
+      "kind": "custom",
+      "refersTo": "day-tab-selected",
+      "description": "날짜 선택 탭. 선택된 탭은 primary 바탕.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\"><span class=\"ds-tab-l\">1일차</span><span class=\"ds-tab-s\">3.1 월</span></button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"true\"><span class=\"ds-tab-l\">2일차</span><span class=\"ds-tab-s\">3.2 화</span></button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\"><span class=\"ds-tab-l\">3일차</span><span class=\"ds-tab-s\">3.3 수</span></button></div>",
+      "css": ".ds-tabs{display:flex;gap:6px;font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;}.ds-tab{display:flex;flex-direction:column;align-items:center;min-width:64px;padding:8px 12px;border:0;border-radius:12px;background:var(--color-subtle, #f3f5f7);color:var(--color-ink-2, #4e5968);cursor:pointer;transition:background-color 150ms,color 150ms;}.ds-tab:hover{background:var(--color-muted, #e9ecef);color:var(--color-ink, #191f28);}.ds-tab:focus-visible{outline:2px solid var(--color-primary, #1c64e0);outline-offset:2px;}.ds-tab-l{font-size:0.875rem;line-height:1.25rem;font-weight:600;}.ds-tab-s{font-size:0.8125rem;line-height:1.125rem;font-variant-numeric:tabular-nums;color:var(--color-ink-3, #636d7b);}.ds-tab[aria-selected=true]{background:var(--color-primary, #1c64e0);color:#fff;}.ds-tab[aria-selected=true] .ds-tab-s{color:var(--color-primary-soft, #eaf2fe);}"
+    },
+    {
+      "name": "Itinerary Rows",
+      "kind": "custom",
+      "refersTo": "itinerary-row-now",
+      "description": "시각 | 제목·장소 | 배지. 진행 중은 primary-soft, AI가 바꾼 행은 ai-soft.",
+      "html": "<ol class=\"ds-rows\"><li><button class=\"ds-row is-done\"><span class=\"ds-row-t\">08:30</span><span class=\"ds-row-b\"><span class=\"ds-row-title\">아침 · 전복죽</span></span><span class=\"ds-badge ds-badge-neutral\">완료</span></button></li><li><button class=\"ds-row is-now\" aria-current=\"step\"><span class=\"ds-row-t\">10:00</span><span class=\"ds-row-b\"><span class=\"ds-row-title\">한림공원</span><span class=\"ds-row-place\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/></svg>제주시 한림읍 한림로 300</span></span><span class=\"ds-badge ds-badge-primary\">진행 중</span></button></li><li><button class=\"ds-row is-ai\"><span class=\"ds-row-t\">19:00</span><span class=\"ds-row-b\"><span class=\"ds-row-title\">저녁 · 흑돼지</span><span class=\"ds-row-place\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/></svg>애월 흑돼지 거리</span></span><span class=\"ds-badge ds-badge-ai\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/></svg>AI 수정</span></button></li></ol>",
+      "css": ".ds-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;max-width:520px;}.ds-row{display:flex;align-items:flex-start;gap:16px;width:100%;padding:14px 16px;border:0;border-radius:12px;background:transparent;text-align:left;font:inherit;cursor:pointer;transition:background-color 150ms;}.ds-row:hover{background:var(--color-subtle, #f3f5f7);}.ds-row:focus-visible{outline:2px solid var(--color-primary, #1c64e0);outline-offset:2px;}.ds-row-t{width:48px;flex-shrink:0;font-size:1rem;line-height:1.5rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--color-ink, #191f28);}.ds-row-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}.ds-row-title{font-size:1rem;line-height:1.5rem;font-weight:600;color:var(--color-ink, #191f28);}.ds-row-place{display:flex;align-items:center;gap:4px;font-size:0.875rem;line-height:1.25rem;color:var(--color-ink-3, #636d7b);}.ds-row.is-done .ds-row-t,.ds-row.is-done .ds-row-title{color:var(--color-ink-3, #636d7b);}.ds-row.is-now{background:var(--color-primary-soft, #eaf2fe);}.ds-row.is-now:hover{background:var(--color-primary-soft-hover, #dbe8fd);}.ds-row.is-now .ds-row-t{color:var(--color-primary-ink, #1550b8);}.ds-row.is-ai,.ds-row.is-ai:hover{background:var(--color-ai-soft, #f1edfd);}.ds-badge{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:8px;font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;font-size:0.8125rem;line-height:1.125rem;font-weight:600;white-space:nowrap;}.ds-badge-neutral{background:var(--color-subtle, #f3f5f7);color:var(--color-ink-2, #4e5968);}.ds-badge-primary{background:var(--color-primary-soft, #eaf2fe);color:var(--color-primary-ink, #1550b8);}.ds-badge-ai{background:var(--color-ai-soft, #f1edfd);color:var(--color-ai, #5b3fd6);}"
+    },
+    {
+      "name": "Chat Bubbles",
+      "kind": "custom",
+      "refersTo": "bubble-me",
+      "description": "사용자는 primary-soft, AI 비서는 흰 바탕 + line 테두리 + ai 아바타.",
+      "html": "<div class=\"ds-chat\"><div class=\"ds-msg is-me\"><div class=\"ds-bubble\">오늘 저녁 한 시간 늦춰 줘</div><span class=\"ds-time\">09:42</span></div><div class=\"ds-msg-row\"><span class=\"ds-avatar\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/></svg></span><div class=\"ds-msg\"><div class=\"ds-bubble is-ai\">오늘(3월 2일) 일정을 이렇게 바꿨어요.</div><span class=\"ds-time\">09:42</span></div></div></div>",
+      "css": ".ds-chat{display:flex;flex-direction:column;gap:16px;padding:20px;background:var(--color-subtle, #f3f5f7);font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;max-width:400px;}.ds-msg{display:flex;flex-direction:column;gap:4px;max-width:80%;}.ds-msg.is-me{align-self:flex-end;align-items:flex-end;}.ds-msg-row{display:flex;gap:10px;}.ds-bubble{padding:10px 16px;border-radius:20px 20px 8px 20px;background:var(--color-primary-soft, #eaf2fe);color:var(--color-ink, #191f28);font-size:1rem;line-height:1.5rem;}.ds-bubble.is-ai{border-radius:20px 20px 20px 8px;background:var(--color-bg, #ffffff);border:1px solid var(--color-line, #e5e8eb);}.ds-avatar{display:flex;align-items:center;justify-content:center;width:32px;height:32px;flex-shrink:0;border-radius:9999px;background:var(--color-ai-soft, #f1edfd);color:var(--color-ai, #5b3fd6);}.ds-time{padding:0 4px;font-size:0.8125rem;line-height:1.125rem;font-variant-numeric:tabular-nums;color:var(--color-ink-3, #636d7b);}"
+    },
+    {
+      "name": "AI Notice",
+      "kind": "custom",
+      "refersTo": "notice-ai",
+      "description": "화면 안 안내의 ai 톤. 같은 모양으로 info/success/warning/danger.",
+      "html": "<div class=\"ds-notice\" role=\"status\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/></svg><div><p class=\"ds-notice-t\">AI 비서가 일정 3건을 바꿨어요</p><p class=\"ds-notice-b\">바뀐 항목은 보라색으로 표시됩니다.</p></div></div>",
+      "css": ".ds-notice{display:flex;gap:12px;padding:12px 16px;border-radius:12px;background:var(--color-ai-soft, #f1edfd);color:var(--color-ai, #5b3fd6);font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;max-width:440px;}.ds-notice svg{flex-shrink:0;margin-top:2px;}.ds-notice-t{margin:0;font-size:0.875rem;line-height:1.25rem;font-weight:600;}.ds-notice-b{margin:2px 0 0;font-size:0.875rem;line-height:1.25rem;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "조용한 일정표 (The Quiet Itinerary)",
+    "overview": "카테고리 표준을 정공법으로 따르는 시스템이다. 흰 바탕과 차가운 회색 단계 위에 파랑 하나가 주요 동작·선택·'지금'을 가리키고, 나머지는 모두 물러선다. 장식이나 말장난 대신 여백, 정밀한 글자 크기 단계, 고정폭 숫자로 정리된 시각 열이 완성도를 만든다. 품질 기준은 토스, 트리플·마이리얼트립 수준이다.\n\n정보는 카드가 아니라 목록으로 놓인다. 하루 일정은 \"시각 | 제목·장소·메모 | 상태 배지\" 순서로 읽히는 평평한 행의 나열이고, 상태는 행의 옅은 틴트와 작은 배지로만 표시된다. 깊이는 대부분 회색 면(`subtle`)과 1px 선(`line`)의 층으로 표현하며, 그림자는 화면 위에 떠 있는 요소에만 붙는다.\n\nAI 비서가 만든 변화는 보라 계열 하나로 구분한다. 사용자가 눈으로 \"무엇이 바뀌었는지\"를 즉시 찾을 수 있도록, 보라는 AI가 관여한 내용에만 쓰인다.",
+    "keyCharacteristics": [
+      "흰 바탕, 차가운 회색 중립 단계, 단일 파랑 포인트",
+      "카드보다 목록, 시각이 앞서는 일정 행",
+      "Pretendard 한 서체, 시각·날짜는 고정폭 숫자",
+      "12–16px 모서리, 평평한 면, 그림자는 떠 있는 요소에만",
+      "AI가 바꾼 것은 보라 틴트와 \"AI 수정\" 배지로 드러난다",
+      "Tailwind 기본 팔레트를 비워 토큰 밖의 색은 쓸 수 없다"
+    ],
+    "rules": [
+      {
+        "name": "The 파랑 하나 Rule",
+        "body": "`primary`는 주요 동작, 선택, '지금'에만 쓴다. 장식, 제목 강조, 링크 색칠에는 쓰지 않는다.",
+        "section": "colors"
+      },
+      {
+        "name": "The 보라는 AI만 Rule",
+        "body": "`ai`와 `ai-soft`는 AI 비서가 만들거나 바꾼 것에만 쓴다. 사람의 편집이나 일반 강조에 보라를 쓰면 이 신호가 무너진다.",
+        "section": "colors"
+      },
+      {
+        "name": "The 토큰 밖 금지 Rule",
+        "body": "`@theme`에서 `--color-*: initial`로 기본 팔레트를 비웠다. 새 색이 필요하면 `src/index.css`에 이름 있는 토큰으로 추가하고 이 문서에 역할을 적는다. 글자는 바탕 대비 4.5:1 이상(현재 짝들은 4.56–14.7:1).",
+        "section": "colors"
+      },
+      {
+        "name": "The 고정폭 숫자 Rule",
+        "body": "시각, 날짜, 기간, 숫자 상세는 `tabular`(tabular-nums, 자간 0)로 쓴다. 일정 행의 시각 열은 48px 폭으로 고정되어 세로로 줄이 맞는다.",
+        "section": "typography"
+      },
+      {
+        "name": "The 시각 먼저 Rule",
+        "body": "일정 행은 시각이 맨 앞에 온다. 시간이 정해지지 않은 항목도 자리를 비우지 않고 대시로 채워 열을 지킨다.",
+        "section": "typography"
+      },
+      {
+        "name": "The 떠 있는 것만 Rule",
+        "body": "목록 행, 입력칸, 탭, 버튼, 안내 문구는 그림자가 없다. 상태는 그림자가 아니라 틴트로 표시한다.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** 색은 `src/index.css`의 토큰 이름(`bg-subtle`, `text-ink-3`, `bg-primary-soft`)으로만 쓴다.",
+      "**Do** 일정은 카드 묶음이 아니라 평평한 행 목록으로, 시각을 맨 앞에 tabular로 둔다.",
+      "**Do** 상태는 옅은 틴트(`primary-soft`, `ai-soft`)와 배지로 표시한다.",
+      "**Do** AI가 바꾼 것은 `ai-soft` 틴트, 'AI 수정' 배지, 변경 내역 카드로 무엇이 바뀌었는지 보이게 한다.",
+      "**Do** 영역마다 primary 버튼은 하나로 둔다. 나머지는 secondary나 ghost.",
+      "**Do** 필드 라벨은 항상 입력칸 위에 보이게 두고, 오류 문구는 고치는 방법까지 말한다.",
+      "**Do** 안내와 오류는 화면 안의 Notice로 보여 준다."
+    ],
+    "donts": [
+      "**Don't** Tailwind 기본 팔레트(slate, sky, gray 등)나 임의의 hex를 쓰지 않는다. 기본 팔레트는 비워져 있다.",
+      "**Don't** `primary` 파랑을 장식, 제목, 일반 강조에 쓰지 않는다.",
+      "**Don't** 보라(`ai`, `ai-soft`)를 AI와 관계없는 내용에 쓰지 않는다.",
+      "**Don't** 목록 행, 입력칸, 탭, 버튼에 그림자를 넣지 않는다. 그림자는 raised/overlay 두 가지뿐이다.",
+      "**Don't** 두 번째 서체를 들이지 않는다. 위계는 Pretendard의 굵기와 색 단계로 만든다.",
+      "**Don't** 안내나 오류를 모달로 띄우지 않는다."
+    ]
+  }
+}
