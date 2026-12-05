@@ -135,3 +135,29 @@ export const chatMessageSchema = z.object({
   createdAt: z.iso.datetime(),
 });
 export type ChatMessage = z.infer<typeof chatMessageSchema>;
+
+/* ── API 응답 ─────────────────────────────────────────────────────── */
+
+/** 모든 API 오류 응답. error는 기계가 읽는 코드, message는 사람에게 보여 줄 문장. */
+export const apiErrorSchema = z.object({
+  error: z.string(),
+  message: z.string().optional(),
+});
+export type ApiError = z.infer<typeof apiErrorSchema>;
+
+export const meSchema = z.object({
+  userId: z.uuid(),
+  displayName: z.string(),
+  email: z.email(),
+  familyName: z.string(),
+});
+export type Me = z.infer<typeof meSchema>;
+
+export const tripListSchema = z.object({ trips: z.array(tripSchema) });
+export const tripUpdateResultSchema = z.object({
+  trip: tripSchema,
+  /** 기간이 줄어 함께 지워진 일정 수 */
+  removedItemCount: z.int().min(0),
+});
+export type TripUpdateResult = z.infer<typeof tripUpdateResultSchema>;
+export const tripItemListSchema = z.object({ items: z.array(tripItemSchema) });

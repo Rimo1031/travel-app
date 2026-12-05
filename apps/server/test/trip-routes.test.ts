@@ -1,0 +1,207 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { buildApp } from "../src/app.ts";
+import { disconnectDb, prisma } from "../src/db/index.ts";
+
+// 테스트 전용: x-test-user 헤더의 사용자 ID를 '검증된 사용자'로 본다. 실제 앱에는 없는 경로다.
+const app = buildApp(
+  {},
+  { resolveUserId: async (req) => (req.headers["x-test-user"] as string | undefined) ?? null },
+);
+
+beforeAll(async () => {
+  await app.ready();
+});
+
+beforeEach(async () => {
+  await prisma.$executeRaw`TRUNCATE TABLE "family" CASCADE`;
+});
+
+afterAll(async () => {
+  await app.close();
+  await disconnectDb();
+});
+
+async function makeUser(name: string) {
+  const family = await prisma.family.create({ data: { name: `${name}네` } });
+  return prisma.appUser.create({
+    data: {
+      familyId: family.id,
+      cognitoSub: `sub-${name}`,
+      email: `${name}@example.com`,
+      displayName: name,
+    },
+  });
+}
+
+const jeju = {
+  name: "제주 가족여행",
+  startDate: "2027-03-01",
+  endDate: "2027-03-04",
+  destinationName: "제주",
+  timeZone: "Asia/Seoul",
+};
+
+function as(userId: string) {
+  return { "x-test-user": userId };
+}
+
+describe("인증", () => {
+  test("로그인하지 않으면 401", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/trips" });
+    expect(res.statusCode).toBe(401);
+    expect(res.json()).toMatchObject({ error: "unauthorized" });
+  });
+
+  test("/api/me는 내 정보와 가족 이름을 준다", async () => {
+    const kim = await makeUser("kim");
+    const res = await app.inject({ method: "GET", url: "/api/me", headers: as(kim.id) });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      userId: kim.id,
+      displayName: "kim",
+      email: "kim@example.com",
+      familyName: "kim네",
+    });
+  });
+});
+
+describe("여행·일정 API", () => {
+  test("여행을 만들고, 일정을 넣고, 옮기고, 기간을 줄인다", async () => {
+    const kim = await makeUser("kim");
+    const h = as(kim.id);
+
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/trips",
+      headers: h,
+      payload: jeju,
+    });
+    expect(created.statusCode).toBe(201);
+    const trip = created.json();
+
+    const a = await app.inject({
+      method: "POST",
+      url: `/api/trips/${trip.id}/items`,
+      headers: h,
+      payload: { date: "2027-03-01", title: "공항 도착", category: "transport" },
+    });
+    expect(a.statusCode).toBe(201);
+    await app.inject({
+      method: "POST",
+      url: `/api/trips/${trip.id}/items`,
+      headers: h,
+      payload: { date: "2027-03-04", title: "출발" },
+    });
+
+    const moved = await app.inject({
+      method: "POST",
+      url: `/api/items/${a.json().id}/move`,
+      headers: h,
+      payload: { date: "2027-03-02", index: 0 },
+    });
+    expect(moved.statusCode).toBe(200);
+    expect(moved.json().items.map((i: { title: string }) => i.title)).toEqual(["공항 도착"]);
+
+    const shrunk = await app.inject({
+      method: "PUT",
+      url: `/api/trips/${trip.id}`,
+      headers: h,
+      payload: { ...jeju, endDate: "2027-03-03" },
+    });
+    expect(shrunk.statusCode).toBe(200);
+    expect(shrunk.json().removedItemCount).toBe(1);
+
+    const items = await app.inject({
+      method: "GET",
+      url: `/api/trips/${trip.id}/items`,
+      headers: h,
+    });
+    expect(items.json().items.map((i: { date: string }) => i.date)).toEqual(["2027-03-02"]);
+  });
+
+  test("입력 검증: 기간 역전, 모르는 시간대, 기간 밖 날짜는 400", async () => {
+    const kim = await makeUser("kim");
+    const h = as(kim.id);
+    const bad1 = await app.inject({
+      method: "POST",
+      url: "/api/trips",
+      headers: h,
+      payload: { ...jeju, endDate: "2027-02-01" },
+    });
+    expect(bad1.statusCode).toBe(400);
+    const bad2 = await app.inject({
+      method: "POST",
+      url: "/api/trips",
+      headers: h,
+      payload: { ...jeju, timeZone: "Mars/Base" },
+    });
+    expect(bad2.statusCode).toBe(400);
+
+    const trip = (
+      await app.inject({ method: "POST", url: "/api/trips", headers: h, payload: jeju })
+    ).json();
+    const out = await app.inject({
+      method: "POST",
+      url: `/api/trips/${trip.id}/items`,
+      headers: h,
+      payload: { date: "2027-03-09", title: "x" },
+    });
+    expect(out.statusCode).toBe(400);
+    expect(out.json()).toMatchObject({ error: "date_out_of_range" });
+  });
+
+  test("요청에 familyId를 넣어도 무시하고 세션의 가족에 만든다", async () => {
+    const kim = await makeUser("kim");
+    const lee = await makeUser("lee");
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/trips",
+      headers: as(kim.id),
+      payload: { ...jeju, familyId: lee.familyId },
+    });
+    expect(res.statusCode).toBe(201);
+    const row = await prisma.trip.findUniqueOrThrow({ where: { id: res.json().id } });
+    expect(row.familyId).toBe(kim.familyId);
+  });
+
+  test("다른 가족의 여행·일정은 모두 404", async () => {
+    const kim = await makeUser("kim");
+    const lee = await makeUser("lee");
+    const trip = (
+      await app.inject({ method: "POST", url: "/api/trips", headers: as(kim.id), payload: jeju })
+    ).json();
+    const item = (
+      await app.inject({
+        method: "POST",
+        url: `/api/trips/${trip.id}/items`,
+        headers: as(kim.id),
+        payload: { date: "2027-03-01", title: "공항 도착" },
+      })
+    ).json();
+
+    const attempts = [
+      { method: "GET", url: `/api/trips/${trip.id}` },
+      { method: "PUT", url: `/api/trips/${trip.id}`, payload: jeju },
+      { method: "DELETE", url: `/api/trips/${trip.id}` },
+      { method: "GET", url: `/api/trips/${trip.id}/items` },
+      {
+        method: "POST",
+        url: `/api/trips/${trip.id}/items`,
+        payload: { date: "2027-03-01", title: "x" },
+      },
+      { method: "PATCH", url: `/api/items/${item.id}`, payload: { title: "x" } },
+      {
+        method: "POST",
+        url: `/api/items/${item.id}/move`,
+        payload: { date: "2027-03-02", index: 0 },
+      },
+      { method: "DELETE", url: `/api/items/${item.id}` },
+    ] as const;
+    for (const a of attempts) {
+      const res = await app.inject({ ...a, headers: as(lee.id) });
+      expect(res.statusCode, `${a.method} ${a.url}`).toBe(404);
+    }
+    const list = await app.inject({ method: "GET", url: "/api/trips", headers: as(lee.id) });
+    expect(list.json()).toEqual({ trips: [] });
+  });
+});
