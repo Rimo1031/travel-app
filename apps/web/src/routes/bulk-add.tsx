@@ -13,8 +13,9 @@ import {
   type SearchUnavailable,
   unavailableText,
 } from "../ui/place-field.tsx";
+import { SelectMenu } from "../ui/select-menu.tsx";
 import { Sheet } from "../ui/sheet.tsx";
-import { CategoryIcon, categories, categoryOf, formatDate } from "../ui/trip-item.tsx";
+import { CategoryIcon, categoryOptions, formatDate } from "../ui/trip-item.tsx";
 
 /*
  * '일정 추가' 시트. 여러 개를 한 번에 추가하는 것이 기본이다.
@@ -203,22 +204,13 @@ function PendingRow({
         <p className="truncate text-body font-semibold">{item.placeName}</p>
         {item.address && <p className="truncate text-caption text-ink-3">{item.address}</p>}
       </div>
-      <label className="sr-only" htmlFor={`cat-${item.key}`}>
-        {item.placeName} 분류
-      </label>
-      <select
-        id={`cat-${item.key}`}
-        value={item.category ?? ""}
-        onChange={(e) => onCategory((e.target.value || null) as ItemCategory | null)}
-        className="h-8 shrink-0 rounded-sm border border-line-control bg-bg px-2 text-caption font-semibold text-ink-2 hover:border-ink-3"
-        title={`분류: ${categoryOf(item.category).label}`}
-      >
-        {categories.map((c) => (
-          <option key={c.label} value={c.value ?? ""}>
-            {c.label}
-          </option>
-        ))}
-      </select>
+      <SelectMenu
+        size="sm"
+        label={`${item.placeName} 분류`}
+        value={item.category ?? "other"}
+        options={categoryOptions}
+        onChange={(v) => onCategory(v === "other" ? null : v)}
+      />
       <IconButton label={`${item.placeName} 빼기`} icon={X} size="sm" onClick={onRemove} />
     </li>
   );

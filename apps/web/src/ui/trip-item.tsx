@@ -11,6 +11,13 @@ export const categories: Array<{ value: ItemCategory | null; label: string; Icon
   { value: null, label: "기타", Icon: MapPin },
 ];
 
+/** 분류 고르기 목록 (기타는 "other"로, 저장할 때 null) */
+export const categoryOptions = categories.map((c) => ({
+  value: (c.value ?? "other") as ItemCategory | "other",
+  label: c.label,
+  icon: c.Icon,
+}));
+
 export function categoryOf(value: ItemCategory | null) {
   return (
     categories.find((c) => c.value === value) ?? (categories[4] as (typeof categories)[number])

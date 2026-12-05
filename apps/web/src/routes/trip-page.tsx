@@ -42,10 +42,11 @@ import { Button } from "../ui/button.tsx";
 import { cn } from "../ui/cn.ts";
 import { Dialog } from "../ui/dialog.tsx";
 import { EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
-import { Select, TextArea, TextField } from "../ui/field.tsx";
+import { TextArea, TextField } from "../ui/field.tsx";
 import { useGoogleMaps } from "../ui/google-maps.ts";
 import { Menu } from "../ui/menu.tsx";
 import { PlaceField, type PlaceValue } from "../ui/place-field.tsx";
+import { SelectMenu } from "../ui/select-menu.tsx";
 import { Sheet } from "../ui/sheet.tsx";
 import { DayTabs } from "../ui/tabs.tsx";
 import {
@@ -704,13 +705,16 @@ function EditForm({
         placeholder="가족에게 남길 메모"
       />
 
-      <Select label="날짜" value={itemDate} onChange={(e) => setItemDate(e.target.value)}>
-        {dates.map((d, i) => (
-          <option key={d} value={d}>
-            {i + 1}일차 · {formatDate(d)}
-          </option>
-        ))}
-      </Select>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-label font-medium text-ink-2">날짜</span>
+        <SelectMenu
+          block
+          label="날짜"
+          value={itemDate}
+          onChange={setItemDate}
+          options={dates.map((d, i) => ({ value: d, label: `${i + 1}일차 · ${formatDate(d)}` }))}
+        />
+      </div>
 
       {(save.isError || remove.isError) && (
         <Notice
