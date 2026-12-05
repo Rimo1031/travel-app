@@ -26,8 +26,10 @@ import {
   tripSchema,
 } from "@travel/shared";
 import {
+  ArrowUpDown,
   BedDouble,
   CalendarPlus,
+  Check,
   ChevronLeft,
   EllipsisVertical,
   GripVertical,
@@ -76,6 +78,8 @@ export function TripPage() {
   const [editing, setEditing] = useState<TripItem | null>(null);
   const [adding, setAdding] = useState(false);
   const [staysOpen, setStaysOpen] = useState(false);
+  // 순서 바꾸기 모드: 켜야 손잡이가 보이고 끌 수 있다 (날짜를 바꾸면 꺼진다)
+  const [reordering, setReordering] = useState(false);
   const stays = useStays(tripId);
   // 지도와 목록이 함께 강조하는 일정
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -149,6 +153,7 @@ export function TripPage() {
       : [],
   );
   const unmapped = dayItems.length - stops.length;
+  const reorderable = items.isSuccess && dayItems.length > 1;
   const destination =
     t.destinationLat != null && t.destinationLng != null
       ? { lat: t.destinationLat, lng: t.destinationLng }
@@ -201,7 +206,10 @@ export function TripPage() {
           idPrefix="trip"
           label="여행 날짜"
           value={String(dayIndex)}
-          onChange={(id) => navigate(`/trips/${t.id}/day/${id}`, { replace: true })}
+          onChange={(id) => {
+            setReordering(false);
+            navigate(`/trips/${t.id}/day/${id}`, { replace: true });
+          }}
           tabs={dates.map((d, i) => ({
             id: String(i + 1),
             label: `${i + 1}일차`,
@@ -247,10 +255,30 @@ export function TripPage() {
                 </span>
               )}
             </h2>
-            <Button icon={Plus} onClick={() => setAdding(true)}>
-              일정 추가
-            </Button>
+            <div className="flex items-center gap-1">
+              {reorderable && reordering ? (
+                <Button icon={Check} onClick={() => setReordering(false)}>
+                  완료
+                </Button>
+              ) : (
+                <>
+                  {reorderable && (
+                    <Button variant="ghost" icon={ArrowUpDown} onClick={() => setReordering(true)}>
+                      순서 바꾸기
+                    </Button>
+                  )}
+                  <Button icon={Plus} onClick={() => setAdding(true)}>
+                    일정 추가
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
+          {reorderable && reordering && (
+            <p className="mb-2 text-caption text-ink-3" role="status">
+              손잡이를 끌어 순서를 바꿔요. 키보드는 손잡이에서 스페이스 → 위·아래 → 스페이스.
+            </p>
+          )}
 
           {items.isPending ? (
             <ListSkeleton />
@@ -279,6 +307,7 @@ export function TripPage() {
               onOpen={setEditing}
               activeId={activeId}
               onActive={setActiveId}
+              reordering={reorderable && reordering}
             />
           )}
         </div>
@@ -384,7 +413,10 @@ function SortableDay({
   onOpen,
   activeId,
   onActive,
+  reordering,
 }: {
+  /** 순서 바꾸기 모드 (손잡이 보이기·끌기) */
+  reordering: boolean;
   tripId: string;
   date: string;
   items: TripItem[];
@@ -480,6 +512,7 @@ function SortableDay({
                 order={i + 1}
                 active={item.id === activeId}
                 onActive={onActive}
+                reordering={reordering}
                 onOpen={() => onOpen(item)}
               />
             ))}
@@ -496,7 +529,9 @@ function SortableRow({
   active,
   onActive,
   onOpen,
+  reordering,
 }: {
+  reordering: boolean;
   item: TripItem;
   /** 목록 순서 = 지도 핀 번호 */
   order: number;
@@ -512,7 +547,7 @@ function SortableRow({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: item.id });
+  } = useSortable({ id: item.id, disabled: !reordering });
   const map = mapHref(item);
   const place = placeText(item);
 
@@ -529,20 +564,26 @@ function SortableRow({
         isDragging && "z-10 rounded-md border-transparent shadow-overlay",
       )}
     >
-      <button
-        ref={setActivatorNodeRef}
-        type="button"
-        aria-label={`${item.title} 순서 바꾸기`}
-        className="flex h-12 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-ink-disabled hover:text-ink-3 active:cursor-grabbing"
-        {...attributes}
-        {...listeners}
-      >
-        <GripVertical size={18} aria-hidden />
-      </button>
+      {reordering && (
+        <button
+          ref={setActivatorNodeRef}
+          type="button"
+          aria-label={`${item.title} 순서 바꾸기`}
+          className="flex h-12 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-ink-3 hover:text-ink active:cursor-grabbing"
+          {...attributes}
+          {...listeners}
+        >
+          <GripVertical size={18} aria-hidden />
+        </button>
+      )}
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-w-0 flex-1 items-start gap-3 rounded-md py-3 pr-1 text-left transition-colors duration-150 hover:bg-subtle"
+        disabled={reordering}
+        className={cn(
+          "flex min-w-0 flex-1 items-start gap-3 rounded-md py-3 pr-1 text-left transition-colors duration-150",
+          reordering ? "pl-0" : "pl-1 hover:bg-subtle",
+        )}
       >
         <span
           aria-hidden
@@ -564,7 +605,7 @@ function SortableRow({
           )}
         </span>
       </button>
-      {map && (
+      {map && !reordering && (
         <a
           href={map}
           target="_blank"
