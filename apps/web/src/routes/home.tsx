@@ -16,7 +16,7 @@ export function HomePage() {
 
   return (
     <main className="mx-auto max-w-3xl space-y-6 px-5 py-8 md:px-8">
-      <h1 className="text-display font-bold">가족 여행</h1>
+      <h1 className="text-display font-bold">Tripin</h1>
       <section className="rounded-lg border border-line p-5">
         <h2 className="mb-2 text-subtitle font-semibold">서버 상태</h2>
         {health.isPending && <p className="text-ink-3">확인 중…</p>}

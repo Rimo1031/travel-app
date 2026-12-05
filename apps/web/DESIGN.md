@@ -390,6 +390,7 @@ AI 비서가 만든 변화는 청록 계열 하나로 구분한다. 포인트 �
 - **이름:** Tripin(트리핀, trip + pin). 화면 글자로 쓸 때는 첫 글자만 대문자 "Tripin", 로고에서는 소문자 "tripin".
 - **글자 로고** (`/brand/wordmark.svg`): Pretendard Bold 윤곽선, `ink` 글자, 두 번째 i의 점 대신 `primary` 핀(안쪽 구멍). 앱 헤더에서 높이 24px, 최소 20px.
 - **심볼** (`/brand/symbol.svg`, 파비콘): `primary` 둥근 타일(512 기준 모서리 116) 위 흰 핀 + 흰 i 기둥. 16px까지 쓴다.
+- **홈 화면 아이콘:** 모서리 없는 정사각 심볼(`/brand/symbol-square.svg`)에서 렌더링한 PNG. iOS `/apple-touch-icon.png`(180), 안드로이드 manifest `/brand/icon-192.png`·`icon-512.png`(maskable, 핀-i는 안전 영역 80% 안). 모서리는 OS가 깎는다.
 - **심볼 + 글자** (`/brand/logo.svg`): 이름을 처음 보여 주는 화면(로그인, 소개)에서.
 - **하지 않기:** 색 바꾸기, 늘이기·기울이기, 핀을 다른 글자로 옮기기, 사진 위에 바로 올리기.
 
