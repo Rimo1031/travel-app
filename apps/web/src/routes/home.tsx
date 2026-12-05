@@ -15,21 +15,21 @@ export function HomePage() {
   const health = useQuery({ queryKey: ["health"], queryFn: fetchHealth });
 
   return (
-    <main className="space-y-6">
-      <h1 className="text-2xl font-bold">가족 여행</h1>
-      <section className="rounded-lg border border-slate-200 p-4">
-        <h2 className="mb-2 font-semibold">서버 상태</h2>
-        {health.isPending && <p className="text-slate-500">확인 중…</p>}
-        {health.isError && <p className="text-red-600">오류: {health.error.message}</p>}
+    <main className="mx-auto max-w-3xl space-y-6 px-5 py-8 md:px-8">
+      <h1 className="text-display font-bold">Tripin</h1>
+      <section className="rounded-lg border border-line p-5">
+        <h2 className="mb-2 text-subtitle font-semibold">서버 상태</h2>
+        {health.isPending && <p className="text-ink-3">확인 중…</p>}
+        {health.isError && <p className="text-danger-ink">오류: {health.error.message}</p>}
         {health.data && (
-          <pre className="rounded bg-slate-100 p-3 text-sm" data-testid="health">
+          <pre className="rounded-sm bg-subtle p-3 text-label" data-testid="health">
             {JSON.stringify(health.data, null, 2)}
           </pre>
         )}
       </section>
-      <section className="rounded-lg border border-slate-200 p-4">
-        <h2 className="mb-2 font-semibold">일정 항목 예시</h2>
-        <p>
+      <section className="rounded-lg border border-line p-5">
+        <h2 className="mb-2 text-subtitle font-semibold">일정 항목 예시</h2>
+        <p className="tabular">
           {sampleItem.date} {sampleItem.startTime} · {sampleItem.title}
         </p>
       </section>

@@ -1,1 +1,168 @@
 @import "tailwindcss";
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+
+/*
+ * 디자인 토큰. 컴포넌트는 Tailwind 기본 팔레트(slate, sky 등) 대신 이 이름들을 쓴다.
+ * 값의 근거와 사용 규칙은 apps/web/DESIGN.md 참고.
+ */
+@theme {
+  --font-sans:
+    "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
+    "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+
+  /* 기본 팔레트를 비워 토큰 밖의 색을 쓰지 못하게 한다 */
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* 중립 — 차가운 회색 */
+  --color-bg: #ffffff;
+  --color-subtle: #f3f5f7;
+  --color-muted: #e9ecef;
+  --color-line: #e5e8eb;
+  --color-line-strong: #d1d6db;
+  /* 입력칸 테두리 — 흰 바탕 대비 3:1 이상 (WCAG 1.4.11) */
+  --color-line-control: #848e9b;
+  --color-ink: #191f28;
+  --color-ink-2: #4e5968;
+  --color-ink-3: #636d7b;
+  --color-ink-disabled: #b0b8c1;
+
+  /* 포인트(보라) — 주요 동작·선택·'지금'에만. 연보라 soft는 넓은 면에 */
+  --color-primary: #6b4ce6;
+  --color-primary-hover: #5d3fd8;
+  --color-primary-active: #4f33c2;
+  --color-primary-soft: #f1edfe;
+  --color-primary-soft-hover: #e6dffd;
+  --color-primary-ink: #5432c8;
+
+  /* 상태 */
+  --color-success: #0f7a54;
+  --color-success-soft: #e6f6ef;
+  --color-warning: #a35200;
+  --color-warning-soft: #fff4e0;
+  --color-danger: #d43f17;
+  --color-danger-hover: #ba3510;
+  --color-danger-ink: #c23a12;
+  --color-danger-soft: #fdede6;
+
+  /* AI 비서가 바꾼 내용 표시 */
+  --color-ai: #0b7a75;
+  --color-ai-soft: #e3f5f3;
+
+  /* 타입 스케일 (1.125–1.2 비율, 고정 rem) */
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.125rem;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.25rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-subtitle: 1.125rem;
+  --text-subtitle--line-height: 1.625rem;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.75rem;
+  --text-headline: 1.5rem;
+  --text-headline--line-height: 2rem;
+  --text-display: 1.75rem;
+  --text-display--line-height: 2.25rem;
+
+  --tracking-tight: -0.02em;
+  --tracking-snug: -0.01em;
+
+  /* 모서리 */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+
+  /* 그림자 — 떠 있는 요소에만 */
+  --shadow-raised: 0 1px 2px rgb(25 31 40 / 0.04), 0 2px 8px rgb(25 31 40 / 0.06);
+  --shadow-overlay: 0 4px 12px rgb(25 31 40 / 0.08), 0 16px 40px rgb(25 31 40 / 0.12);
+
+  /* 모션 */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-skeleton: skeleton 1.4s ease-in-out infinite;
+
+  @keyframes skeleton {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.55;
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    letter-spacing: var(--tracking-snug);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: var(--tracking-tight);
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background: var(--color-primary-soft-hover);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--color-primary);
+  }
+
+  ::placeholder {
+    color: var(--color-ink-3);
+    opacity: 1;
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
