@@ -174,9 +174,35 @@ export const meSchema = z.object({
   userId: z.uuid(),
   displayName: z.string(),
   email: z.email(),
+  /** Google 프로필 사진 (없으면 null) */
+  avatarUrl: z.url().nullable(),
   familyName: z.string(),
 });
 export type Me = z.infer<typeof meSchema>;
+
+/* ── 가족 ─────────────────────────────────────────────────────────── */
+
+export const familyMemberSchema = z.object({
+  userId: z.uuid(),
+  displayName: z.string(),
+  email: z.email(),
+  avatarUrl: z.url().nullable(),
+  joinedAt: z.iso.datetime(),
+  /** 지금 로그인한 사람인지 */
+  isMe: z.boolean(),
+});
+export type FamilyMember = z.infer<typeof familyMemberSchema>;
+
+export const familySchema = z.object({
+  name: z.string(),
+  members: z.array(familyMemberSchema),
+});
+export type Family = z.infer<typeof familySchema>;
+
+export const familyUpdateSchema = z.object({
+  name: z.string().trim().min(1, "가족 이름을 입력해 주세요").max(40),
+});
+export type FamilyUpdate = z.infer<typeof familyUpdateSchema>;
 
 export const tripListSchema = z.object({ trips: z.array(tripSchema) });
 export const tripUpdateResultSchema = z.object({

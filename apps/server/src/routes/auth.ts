@@ -1,5 +1,11 @@
-import { apiErrorSchema, inviteCodeSchema, inviteCreatedSchema } from "@travel/shared";
-import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import {
+  apiErrorSchema,
+  familySchema,
+  familyUpdateSchema,
+  inviteCodeSchema,
+  inviteCreatedSchema,
+} from "@travel/shared";
+import type { FastifyPluginAsyncZod, ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import {
   authenticate,
@@ -8,11 +14,13 @@ import {
   completeLogin,
   createInvite,
   type GoogleOidc,
+  getFamily,
   pkceChallenge,
   type ResolveUserId,
   randomToken,
   scopeOf,
   setSession,
+  updateFamily,
 } from "../auth/index.ts";
 
 // Google 로그인 흐름과 초대. 실패하면 화면이 아는 오류 코드로 /login?error= 에 돌려보낸다
@@ -125,9 +133,30 @@ export function authRoutes(deps: AuthRouteDeps): FastifyPluginAsyncZod {
       return reply.code(204).send(null);
     });
 
-    /** 가족 초대 링크 만들기 (로그인 필요). 가족 구성원 누구나 만들 수 있다. */
-    app.register(async (authed) => {
+    /** 가족 정보와 초대 (로그인 필요). 가족 구성원 누구나 할 수 있다. */
+    app.register(async (plain) => {
+      const authed = plain.withTypeProvider<ZodTypeProvider>();
       authed.addHook("preHandler", authenticate(deps.resolveUserId));
+      const notFound = { error: "not_found", message: "가족을 찾을 수 없어요" };
+
+      authed.get(
+        "/family",
+        { schema: { response: { 200: familySchema, 401: apiErrorSchema, 404: apiErrorSchema } } },
+        async (req, reply) => (await getFamily(scopeOf(req))) ?? reply.code(404).send(notFound),
+      );
+
+      authed.patch(
+        "/family",
+        {
+          schema: {
+            body: familyUpdateSchema,
+            response: { 200: familySchema, 401: apiErrorSchema, 404: apiErrorSchema },
+          },
+        },
+        async (req, reply) =>
+          (await updateFamily(scopeOf(req), req.body)) ?? reply.code(404).send(notFound),
+      );
+
       authed.post(
         "/invites",
         { schema: { response: { 201: inviteCreatedSchema, 401: apiErrorSchema } } },

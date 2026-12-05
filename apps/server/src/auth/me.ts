@@ -12,6 +12,7 @@ export async function getMe(scope: FamilyScope): Promise<Me | null> {
     userId: user.id,
     displayName: user.displayName,
     email: user.email,
+    avatarUrl: user.avatarUrl,
     familyName: user.family.name,
   };
 }

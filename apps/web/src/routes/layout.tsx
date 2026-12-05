@@ -1,11 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { meSchema } from "@travel/shared";
-import { CalendarDays, House, LogOut, MessageCircle } from "lucide-react";
+import { CalendarDays, ChevronRight, House, LogOut, MessageCircle, UsersRound } from "lucide-react";
+import { useState } from "react";
 import { Navigate, NavLink, Outlet, useNavigate } from "react-router";
 import { ApiError, apiGet } from "../api.ts";
 import { logout } from "../auth/login.ts";
-import { IconButton } from "../ui/button.tsx";
+import { Avatar } from "../ui/avatar.tsx";
+import { Button } from "../ui/button.tsx";
 import { cn } from "../ui/cn.ts";
+import { Dialog } from "../ui/dialog.tsx";
 
 const nav = [
   { to: "/", label: "홈", Icon: House, end: true },
@@ -17,6 +20,7 @@ const nav = [
 export function Layout() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const [profileOpen, setProfileOpen] = useState(false);
   const me = useQuery({
     queryKey: ["me"],
     queryFn: () => apiGet("/api/me", meSchema),
@@ -60,12 +64,19 @@ export function Layout() {
                 </NavLink>
               ))}
             </nav>
-            <IconButton
-              label={me.data ? `로그아웃 (${me.data.displayName})` : "로그아웃"}
-              icon={LogOut}
-              size="md"
-              onClick={signOut}
-            />
+            <button
+              type="button"
+              aria-label="내 프로필"
+              aria-haspopup="dialog"
+              onClick={() => setProfileOpen(true)}
+              className="ml-1 rounded-full p-1 transition-colors duration-150 hover:bg-subtle"
+            >
+              {me.data ? (
+                <Avatar name={me.data.displayName} url={me.data.avatarUrl} size={32} />
+              ) : (
+                <span className="block size-8 rounded-full bg-muted" />
+              )}
+            </button>
           </div>
         </div>
       </header>
@@ -94,6 +105,33 @@ export function Layout() {
           </NavLink>
         ))}
       </nav>
+      <Dialog open={profileOpen} onClose={() => setProfileOpen(false)} label="내 프로필">
+        {me.data && (
+          <div className="flex flex-col items-center pt-3 text-center">
+            <Avatar name={me.data.displayName} url={me.data.avatarUrl} size={72} />
+            <p className="mt-3 text-title font-bold text-ink">{me.data.displayName}</p>
+            <p className="text-label text-ink-3">{me.data.email}</p>
+            <NavLink
+              to="/family"
+              onClick={() => setProfileOpen(false)}
+              className="mt-5 flex w-full items-center gap-3 rounded-md bg-subtle px-4 py-3 text-left transition-colors duration-150 hover:bg-muted"
+            >
+              <UsersRound size={20} aria-hidden className="shrink-0 text-ink-3" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-caption text-ink-3">가족</span>
+                <span className="block truncate text-label font-semibold text-ink">
+                  {me.data.familyName}
+                </span>
+              </span>
+              <span className="text-label font-semibold text-ink-2">가족 정보</span>
+              <ChevronRight size={18} aria-hidden className="shrink-0 text-ink-3" />
+            </NavLink>
+            <Button variant="ghost" icon={LogOut} block className="mt-3" onClick={signOut}>
+              로그아웃
+            </Button>
+          </div>
+        )}
+      </Dialog>
     </div>
   );
 }

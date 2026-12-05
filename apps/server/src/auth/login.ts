@@ -21,9 +21,18 @@ export async function completeLogin(
 
   const existing = await prisma.appUser.findUnique({
     where: { googleSub: identity.sub },
-    select: { id: true },
+    select: { id: true, avatarUrl: true },
   });
-  if (existing) return { ok: true, userId: existing.id, joined: false };
+  if (existing) {
+    // 프로필 사진은 Google 쪽에서 바뀔 수 있어 로그인할 때마다 맞춘다
+    if (existing.avatarUrl !== identity.picture) {
+      await prisma.appUser.update({
+        where: { id: existing.id },
+        data: { avatarUrl: identity.picture },
+      });
+    }
+    return { ok: true, userId: existing.id, joined: false };
+  }
   if (!inviteCode) return { ok: false, error: "not_invited" };
 
   return prisma
@@ -42,6 +51,7 @@ export async function completeLogin(
           googleSub: identity.sub,
           email: identity.email,
           displayName: identity.name ?? identity.email.split("@")[0] ?? identity.email,
+          avatarUrl: identity.picture,
         },
       });
       // 동시에 같은 초대를 쓰는 경우 한쪽만 성공한다

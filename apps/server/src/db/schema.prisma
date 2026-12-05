@@ -32,6 +32,8 @@ model AppUser {
   // Google 계정 이메일. 한 계정은 한 가족에만 속한다.
   email        String        @unique
   displayName  String        @map("display_name")
+  /// Google 프로필 사진 주소. 로그인할 때마다 최신 값으로 갱신한다.
+  avatarUrl    String?       @map("avatar_url")
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   family       Family        @relation(fields: [familyId], references: [id], onDelete: Cascade)
   createdTrips Trip[]        @relation("TripCreatedBy")

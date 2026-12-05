@@ -60,6 +60,7 @@ describe("인증", () => {
       userId: kim.id,
       displayName: "kim",
       email: "kim@example.com",
+      avatarUrl: null,
       familyName: "kim네",
     });
   });

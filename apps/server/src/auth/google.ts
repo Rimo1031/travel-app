@@ -16,6 +16,8 @@ export type GoogleIdentity = {
   email: string;
   emailVerified: boolean;
   name: string | null;
+  /** 프로필 사진 주소 */
+  picture: string | null;
 };
 
 export type GoogleOidc = {
@@ -81,6 +83,10 @@ export function createGoogleOidc(options: {
         email: payload.email,
         emailVerified: payload.email_verified === true,
         name: typeof payload.name === "string" ? payload.name : null,
+        picture:
+          typeof payload.picture === "string" && payload.picture.startsWith("https://")
+            ? payload.picture
+            : null,
       };
     },
   };

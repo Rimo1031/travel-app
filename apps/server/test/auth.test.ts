@@ -53,6 +53,7 @@ const mom: GoogleIdentity = {
   email: "mom@gmail.com",
   emailVerified: true,
   name: "엄마",
+  picture: "https://lh3.googleusercontent.com/a/mom",
 };
 
 /** /api/auth/login → 쿠키·state 받기 → Google이 돌려보낸 것처럼 /callback 호출 */
@@ -133,6 +134,7 @@ describe("Google 로그인 흐름", () => {
       email: "dad@gmail.com",
       emailVerified: true,
       name: "아빠",
+      picture: null,
     };
     expect((await signIn(dad, code)).location).toBe("/login?error=invite_invalid");
 
@@ -183,6 +185,64 @@ describe("Google 로그인 흐름", () => {
     const out = await app.inject({ method: "POST", url: "/api/auth/logout" });
     expect(out.statusCode).toBe(204);
     expect(out.cookies.find((c) => c.name === "tripin_session")?.value).toBe("");
+  });
+});
+
+describe("프로필·가족", () => {
+  test("처음 로그인하면 프로필 사진을 저장하고, 사진이 바뀌면 다음 로그인 때 갱신한다", async () => {
+    const family = await prisma.family.create({ data: { name: "김씨네" } });
+    const { code } = await createInvite({ familyId: family.id, userId: null });
+    const { session } = await signIn(mom, code);
+    const me = await app.inject({
+      url: "/api/me",
+      cookies: { tripin_session: session?.value ?? "" },
+    });
+    expect(me.json().avatarUrl).toBe("https://lh3.googleusercontent.com/a/mom");
+
+    await signIn({ ...mom, picture: "https://lh3.googleusercontent.com/a/mom-new" });
+    const user = await prisma.appUser.findUniqueOrThrow({ where: { googleSub: "g-mom" } });
+    expect(user.avatarUrl).toBe("https://lh3.googleusercontent.com/a/mom-new");
+  });
+
+  test("가족 정보: 구성원 목록(나 표시)과 이름 바꾸기, 다른 가족은 안 보인다", async () => {
+    const kim = await prisma.family.create({ data: { name: "김씨네" } });
+    const lee = await prisma.family.create({ data: { name: "이씨네" } });
+    const { code } = await createInvite({ familyId: kim.id, userId: null });
+    const { session } = await signIn(mom, code);
+    await prisma.appUser.create({
+      data: { familyId: kim.id, googleSub: "g-son", email: "son@gmail.com", displayName: "아들" },
+    });
+    await prisma.appUser.create({
+      data: { familyId: lee.id, googleSub: "g-x", email: "x@gmail.com", displayName: "남" },
+    });
+    const cookies = { tripin_session: session?.value ?? "" };
+
+    const res = await app.inject({ url: "/api/family", cookies });
+    expect(res.json()).toMatchObject({
+      name: "김씨네",
+      members: [
+        { displayName: "엄마", isMe: true, avatarUrl: "https://lh3.googleusercontent.com/a/mom" },
+        { displayName: "아들", isMe: false, avatarUrl: null },
+      ],
+    });
+
+    const renamed = await app.inject({
+      method: "PATCH",
+      url: "/api/family",
+      cookies,
+      payload: { name: "  우리집  " },
+    });
+    expect(renamed.json().name).toBe("우리집");
+    expect((await prisma.family.findUniqueOrThrow({ where: { id: lee.id } })).name).toBe("이씨네");
+
+    const empty = await app.inject({
+      method: "PATCH",
+      url: "/api/family",
+      cookies,
+      payload: { name: "  " },
+    });
+    expect(empty.statusCode).toBe(400);
+    expect((await app.inject({ url: "/api/family" })).statusCode).toBe(401);
   });
 });
 

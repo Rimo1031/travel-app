@@ -203,6 +203,10 @@
     dialog.sheet[open] {
       animation-name: sheet-left;
     }
+    /* 가운데 모달은 제자리에서 살짝 커지며 */
+    dialog.sheet.dialog-center[open] {
+      animation-name: dialog-in;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     dialog.sheet[open] {
@@ -221,6 +225,13 @@
 @keyframes sheet-left {
   from {
     transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    transform: scale(0.97);
     opacity: 0;
   }
 }
