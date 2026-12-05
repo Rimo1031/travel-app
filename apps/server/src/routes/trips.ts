@@ -115,7 +115,7 @@ export function tripRoutes({ resolveUserId, weather }: TripRouteDeps): FastifyPl
           : reply.code(404).send(notFound),
     );
 
-    /** 여행지 날씨: 현재 + 여행 기간 중 예보가 있는 날. 브라우저는 OpenWeather를 직접 부르지 않는다. */
+    /** 여행지 날씨: 현재 + 여행 기간 중 예보가 있는 날. 브라우저는 Google을 직접 부르지 않는다. */
     app.get(
       "/trips/:tripId/weather",
       { schema: { params: tripParams, response: { 200: tripWeatherSchema, ...errors } } },
@@ -128,7 +128,9 @@ export function tripRoutes({ resolveUserId, weather }: TripRouteDeps): FastifyPl
         } else if (!weather) {
           result = { available: false, reason: "not_configured" };
         } else {
-          const report = await weather.get(trip.destinationLat, trip.destinationLng, trip.timeZone);
+          const report = await weather.get(trip.destinationLat, trip.destinationLng, {
+            throughDate: trip.endDate,
+          });
           result = report
             ? {
                 available: true,

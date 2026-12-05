@@ -383,7 +383,7 @@ function TripForecast({ weather, destination }: { weather: TripWeather; destinat
       {!weather.available ? (
         <p className="mt-1 text-label text-ink-3">날씨를 잠시 불러오지 못했어요.</p>
       ) : weather.daily.length === 0 ? (
-        <p className="mt-1 text-label text-ink-3">출발 5일 전부터 여행 기간 날씨를 보여 드려요.</p>
+        <p className="mt-1 text-label text-ink-3">출발 10일 전부터 여행 기간 날씨를 보여 드려요.</p>
       ) : (
         <ul className="mt-3 flex divide-x divide-line overflow-x-auto">
           {weather.daily.map((d) => {

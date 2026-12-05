@@ -6,7 +6,7 @@ AWS Lightsail 한 대에 Docker Compose로 배포한다.
 ## 구조
 
 - `apps/web` — React SPA (Vite, React Router, TanStack Query, Tailwind)
-- `apps/server` — Fastify API (일정 API + 채팅 API). 모듈: `auth/`(Google 로그인·세션·초대), `trips/`, `chat/`, `weather/`(OpenWeather), `db/`
+- `apps/server` — Fastify API (일정 API + 채팅 API). 모듈: `auth/`(Google 로그인·세션·초대), `trips/`, `chat/`, `weather/`(Google Weather), `places/`(Google Places), `db/`
   - `src/config/env.ts` — 환경변수는 여기서 zod로 검증해 `env`로 내보낸다. 다른 곳에서 `process.env`를 읽지 않는다.
   - `src/db/` — Prisma 스키마(`schema.prisma`), 마이그레이션(`migrations/`), Prisma Client 인스턴스(`index.ts`).
     `src/db/generated/`는 생성물이다 (커밋하지 않음, 직접 수정하지 않음).

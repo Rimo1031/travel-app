@@ -27,7 +27,7 @@ export type AppDeps = {
   google?: GoogleOidc | null;
   /** 쿠키 서명 키. 기본은 SESSION_SECRET, 없으면 프로세스마다 임의 값(개발용). */
   sessionSecret?: string;
-  /** 날씨 클라이언트. 테스트는 가짜를, null이면 날씨 없음. 기본은 OPENWEATHER_API_KEY로 만든 것. */
+  /** 날씨 클라이언트. 테스트는 가짜를, null이면 날씨 없음. 기본은 GOOGLE_MAPS_API_KEY로 만든 것. */
   weather?: WeatherClient | null;
   /** 장소 검색. 테스트는 가짜를, null이면 글자 입력만. 기본은 GOOGLE_MAPS_API_KEY로 만든 것. */
   places?: PlacesClient | null;
