@@ -37,7 +37,12 @@ web
 ## Capabilities and Constraints
 
 - 스택: React SPA (Vite, React Router, TanStack Query, Tailwind CSS v4), 화면 언어는 한국어(`lang="ko"`).
-- 일정 항목 스키마의 실제 필드는 일정 기능을 만들 때 확정한다 (`packages/shared/src/trip-item.ts`는 예시).
+- 데이터 설계 (2026-12-05 확정, `apps/server/src/db/schema.prisma`, `packages/shared/src/trip.ts`):
+  - 여행지는 국내·해외 모두. 여행마다 여행지 이름·좌표·IANA 시간대를 저장하고, 날짜는 현지 날짜.
+  - 일정 항목에는 **시각이 없다**. 날짜별 순서(position)로만 정렬한다. 필드: 제목, 분류(식사·관광·이동·숙소, 없으면 기타), 장소 이름·주소·좌표·지도 링크, 메모.
+  - 초대는 7일 유효, 한 번만 쓸 수 있다. 가족 구성원 권한은 모두 동등하다.
+  - AI 비서 대화는 여행별·사람별로 저장한다.
+- **AI 비서는 지금은 일정을 수정하지 않는다** (조회·답변만). AI 변경 기록·되돌리기는 만들지 않는다.
 - 로그인은 **Google 계정만** 지원한다 (AWS Cognito + Google). 이메일·비밀번호, 다른 소셜 로그인은 없다.
 - 가입은 **초대 링크로만** 한다. 가족이 보낸 `/invite/<코드>` 링크로 들어와 Google로 로그인하면 그 가족에 합류한다. 초대받지 않은 계정은 로그인할 수 없다.
 - 지도·사진 첨부·공유 링크 등은 아직 결정되지 않았다.

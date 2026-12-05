@@ -18,19 +18,134 @@ model Family {
   name      String
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   members   AppUser[]
+  trips     Trip[]
+  invites   Invite[]
 
   @@map("family")
 }
 
 model AppUser {
-  id          String   @id @default(uuid()) @db.Uuid
-  familyId    String   @map("family_id") @db.Uuid
+  id           String        @id @default(uuid()) @db.Uuid
+  familyId     String        @map("family_id") @db.Uuid
   // Cognito 사용자 식별자(sub). 인증 연동 시 채운다.
-  cognitoSub  String   @unique @map("cognito_sub")
-  displayName String   @map("display_name")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  family      Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  cognitoSub   String        @unique @map("cognito_sub")
+  // Google 계정 이메일. 한 계정은 한 가족에만 속한다.
+  email        String        @unique
+  displayName  String        @map("display_name")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  family       Family        @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  createdTrips Trip[]        @relation("TripCreatedBy")
+  createdItems TripItem[]    @relation("TripItemCreatedBy")
+  updatedItems TripItem[]    @relation("TripItemUpdatedBy")
+  invitesSent  Invite[]      @relation("InviteCreatedBy")
+  invitesUsed  Invite[]      @relation("InviteUsedBy")
+  messages     ChatMessage[]
 
   @@index([familyId])
   @@map("app_user")
+}
+
+/// 여행. 날짜는 여행지 현지 날짜(시각 없음).
+model Trip {
+  id              String        @id @default(uuid()) @db.Uuid
+  familyId        String        @map("family_id") @db.Uuid
+  name            String
+  startDate       DateTime      @map("start_date") @db.Date
+  endDate         DateTime      @map("end_date") @db.Date
+  /// 표시용 여행지 이름 ("제주", "오사카")
+  destinationName String        @map("destination_name")
+  /// 날씨 조회용 좌표 (WGS84)
+  destinationLat  Float?        @map("destination_lat")
+  destinationLng  Float?        @map("destination_lng")
+  /// IANA 시간대 ("Asia/Seoul"). '오늘'을 여행지 기준으로 계산할 때 쓴다.
+  timeZone        String        @map("time_zone")
+  createdById     String?       @map("created_by_id") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  family          Family        @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  createdBy       AppUser?      @relation("TripCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  items           TripItem[]
+  messages        ChatMessage[]
+
+  @@index([familyId, startDate])
+  @@map("trip")
+}
+
+enum ItemCategory {
+  meal      // 식사
+  sight     // 관광
+  transport // 이동
+  stay      // 숙소
+
+  @@map("item_category")
+}
+
+/// 일정 항목. 시각 없이 날짜 안의 순서(position)로만 정렬한다.
+model TripItem {
+  id          String        @id @default(uuid()) @db.Uuid
+  tripId      String        @map("trip_id") @db.Uuid
+  /// 여행 기간 안의 날짜 (trips 모듈에서 검증)
+  date        DateTime      @db.Date
+  /// 그날 안의 순서. 작을수록 먼저.
+  position    Int
+  title       String
+  /// 없으면 기타
+  category    ItemCategory?
+  placeName   String?       @map("place_name")
+  address     String?
+  placeLat    Float?        @map("place_lat")
+  placeLng    Float?        @map("place_lng")
+  mapUrl      String?       @map("map_url")
+  memo        String?
+  createdById String?       @map("created_by_id") @db.Uuid
+  updatedById String?       @map("updated_by_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  trip        Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  createdBy   AppUser?      @relation("TripItemCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy   AppUser?      @relation("TripItemUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([tripId, date, position])
+  @@map("trip_item")
+}
+
+/// 가족 초대. 7일 유효, 한 번만 쓸 수 있다. 코드 원문은 저장하지 않는다.
+model Invite {
+  id          String    @id @default(uuid()) @db.Uuid
+  familyId    String    @map("family_id") @db.Uuid
+  /// 초대 코드의 SHA-256 해시 (hex)
+  codeHash    String    @unique @map("code_hash")
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt      DateTime? @map("used_at") @db.Timestamptz(3)
+  usedById    String?   @map("used_by_id") @db.Uuid
+  family      Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  createdBy   AppUser?  @relation("InviteCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  usedBy      AppUser?  @relation("InviteUsedBy", fields: [usedById], references: [id], onDelete: SetNull)
+
+  @@index([familyId])
+  @@map("invite")
+}
+
+enum ChatRole {
+  user
+  assistant
+
+  @@map("chat_role")
+}
+
+/// AI 비서 대화. 여행별·사람별(1:1)로 쌓인다.
+model ChatMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  tripId    String   @map("trip_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      ChatRole
+  content   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user      AppUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, userId, createdAt])
+  @@map("chat_message")
 }

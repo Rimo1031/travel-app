@@ -13,7 +13,7 @@ test("family와 구성원을 넣고 다시 조회한다", async () => {
   const created = await prisma.family.create({
     data: {
       name: "김씨네",
-      members: { create: [{ cognitoSub: "sub-1", displayName: "엄마" }] },
+      members: { create: [{ cognitoSub: "sub-1", email: "mom@example.com", displayName: "엄마" }] },
     },
   });
 
