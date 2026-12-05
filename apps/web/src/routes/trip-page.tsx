@@ -25,12 +25,21 @@ import {
   tripItemSchema,
   tripSchema,
 } from "@travel/shared";
-import { CalendarPlus, ChevronLeft, GripVertical, Navigation, Plus, Trash2 } from "lucide-react";
+import {
+  CalendarPlus,
+  ChevronLeft,
+  Ellipsis,
+  GripVertical,
+  Navigation,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, apiGet, apiSend } from "../api.ts";
-import { Button } from "../ui/button.tsx";
+import { Button, IconButton } from "../ui/button.tsx";
 import { cn } from "../ui/cn.ts";
+import { Dialog } from "../ui/dialog.tsx";
 import { EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
 import { Select, TextArea, TextField } from "../ui/field.tsx";
 import { PlaceField, type PlaceValue } from "../ui/place-field.tsx";
@@ -130,11 +139,14 @@ export function TripPage() {
         <ChevronLeft size={18} aria-hidden />
         여행 목록
       </Link>
-      <header className="mt-2">
-        <h1 className="text-headline font-bold text-ink">{t.name}</h1>
-        <p className="tabular mt-0.5 text-label text-ink-3">
-          {formatDate(t.startDate, false)} – {formatDate(t.endDate, false)} · {t.destinationName}
-        </p>
+      <header className="mt-2 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-headline font-bold text-ink">{t.name}</h1>
+          <p className="tabular mt-0.5 text-label text-ink-3">
+            {formatDate(t.startDate, false)} – {formatDate(t.endDate, false)} · {t.destinationName}
+          </p>
+        </div>
+        <TripActions trip={t} itemCount={items.data?.length ?? null} />
       </header>
 
       <div className="mt-5">
@@ -203,6 +215,97 @@ export function TripPage() {
         dayIndex={dayIndex}
       />
     </main>
+  );
+}
+
+/* ── 여행 관리 (더 보기) ──────────────────────────────────────────── */
+
+/**
+ * 제목 옆 '더 보기' → 여행 관리 메뉴. 지금은 삭제만 (수정이 생기면 여기에 추가).
+ * 삭제는 되돌릴 수 없으니 무엇이 지워지는지 보여 주고 한 번 더 확인받는다.
+ */
+function TripActions({ trip, itemCount }: { trip: Trip; itemCount: number | null }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+
+  const remove = useMutation({
+    mutationFn: () => apiSend("DELETE", `/api/trips/${trip.id}`),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: ["trip", trip.id] });
+      queryClient.removeQueries({ queryKey: itemsKey(trip.id) });
+      void queryClient.invalidateQueries({ queryKey: ["home"] });
+      void queryClient.invalidateQueries({ queryKey: ["trips"] });
+      navigate("/", { replace: true });
+    },
+  });
+
+  function close() {
+    setOpen(false);
+    setConfirming(false);
+    remove.reset();
+  }
+
+  return (
+    <>
+      <IconButton
+        label="여행 관리"
+        icon={Ellipsis}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      />
+      <Dialog open={open} onClose={close} label={confirming ? "여행 삭제 확인" : "여행 관리"}>
+        {confirming ? (
+          <div className="pt-2">
+            <p className="pr-8 text-title font-bold text-ink">이 여행을 삭제할까요?</p>
+            <p className="mt-2 text-body text-ink-2">
+              <span className="font-semibold text-ink">‘{trip.name}’</span> 여행을 지우면{" "}
+              {itemCount ? `일정 ${itemCount}개와 ` : ""}이 여행의 AI 비서 대화도 함께 지워져요.
+              되돌릴 수 없어요.
+            </p>
+            {remove.isError && (
+              <div className="mt-4">
+                <Notice tone="danger" title="여행을 삭제하지 못했어요">
+                  잠시 후 다시 시도해 주세요.
+                </Notice>
+              </div>
+            )}
+            <div className="mt-6 flex flex-col gap-2">
+              <Button
+                variant="danger"
+                icon={Trash2}
+                block
+                size="lg"
+                loading={remove.isPending}
+                onClick={() => remove.mutate()}
+              >
+                여행 삭제
+              </Button>
+              <Button variant="ghost" block onClick={close}>
+                취소
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="pt-2">
+            <p className="pr-8 text-subtitle font-semibold text-ink">{trip.name}</p>
+            <ul className="mt-3 flex flex-col">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setConfirming(true)}
+                  className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-md px-2 py-3 text-left text-body font-semibold text-danger-ink transition-colors duration-150 hover:bg-danger-soft"
+                >
+                  <Trash2 size={20} aria-hidden className="shrink-0" />
+                  여행 삭제
+                </button>
+              </li>
+            </ul>
+          </div>
+        )}
+      </Dialog>
+    </>
   );
 }
 

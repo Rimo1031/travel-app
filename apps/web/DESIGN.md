@@ -389,9 +389,10 @@ AI 비서가 만든 변화는 청록 계열 하나로 구분한다. 포인트 �
 - **오류:** 서버가 `/login?error=` 로 돌려보낸 사유를 버튼 위 Notice로: not_invited·invite_invalid(warning), cancelled(info), failed(danger).
 
 ### Trip (일정 화면, `/trips/:tripId/day/:n`)
-- **틀:** '여행 목록' 뒤로 가기 → headline 여행 이름 + tabular 기간·여행지 메타 → 날짜 탭(`n일차` / `3.2 화`, 선택은 `primary`, URL의 day와 같이 움직임) → 그날 제목(subtitle) + 개수 + '일정 추가'(primary md, 영역마다 하나).
+- **틀:** '여행 목록' 뒤로 가기 → headline 여행 이름 + tabular 기간·여행지 메타(오른쪽에 '여행 관리' ⋯ IconButton) → 날짜 탭(`n일차` / `3.2 화`, 선택은 `primary`, URL의 day와 같이 움직임) → 그날 제목(subtitle) + 개수 + '일정 추가'(primary md, 영역마다 하나).
 - **일정 행 (시각 없음, 순서만):** 왼쪽 손잡이(GripVertical, `ink-disabled`, hover `ink-3`, 32×48 터치 영역, `touch-action: none`) + 분류 아이콘 타일 + 제목·장소·메모(2줄) + 오른쪽 '지도'. 행 사이 hairline. 행을 누르면 편집 시트.
 - **끌어서 놓기 (dnd-kit):** 손잡이로만 시작(4px 이동 뒤), 세로로만, 목록 밖으로 못 나감. 키보드는 손잡이에서 Space → 위·아래 → Space, Esc 취소. 스크린리더 안내는 한국어. 순서는 화면에 먼저 반영하고 저장 실패면 되돌리며 danger Notice.
+- **여행 관리 (⋯ → Dialog):** 여행 이름 + 메뉴 행(아이콘 + 라벨, 지우기는 `danger-ink`, hover `danger-soft`). '여행 삭제'를 누르면 같은 모달에서 확인 단계: "이 여행을 삭제할까요?"(title) + 무엇이 함께 지워지는지(일정 n개, AI 비서 대화)와 되돌릴 수 없음 → '여행 삭제'(danger lg 전체 폭) + 취소(ghost). 지우면 메인으로.
 - **빈 날:** EmptyState(행동 버튼 없이, 위의 '일정 추가'를 가리킨다).
 - **일정 추가:** 그날 제목 옆 '일정 추가'(primary) 하나. 누르면 여러 개를 한 번에 넣는 '일정 추가' 시트가 열린다. 좁은 화면에서는 버튼이 제목 아래 줄로 내려가 오른쪽 정렬된다.
 
