@@ -43,7 +43,7 @@ export function GoogleButton({
       className={cn(
         "inline-flex h-12 w-full select-none items-center justify-center gap-3 rounded-md border border-line-control bg-bg px-5 text-body font-semibold text-ink",
         "transition-[background-color,border-color,transform] duration-150 ease-out-expo",
-        "hover:border-ink-3 hover:bg-subtle active:scale-[0.98] active:bg-muted",
+        "hover:border-ink-3 hover:bg-subtle motion-safe:active:scale-[0.98] active:bg-muted",
         "disabled:pointer-events-none disabled:text-ink-disabled aria-busy:pointer-events-none",
         className,
       )}

@@ -8,7 +8,7 @@ export type ButtonSize = "sm" | "md" | "lg";
 const base =
   "inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap font-semibold " +
   "transition-[background-color,color,box-shadow,transform] duration-150 ease-out-expo " +
-  "active:scale-[0.98] disabled:pointer-events-none aria-busy:pointer-events-none";
+  "motion-safe:active:scale-[0.98] disabled:pointer-events-none aria-busy:pointer-events-none";
 
 const variants: Record<ButtonVariant, string> = {
   primary:

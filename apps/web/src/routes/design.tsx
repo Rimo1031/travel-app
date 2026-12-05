@@ -1,7 +1,8 @@
 import { CalendarPlus, Ellipsis, MapPinned, Plus, RefreshCw, Share2, Trash2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button, IconButton } from "../ui/button.tsx";
 import { type ChangeEntry, ChangeSummary, ChatComposer, MessageBubble } from "../ui/chat.tsx";
+import { cn } from "../ui/cn.ts";
 import { Badge, EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
 import { Select, TextArea, TextField } from "../ui/field.tsx";
 import { type ItineraryItemView, ItineraryList, ItineraryRow } from "../ui/itinerary.tsx";
@@ -194,13 +195,40 @@ function Section({
 
 /* ── 조립 예시: 하루 일정 + AI 비서 ──────────────────────────────── */
 
+/** 처음부터 있던 샘플 대화 수. 그 뒤에 보낸 메시지만 올라앉는 애니메이션을 받는다. */
+const initialMessageCount = 2;
+
 function AssembledExample() {
   const [day, setDay] = useState("d2");
+  const [flash, setFlash] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
+  const viewChanges = () => {
+    setDay("d2");
+    setFlash((n) => n + 1);
+    requestAnimationFrame(() => {
+      // 바뀐 행이 이미 화면에 보이면 스크롤하지 않는다 (헤더 56px 아래부터 '보임')
+      const rows = listRef.current?.querySelectorAll("[data-ai-changed]");
+      const first = rows?.[0];
+      const last = rows?.[rows.length - 1];
+      if (!first || !last) return;
+      const visible =
+        first.getBoundingClientRect().top >= 56 &&
+        last.getBoundingClientRect().bottom <= window.innerHeight;
+      if (visible) return;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      first.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    });
+  };
   const [messages, setMessages] = useState<
-    Array<{ from: "me" | "assistant"; text: string; time: string }>
+    Array<{ id: number; from: "me" | "assistant"; text: string; time: string }>
   >([
-    { from: "me", text: "오늘 저녁 한 시간 늦추고, 카멜리아힐 대신 오설록 넣어 줘", time: "09:42" },
-    { from: "assistant", text: "오늘(3월 2일) 일정을 이렇게 바꿨어요.", time: "09:42" },
+    {
+      id: 0,
+      from: "me",
+      text: "오늘 저녁 한 시간 늦추고, 카멜리아힐 대신 오설록 넣어 줘",
+      time: "09:42",
+    },
+    { id: 1, from: "assistant", text: "오늘(3월 2일) 일정을 이렇게 바꿨어요.", time: "09:42" },
   ]);
   const [added, setAdded] = useState<Record<string, ItineraryItemView[]>>({});
   const items = [...(itemsByDay[day] ?? []), ...(added[day] ?? [])];
@@ -243,6 +271,7 @@ function AssembledExample() {
           role="tabpanel"
           aria-labelledby={`ex-tab-${day}`}
           className="mt-6"
+          ref={listRef}
         >
           <div className="mb-3 flex items-center justify-between gap-3">
             <h3 className="text-subtitle font-semibold text-ink">{dayTitles[day]}</h3>
@@ -251,11 +280,13 @@ function AssembledExample() {
             </Button>
           </div>
           {items.length > 0 ? (
-            <ItineraryList label={`${dayTitles[day]} 일정`}>
-              {items.map((item) => (
-                <ItineraryRow key={item.id} item={item} onSelect={() => {}} />
-              ))}
-            </ItineraryList>
+            <div key={day} className="animate-enter">
+              <ItineraryList label={`${dayTitles[day]} 일정`}>
+                {items.map((item) => (
+                  <ItineraryRow key={item.id} item={item} flash={flash} onSelect={() => {}} />
+                ))}
+              </ItineraryList>
+            </div>
           ) : (
             <EmptyState
               icon={<CalendarPlus size={24} aria-hidden />}
@@ -284,8 +315,10 @@ function AssembledExample() {
         </div>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-5" aria-live="polite">
           {messages.map((m, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: 샘플 대화는 순서가 곧 정체성
-            <div key={i} className="flex flex-col gap-3">
+            <div
+              key={m.id}
+              className={cn("flex flex-col gap-3", i >= initialMessageCount && "animate-enter")}
+            >
               <MessageBubble from={m.from} time={m.time}>
                 {m.text}
               </MessageBubble>
@@ -293,7 +326,7 @@ function AssembledExample() {
                 <ChangeSummary
                   title="오늘 일정 3건 변경"
                   entries={aiChanges}
-                  onView={() => setDay("d2")}
+                  onView={viewChanges}
                   onUndo={() => {}}
                 />
               )}
@@ -305,8 +338,9 @@ function AssembledExample() {
             onSend={(text) =>
               setMessages((prev) => [
                 ...prev,
-                { from: "me", text, time: "09:45" },
+                { id: prev.length, from: "me", text, time: "09:45" },
                 {
+                  id: prev.length + 1,
                   from: "assistant",
                   text: "샘플 화면이라 실제로 일정을 바꾸지는 않아요.",
                   time: "09:45",
@@ -665,11 +699,30 @@ function StatusShowcase() {
   );
 }
 
+/** 스켈레톤 견본은 계속 깜빡이므로, 화면 밖에 있을 때는 멈춘다. */
+function useInView<T extends Element>() {
+  const ref = useRef<T>(null);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([entry]) => setInView(entry?.isIntersecting ?? false));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return [ref, inView] as const;
+}
+
 function LoadingAndEmpty() {
+  const [ref, inView] = useInView<HTMLDivElement>();
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <div
-        className="rounded-xl border border-line p-5"
+        ref={ref}
+        className={cn(
+          "rounded-xl border border-line p-5",
+          !inView && "[&_.animate-skeleton]:animate-none",
+        )}
         aria-label="일정 불러오는 중"
         role="status"
       >
