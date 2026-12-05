@@ -1,0 +1,24 @@
+{
+  "name": "@travel/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "web과 server가 함께 쓰는 zod 스키마와 타입",
+  "exports": {
+    ".": {
+      "@travel/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

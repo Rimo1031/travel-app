@@ -1,0 +1,38 @@
+import { useQuery } from "@tanstack/react-query";
+import { type TripItem, tripItemSchema } from "@travel/shared";
+import { fetchHealth } from "../api.ts";
+
+// shared 스키마를 web에서 쓰는 예시. 실제 일정 데이터는 일정 기능에서 API로 받는다.
+const sampleItem: TripItem = tripItemSchema.parse({
+  id: "7f1c2a9e-4b7d-4c1e-9a52-0d6f3b8e1a11",
+  tripId: "0b8e5d3c-2f4a-4e6b-8c1d-9a7f6e5d4c3b",
+  title: "공항 도착",
+  date: "2027-03-01",
+  startTime: "10:30",
+});
+
+export function HomePage() {
+  const health = useQuery({ queryKey: ["health"], queryFn: fetchHealth });
+
+  return (
+    <main className="space-y-6">
+      <h1 className="text-2xl font-bold">가족 여행</h1>
+      <section className="rounded-lg border border-slate-200 p-4">
+        <h2 className="mb-2 font-semibold">서버 상태</h2>
+        {health.isPending && <p className="text-slate-500">확인 중…</p>}
+        {health.isError && <p className="text-red-600">오류: {health.error.message}</p>}
+        {health.data && (
+          <pre className="rounded bg-slate-100 p-3 text-sm" data-testid="health">
+            {JSON.stringify(health.data, null, 2)}
+          </pre>
+        )}
+      </section>
+      <section className="rounded-lg border border-slate-200 p-4">
+        <h2 className="mb-2 font-semibold">일정 항목 예시</h2>
+        <p>
+          {sampleItem.date} {sampleItem.startTime} · {sampleItem.title}
+        </p>
+      </section>
+    </main>
+  );
+}

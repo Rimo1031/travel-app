@@ -1,0 +1,56 @@
+# CLAUDE.md
+
+가족 여행 일정 편집 웹앱 + 일정 기반 인앱 채팅. 가족 몇 명만 쓰는 비공개 앱이며
+AWS Lightsail 한 대에 Docker Compose로 배포한다.
+
+## 구조
+
+- `apps/web` — React SPA (Vite, React Router, TanStack Query, Tailwind)
+- `apps/server` — Fastify API (일정 API + 채팅 API). 모듈: `auth/`, `trips/`, `chat/`, `db/`
+  - `src/config/env.ts` — 환경변수는 여기서 zod로 검증해 `env`로 내보낸다. 다른 곳에서 `process.env`를 읽지 않는다.
+  - `src/db/` — Prisma 스키마(`schema.prisma`), 마이그레이션(`migrations/`), Prisma Client 인스턴스(`index.ts`).
+    `src/db/generated/`는 생성물이다 (커밋하지 않음, 직접 수정하지 않음).
+- `packages/shared` — web·server 공용 zod 스키마와 타입
+- `infra/` — Dockerfile, docker-compose, nginx 설정
+
+## 규칙
+
+- **DB 접근은 `db/` 모듈로만 한다.** 다른 모듈에서 `@prisma/client`, `pg`, `db/generated/**`를 import하지 않는다
+  (Biome `noRestrictedImports`로 검사됨).
+- **chat 모듈은 trips 모듈의 함수만 호출한다.** 일정 테이블에 직접 접근하지 않는다
+  (`chat/`에서 `db/` import는 lint 에러).
+- **family_id는 인증된 세션에서만 얻는다.** 요청 본문·쿼리·경로 파라미터나 모델(LLM)이 만든 도구 인자에 담긴
+  family_id를 신뢰하지 않는다. trips 함수는 세션에서 얻은 family_id를 인자로 받아 모든 쿼리를 그것으로 한정한다.
+- **비밀값은 server 환경변수에만 둔다.** `VITE_` 접두사 변수에 넣지 않는다 (VITE_ 변수는 브라우저 번들에 그대로 들어간다).
+  새 환경변수는 `apps/server/src/config/env.ts` 스키마와 `.env.example`에 함께 추가한다.
+- **MCP 엔드포인트(`/mcp`)를 나중에 apps/server에 추가한다.** 일정 조회·수정은 trips 모듈 함수를 재사용하고
+  별도 DB 접근 경로를 만들지 않는다. nginx는 이미 `/mcp`, `/.well-known/`을 server로 프록시한다.
+- **마이그레이션**: 스키마를 바꾸면 `pnpm db:migrate --name <설명>`으로 SQL을 생성하고, 생성된
+  `src/db/migrations/*/migration.sql`을 읽고 검토한 뒤 함께 커밋한다. 이미 적용된 마이그레이션 파일은 수정하지 않는다.
+  서버 시작 시 자동 마이그레이션을 하지 않는다 (배포에서는 적용 전용 `migrate deploy`).
+- 요청·응답 검증은 zod 스키마로 한다 (`fastify-type-provider-zod`). web과 공유할 스키마는 `packages/shared`에 둔다.
+- server 내부 상대 import는 `.ts` 확장자를 쓴다 (`tsc`가 빌드 시 `.js`로 바꾼다).
+- 테스트는 mock DB가 아니라 실제 Postgres 테스트 DB(`TEST_DATABASE_URL`)에 붙는다.
+
+## 자주 쓰는 명령어 (레포 루트, Node 24 / pnpm 12)
+
+```sh
+pnpm install
+pnpm dev               # 개발 DB(docker) + prisma generate + web(5173) + server(3000)
+pnpm test              # 개발 DB 기동 → 테스트 DB에 migrate deploy → vitest
+pnpm lint              # biome check (자동 수정: pnpm lint:fix)
+pnpm typecheck         # prisma generate 후 전체 tsc --noEmit
+pnpm build
+
+pnpm db:up / db:down   # 개발용 Postgres (127.0.0.1:5433, DB travel / travel_test)
+pnpm db:generate       # Prisma Client 생성
+pnpm db:migrate --name <설명>   # 개발: 마이그레이션 SQL 생성 + 적용
+pnpm db:deploy         # 적용 전용 (커밋된 마이그레이션만)
+pnpm db:seed           # 개발용 시드
+pnpm --filter @travel/server script <파일.ts>   # 임의 TS 스크립트 실행 (tsx, 루트 .env 로드)
+
+# 배포 (infra/docker-compose.yml)
+docker compose -f infra/docker-compose.yml --env-file .env build
+docker compose -f infra/docker-compose.yml --env-file .env --profile migrate run --rm migrate
+docker compose -f infra/docker-compose.yml --env-file .env up -d
+```

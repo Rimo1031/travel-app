@@ -1,0 +1,36 @@
+// Prisma 스키마. DB 접근은 src/db 모듈로만 한다.
+// 마이그레이션 생성: pnpm db:migrate (개발) / 적용 전용: pnpm db:deploy (배포)
+
+generator client {
+  provider            = "prisma-client"
+  output              = "./generated/prisma"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Family {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  members   AppUser[]
+
+  @@map("family")
+}
+
+model AppUser {
+  id          String   @id @default(uuid()) @db.Uuid
+  familyId    String   @map("family_id") @db.Uuid
+  // Cognito 사용자 식별자(sub). 인증 연동 시 채운다.
+  cognitoSub  String   @unique @map("cognito_sub")
+  displayName String   @map("display_name")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  family      Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@map("app_user")
+}

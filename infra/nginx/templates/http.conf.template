@@ -1,0 +1,8 @@
+# HTTP 전용 (로컬, 또는 인증서 발급 전). ${DOMAIN}은 컨테이너 시작 시 치환된다.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${DOMAIN};
+
+    include /etc/nginx/snippets/app-locations.conf;
+}

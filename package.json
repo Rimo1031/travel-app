@@ -1,0 +1,28 @@
+{
+  "name": "travel-app",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=24.11.0 <25"
+  },
+  "scripts": {
+    "dev": "pnpm db:up && pnpm db:generate && concurrently -k -n web,server -c cyan,magenta \"pnpm --filter @travel/web dev\" \"pnpm --filter @travel/server dev\"",
+    "build": "pnpm -r build",
+    "test": "pnpm db:up && pnpm -r --if-present test",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "typecheck": "pnpm db:generate && pnpm -r typecheck",
+    "db:up": "docker compose -f infra/docker-compose.dev.yml up -d --wait",
+    "db:down": "docker compose -f infra/docker-compose.dev.yml down",
+    "db:generate": "pnpm --filter @travel/server db:generate",
+    "db:migrate": "pnpm db:up && pnpm --filter @travel/server db:migrate",
+    "db:deploy": "pnpm --filter @travel/server db:deploy",
+    "db:seed": "pnpm db:up && pnpm --filter @travel/server db:seed"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "concurrently": "10.1.0",
+    "typescript": "6.0.3"
+  }
+}

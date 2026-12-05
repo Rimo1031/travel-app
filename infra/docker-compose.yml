@@ -1,0 +1,88 @@
+# 배포용 구성 (Lightsail 인스턴스 한 대). 레포 루트에서:
+#   로컬 확인:  docker compose -f infra/docker-compose.yml up -d --build   → http://localhost
+#   배포:       docker compose -f infra/docker-compose.yml --env-file .env up -d --build
+# 값이 없으면 로컬용 기본값을 쓴다 (HTTP 전용, DOMAIN=localhost).
+name: travel-app
+
+x-database-url: &database-url postgresql://travel:${POSTGRES_PASSWORD:-travel}@postgres:5432/travel
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: travel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-travel}
+      POSTGRES_DB: travel
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U travel -d travel"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build:
+      context: ..
+      dockerfile: infra/server.Dockerfile
+      target: runtime
+    image: travel-app/server:latest
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: *database-url
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # 마이그레이션 적용 전용 (서버 시작 시 자동 실행하지 않는다):
+  #   docker compose -f infra/docker-compose.yml --profile migrate run --rm migrate
+  migrate:
+    profiles: [migrate]
+    build:
+      context: ..
+      dockerfile: infra/server.Dockerfile
+      target: migrate
+    image: travel-app/migrate:latest
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  nginx:
+    build:
+      context: ..
+      dockerfile: infra/nginx.Dockerfile
+    image: travel-app/nginx:latest
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+      ENABLE_HTTPS: ${ENABLE_HTTPS:-false}
+    volumes:
+      - certs:/etc/letsencrypt:ro
+      - certbot-www:/var/www/certbot:ro
+    depends_on:
+      app:
+        condition: service_healthy
+
+  # 인증서 갱신 (HTTPS 사용 시에만): --profile https 로 띄운다. 최초 발급은 infra/init-letsencrypt.sh
+  certbot:
+    profiles: [https]
+    image: certbot/certbot:v5.10.0
+    restart: unless-stopped
+    volumes:
+      - certs:/etc/letsencrypt
+      - certbot-www:/var/www/certbot
+    entrypoint: >-
+      /bin/sh -c 'trap exit TERM;
+      while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done'
+
+volumes:
+  pgdata:
+  certs:
+  certbot-www:

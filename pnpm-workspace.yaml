@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm 12는 의존성의 설치 스크립트를 기본으로 막는다 (strictDepBuilds: true).
+# 필요한 것만 명시적으로 허용한다.
+allowBuilds:
+  # Prisma 마이그레이션 엔진(schema-engine) 바이너리를 내려받는다. migrate dev/deploy에 필요.
+  "@prisma/engines": true
+  # Prisma CLI 설치 전 환경 점검.
+  prisma: true
+  # tsx가 쓰는 esbuild의 플랫폼 바이너리 검증.
+  esbuild: true
