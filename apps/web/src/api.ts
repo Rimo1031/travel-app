@@ -32,3 +32,30 @@ export async function apiGet<T>(path: string, schema: { parse(value: unknown): T
 export async function fetchHealth(): Promise<HealthResponse> {
   return apiGet("/api/health", healthResponseSchema);
 }
+
+/** POST·PUT·PATCH·DELETE. 204면 schema 없이 undefined. */
+export async function apiSend<T = undefined>(
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
+  path: string,
+  body?: unknown,
+  schema?: { parse(value: unknown): T },
+): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    headers: {
+      accept: "application/json",
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+    throw new ApiError(
+      res.status,
+      err?.error ?? "http_error",
+      err?.message ?? `요청 실패 (${res.status})`,
+    );
+  }
+  if (res.status === 204 || !schema) return undefined as T;
+  return schema.parse(await res.json());
+}

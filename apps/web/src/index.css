@@ -190,3 +190,37 @@
     opacity: 0;
   }
 }
+
+/* Sheet(<dialog>) 등장: 모바일은 아래에서, md 이상은 오른쪽에서. 동작 줄이기면 페이드만. */
+@layer components {
+  dialog.sheet[open] {
+    animation: sheet-up 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  dialog.sheet[open]::backdrop {
+    animation: enter-fade 200ms ease-out;
+  }
+  @media (min-width: 48rem) {
+    dialog.sheet[open] {
+      animation-name: sheet-left;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    dialog.sheet[open] {
+      animation: enter-fade 200ms ease-out;
+    }
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-left {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}

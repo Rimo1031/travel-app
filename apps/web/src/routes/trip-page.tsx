@@ -1,0 +1,616 @@
+import {
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type ItemCategory,
+  type Trip,
+  type TripItem,
+  tripItemListSchema,
+  tripItemSchema,
+  tripSchema,
+} from "@travel/shared";
+import { CalendarPlus, ChevronLeft, GripVertical, Navigation, Plus, Trash2 } from "lucide-react";
+import { type FormEvent, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { ApiError, apiGet, apiSend } from "../api.ts";
+import { Button } from "../ui/button.tsx";
+import { cn } from "../ui/cn.ts";
+import { EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
+import { Select, TextArea, TextField } from "../ui/field.tsx";
+import { PlaceField, type PlaceValue } from "../ui/place-field.tsx";
+import { Sheet } from "../ui/sheet.tsx";
+import { DayTabs } from "../ui/tabs.tsx";
+import {
+  CategoryIcon,
+  categories,
+  formatDate,
+  formatShortDate,
+  mapHref,
+  placeText,
+  tripDates,
+} from "../ui/trip-item.tsx";
+import { BulkAddSheet } from "./bulk-add.tsx";
+
+/*
+ * 여행 일정 화면: /trips/:tripId(/day/:n)
+ * 날짜 탭 + 그날 일정(시각 없이 순서). 손잡이를 끌어 순서를 바꾸고, 누르면 시트에서 편집한다.
+ */
+
+const itemsKey = (tripId: string) => ["trip-items", tripId] as const;
+
+export function TripPage() {
+  const { tripId = "", day } = useParams();
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState<TripItem | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  const trip = useQuery({
+    queryKey: ["trip", tripId],
+    queryFn: () => apiGet(`/api/trips/${tripId}`, tripSchema),
+    retry: (n, err) => !(err instanceof ApiError && err.status < 500) && n < 2,
+  });
+  const items = useQuery({
+    queryKey: itemsKey(tripId),
+    queryFn: async () => (await apiGet(`/api/trips/${tripId}/items`, tripItemListSchema)).items,
+    enabled: trip.isSuccess,
+  });
+
+  if (trip.error instanceof ApiError && (trip.error.status === 404 || trip.error.status === 400)) {
+    return (
+      <main className="mx-auto max-w-2xl px-5 py-10 md:px-8">
+        <EmptyState
+          icon={<CalendarPlus size={24} aria-hidden />}
+          title="여행을 찾을 수 없어요"
+          description="지워졌거나 주소가 바뀌었을 수 있어요. 여행 목록에서 다시 골라 주세요."
+          action={
+            <Link
+              to="/trips"
+              className="text-label font-semibold text-primary-ink underline underline-offset-3"
+            >
+              여행 목록으로
+            </Link>
+          }
+        />
+      </main>
+    );
+  }
+
+  if (!trip.data) {
+    return (
+      <main className="mx-auto max-w-2xl px-5 py-8 md:px-8">
+        {trip.isError ? (
+          <Notice
+            tone="danger"
+            title="여행을 불러오지 못했어요"
+            action={
+              <Button size="sm" variant="ghost" onClick={() => trip.refetch()}>
+                다시 시도
+              </Button>
+            }
+          >
+            인터넷 연결을 확인한 뒤 다시 시도해 주세요.
+          </Notice>
+        ) : (
+          <TripSkeleton />
+        )}
+      </main>
+    );
+  }
+
+  const t = trip.data;
+  const dates = tripDates(t.startDate, t.endDate);
+  const dayIndex = clampDay(day ? Number(day) : defaultDay(t, dates), dates.length);
+  const date = dates[dayIndex - 1] as string;
+  const dayItems = (items.data ?? [])
+    .filter((i) => i.date === date)
+    .sort((a, b) => a.position - b.position);
+
+  return (
+    <main className="mx-auto max-w-2xl px-5 pt-4 pb-10 md:px-8 md:pt-8">
+      <Link
+        to="/trips"
+        className="-ml-2 inline-flex items-center gap-0.5 rounded-sm px-2 py-1.5 text-label font-semibold text-ink-3 hover:text-ink"
+      >
+        <ChevronLeft size={18} aria-hidden />
+        여행 목록
+      </Link>
+      <header className="mt-2">
+        <h1 className="text-headline font-bold text-ink">{t.name}</h1>
+        <p className="tabular mt-0.5 text-label text-ink-3">
+          {formatDate(t.startDate, false)} – {formatDate(t.endDate, false)} · {t.destinationName}
+        </p>
+      </header>
+
+      <div className="mt-5">
+        <DayTabs
+          idPrefix="trip"
+          label="여행 날짜"
+          value={String(dayIndex)}
+          onChange={(id) => navigate(`/trips/${t.id}/day/${id}`, { replace: true })}
+          tabs={dates.map((d, i) => ({
+            id: String(i + 1),
+            label: `${i + 1}일차`,
+            sublabel: formatShortDate(d),
+          }))}
+        />
+      </div>
+
+      <section
+        id={`trip-panel-${dayIndex}`}
+        role="tabpanel"
+        aria-labelledby={`trip-tab-${dayIndex}`}
+        className="mt-6"
+      >
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <h2 className="text-subtitle font-semibold whitespace-nowrap text-ink">
+            {formatDate(date)}
+            {dayItems.length > 0 && (
+              <span className="tabular ml-1.5 text-label font-normal text-ink-3">
+                · {dayItems.length}개
+              </span>
+            )}
+          </h2>
+          <Button icon={Plus} onClick={() => setAdding(true)}>
+            일정 추가
+          </Button>
+        </div>
+
+        {items.isPending ? (
+          <ListSkeleton />
+        ) : items.isError ? (
+          <Notice
+            tone="danger"
+            title="일정을 불러오지 못했어요"
+            action={
+              <Button size="sm" variant="ghost" onClick={() => items.refetch()}>
+                다시 시도
+              </Button>
+            }
+          />
+        ) : dayItems.length === 0 ? (
+          <EmptyState
+            icon={<CalendarPlus size={24} aria-hidden />}
+            title="이 날은 아직 일정이 없어요"
+            description="위의 '일정 추가'에서 가고 싶은 곳을 여러 개 골라 한 번에 넣을 수 있어요. 순서는 나중에 끌어서 바꿀 수 있어요."
+          />
+        ) : (
+          <SortableDay key={date} tripId={t.id} date={date} items={dayItems} onOpen={setEditing} />
+        )}
+      </section>
+
+      <EditSheet trip={t} dates={dates} item={editing} onClose={() => setEditing(null)} />
+      <BulkAddSheet
+        open={adding}
+        onClose={() => setAdding(false)}
+        trip={t}
+        date={date}
+        dayIndex={dayIndex}
+      />
+    </main>
+  );
+}
+
+/* ── 끌어서 순서 바꾸기 ──────────────────────────────────────────── */
+
+function SortableDay({
+  tripId,
+  date,
+  items,
+  onOpen,
+}: {
+  tripId: string;
+  date: string;
+  items: TripItem[];
+  onOpen: (item: TripItem) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [error, setError] = useState(false);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  const move = useMutation({
+    mutationFn: (v: { itemId: string; index: number }) =>
+      apiSend("POST", `/api/items/${v.itemId}/move`, { date, index: v.index }, tripItemListSchema),
+    onMutate: async ({ itemId, index }) => {
+      setError(false);
+      await queryClient.cancelQueries({ queryKey: itemsKey(tripId) });
+      const prev = queryClient.getQueryData<TripItem[]>(itemsKey(tripId));
+      const from = items.findIndex((i) => i.id === itemId);
+      const reordered = arrayMove(items, from, index).map((i, position) => ({ ...i, position }));
+      queryClient.setQueryData<TripItem[]>(itemsKey(tripId), (all = []) => [
+        ...all.filter((i) => i.date !== date),
+        ...reordered,
+      ]);
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(itemsKey(tripId), ctx.prev);
+      setError(true);
+    },
+    onSuccess: (res) => {
+      queryClient.setQueryData<TripItem[]>(itemsKey(tripId), (all = []) => [
+        ...all.filter((i) => i.date !== date),
+        ...res.items,
+      ]);
+      void queryClient.invalidateQueries({ queryKey: ["home"] });
+    },
+  });
+
+  function onDragEnd({ active, over }: DragEndEvent) {
+    if (!over || active.id === over.id) return;
+    const index = items.findIndex((i) => i.id === over.id);
+    move.mutate({ itemId: String(active.id), index });
+  }
+
+  const titleOf = (id: string | number) => items.find((i) => i.id === id)?.title ?? "일정";
+  const positionOf = (id: string | number) => items.findIndex((i) => i.id === id) + 1;
+
+  return (
+    <>
+      {error && (
+        <div className="mb-3">
+          <Notice tone="danger" title="순서를 저장하지 못했어요">
+            원래 순서로 되돌렸어요. 잠시 후 다시 시도해 주세요.
+          </Notice>
+        </div>
+      )}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        modifiers={[restrictToVerticalAxis, restrictToParentElement]}
+        onDragEnd={onDragEnd}
+        accessibility={{
+          screenReaderInstructions: {
+            draggable:
+              "순서를 바꾸려면 스페이스바를 누르고, 위·아래 화살표로 옮긴 뒤 스페이스바로 놓으세요. 취소하려면 Esc를 누르세요.",
+          },
+          announcements: {
+            onDragStart: ({ active }) =>
+              `${titleOf(active.id)}을(를) 들었어요. ${positionOf(active.id)}번째.`,
+            onDragOver: ({ active, over }) =>
+              over
+                ? `${titleOf(active.id)}: ${positionOf(over.id)}번째 자리`
+                : `${titleOf(active.id)}: 목록 밖`,
+            onDragEnd: ({ active, over }) =>
+              over
+                ? `${titleOf(active.id)}을(를) ${positionOf(over.id)}번째에 놓았어요.`
+                : "놓지 않았어요.",
+            onDragCancel: ({ active }) => `${titleOf(active.id)} 옮기기를 취소했어요.`,
+          },
+        }}
+      >
+        <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
+          <ol className="flex flex-col">
+            {items.map((item) => (
+              <SortableRow key={item.id} item={item} onOpen={() => onOpen(item)} />
+            ))}
+          </ol>
+        </SortableContext>
+      </DndContext>
+    </>
+  );
+}
+
+function SortableRow({ item, onOpen }: { item: TripItem; onOpen: () => void }) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: item.id });
+  const map = mapHref(item);
+  const place = placeText(item);
+
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn(
+        "relative flex items-center gap-1 border-b border-line bg-bg last:border-b-0",
+        isDragging && "z-10 rounded-md border-transparent shadow-overlay",
+      )}
+    >
+      <button
+        ref={setActivatorNodeRef}
+        type="button"
+        aria-label={`${item.title} 순서 바꾸기`}
+        className="flex h-12 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-ink-disabled hover:text-ink-3 active:cursor-grabbing"
+        {...attributes}
+        {...listeners}
+      >
+        <GripVertical size={18} aria-hidden />
+      </button>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex min-w-0 flex-1 items-start gap-3 rounded-md py-3 pr-1 text-left transition-colors duration-150 hover:bg-subtle"
+      >
+        <span className="mt-0.5">
+          <CategoryIcon category={item.category} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body font-semibold text-ink">{item.title}</span>
+          {place && <span className="mt-0.5 block text-label text-pretty text-ink-3">{place}</span>}
+          {item.memo && (
+            <span className="mt-1 line-clamp-2 block text-label text-ink-2">{item.memo}</span>
+          )}
+        </span>
+      </button>
+      {map && (
+        <a
+          href={map}
+          target="_blank"
+          rel="noreferrer"
+          className="flex shrink-0 items-center gap-1 rounded-sm px-2 py-1.5 text-label font-semibold text-primary-ink transition-colors duration-150 hover:bg-primary-soft"
+        >
+          <Navigation size={14} aria-hidden />
+          지도
+          <span className="sr-only">에서 {item.title} 보기 (새 창)</span>
+        </a>
+      )}
+    </li>
+  );
+}
+
+/* ── 편집 시트 (추가는 bulk-add.tsx의 '일정 추가' 시트) ─────────────────── */
+
+function EditSheet({
+  trip,
+  dates,
+  item,
+  onClose,
+}: {
+  trip: Trip;
+  dates: string[];
+  item: TripItem | null;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet open={item !== null} onClose={onClose} title="일정 편집">
+      {item && <EditForm key={item.id} trip={trip} dates={dates} editing={item} onDone={onClose} />}
+    </Sheet>
+  );
+}
+
+function EditForm({
+  trip,
+  dates,
+  editing,
+  onDone,
+}: {
+  trip: Trip;
+  dates: string[];
+  editing: TripItem;
+  onDone: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [title, setTitle] = useState(editing.title);
+  const [category, setCategory] = useState<ItemCategory | null>(editing.category);
+  const [place, setPlace] = useState<PlaceValue>({
+    placeName: editing.placeName,
+    address: editing.address,
+    placeLat: editing.placeLat,
+    placeLng: editing.placeLng,
+    mapUrl: editing.mapUrl,
+  });
+  const [memo, setMemo] = useState(editing.memo ?? "");
+  const [itemDate, setItemDate] = useState(editing.date);
+  const [titleError, setTitleError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const done = () => {
+    void queryClient.invalidateQueries({ queryKey: itemsKey(trip.id) });
+    void queryClient.invalidateQueries({ queryKey: ["home"] });
+    onDone();
+  };
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const fields = { title: title.trim(), category, ...place, memo: memo.trim() || null };
+      await apiSend("PATCH", `/api/items/${editing.id}`, fields, tripItemSchema);
+      if (itemDate !== editing.date) {
+        // 다른 날로 옮기면 그날 맨 뒤로
+        await apiSend(
+          "POST",
+          `/api/items/${editing.id}/move`,
+          { date: itemDate, index: 9999 },
+          tripItemListSchema,
+        );
+      }
+    },
+    onSuccess: done,
+  });
+
+  const remove = useMutation({
+    mutationFn: () => apiSend("DELETE", `/api/items/${editing.id}`),
+    onSuccess: done,
+  });
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) {
+      setTitleError("일정 이름을 입력해 주세요.");
+      return;
+    }
+    save.mutate();
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-6" noValidate>
+      <TextField
+        label="일정 이름"
+        value={title}
+        onChange={(e) => {
+          setTitle(e.target.value);
+          setTitleError(null);
+        }}
+        error={titleError ?? undefined}
+        placeholder="예: 한림공원 산책"
+        maxLength={200}
+      />
+
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-label font-medium text-ink-2">분류</legend>
+        <div className="flex flex-wrap gap-2">
+          {categories.map((c) => {
+            const selected = category === c.value;
+            return (
+              <label
+                key={c.label}
+                className={cn(
+                  "flex h-10 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-label font-semibold transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary",
+                  selected
+                    ? "border-primary bg-primary-soft text-primary-ink"
+                    : "border-line-control text-ink-2 hover:border-ink-3 hover:text-ink",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="category"
+                  className="sr-only"
+                  checked={selected}
+                  onChange={() => setCategory(c.value)}
+                />
+                <c.Icon size={16} aria-hidden />
+                {c.label}
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <PlaceField
+        value={place}
+        onChange={setPlace}
+        tripId={trip.id}
+        onCategory={(c) => setCategory((current) => current ?? c)}
+      />
+
+      <TextArea
+        label="메모"
+        optional
+        value={memo}
+        onChange={(e) => setMemo(e.target.value)}
+        maxLength={2000}
+        placeholder="가족에게 남길 메모"
+      />
+
+      <Select label="날짜" value={itemDate} onChange={(e) => setItemDate(e.target.value)}>
+        {dates.map((d, i) => (
+          <option key={d} value={d}>
+            {i + 1}일차 · {formatDate(d)}
+          </option>
+        ))}
+      </Select>
+
+      {(save.isError || remove.isError) && (
+        <Notice
+          tone="danger"
+          title={remove.isError ? "일정을 지우지 못했어요" : "일정을 저장하지 못했어요"}
+        >
+          {(save.error ?? remove.error) instanceof ApiError
+            ? (save.error ?? remove.error)?.message
+            : "인터넷 연결을 확인한 뒤 다시 시도해 주세요."}
+        </Notice>
+      )}
+
+      <div className="flex flex-col gap-2 pt-2">
+        <Button type="submit" size="lg" block loading={save.isPending}>
+          저장
+        </Button>
+        {confirmDelete ? (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="danger"
+              icon={Trash2}
+              block
+              loading={remove.isPending}
+              onClick={() => remove.mutate()}
+            >
+              정말 지우기
+            </Button>
+            <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
+              취소
+            </Button>
+          </div>
+        ) : (
+          <Button variant="ghost" icon={Trash2} block onClick={() => setConfirmDelete(true)}>
+            일정 지우기
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/* ── 보조 ────────────────────────────────────────────────────────── */
+
+/** 오늘(여행지 시간대)이 여행 기간 안이면 그날, 아니면 1일차 */
+function defaultDay(trip: Trip, dates: string[]): number {
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: trip.timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const i = dates.indexOf(today);
+  return i >= 0 ? i + 1 : 1;
+}
+
+function clampDay(n: number, count: number): number {
+  return Number.isInteger(n) && n >= 1 && n <= count ? n : 1;
+}
+
+function TripSkeleton() {
+  return (
+    <div role="status" aria-label="여행을 불러오는 중">
+      <Skeleton className="h-8 w-1/2" />
+      <Skeleton className="mt-2 h-4 w-1/3" />
+      <div className="mt-6 flex gap-1.5">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-14 w-16 rounded-md" />
+        ))}
+      </div>
+      <div className="mt-6">
+        <ListSkeleton />
+      </div>
+    </div>
+  );
+}
+
+function ListSkeleton() {
+  return (
+    <div className="flex flex-col">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex gap-3 border-b border-line py-3 pl-9 last:border-b-0">
+          <Skeleton className="size-8" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-5 w-2/3" />
+            <Skeleton className="h-4 w-1/2" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

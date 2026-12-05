@@ -3,7 +3,6 @@ import {
   type HomeDay,
   type HomeView,
   homeViewSchema,
-  type ItemCategory,
   type LocalClock as LocalClockData,
   type TripItem,
   type TripWeather,
@@ -22,19 +21,16 @@ import {
   CloudRain,
   CloudSnow,
   CloudSun,
-  Landmark,
   type LucideIcon,
-  MapPin,
   Navigation,
   Plus,
   Sun,
-  TramFront,
-  Utensils,
 } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { ApiError, apiGet } from "../api.ts";
 import { Button } from "../ui/button.tsx";
 import { Badge, EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
+import { CategoryIcon, formatDate, formatShortDate, mapHref, placeText } from "../ui/trip-item.tsx";
 
 /*
  * 메인 화면. 서버(/api/home)가 여행지 현지 시각으로 상황과 시간대를 정해 준다.
@@ -434,23 +430,6 @@ function LocalClock({ clock }: { clock: LocalClockData }) {
   );
 }
 
-const categoryIcon: Record<ItemCategory, { Icon: LucideIcon; label: string }> = {
-  meal: { Icon: Utensils, label: "식사" },
-  sight: { Icon: Landmark, label: "관광" },
-  transport: { Icon: TramFront, label: "이동" },
-  stay: { Icon: BedDouble, label: "숙소" },
-};
-
-function CategoryIcon({ category }: { category: ItemCategory | null }) {
-  const c = category ? categoryIcon[category] : { Icon: MapPin, label: "기타" };
-  return (
-    <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-subtle text-ink-2">
-      <c.Icon size={16} aria-hidden />
-      <span className="sr-only">{c.label}</span>
-    </span>
-  );
-}
-
 function HomeSkeleton() {
   return (
     <div
@@ -476,39 +455,6 @@ function HomeSkeleton() {
 }
 
 /* ── 형식 ────────────────────────────────────────────────────────── */
-
-function placeText(item: TripItem): string | null {
-  return [item.placeName, item.address].filter(Boolean).join(" · ") || null;
-}
-
-/** 지도 링크: 저장된 링크 → 좌표 → 장소 이름·주소 검색 순. 아무것도 없으면 null. */
-function mapHref(item: TripItem): string | null {
-  if (item.mapUrl) return item.mapUrl;
-  const query =
-    item.placeLat != null && item.placeLng != null
-      ? `${item.placeLat},${item.placeLng}`
-      : (item.address ?? item.placeName);
-  return query
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
-    : null;
-}
-
-/** "2027-03-02" → "3월 2일 화요일" (withWeekday=false면 "3월 2일") */
-function formatDate(date: string, withWeekday = true): string {
-  return new Intl.DateTimeFormat("ko-KR", {
-    month: "long",
-    day: "numeric",
-    ...(withWeekday ? { weekday: "long" } : {}),
-    timeZone: "UTC",
-  }).format(new Date(`${date}T00:00:00Z`));
-}
-
-/** "2027-03-02" → "3.2 화" */
-function formatShortDate(date: string): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  const weekday = new Intl.DateTimeFormat("ko-KR", { weekday: "short", timeZone: "UTC" }).format(d);
-  return `${d.getUTCMonth() + 1}.${d.getUTCDate()} ${weekday}`;
-}
 
 function shiftDate(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);

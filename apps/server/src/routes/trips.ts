@@ -5,6 +5,7 @@ import {
   type TripWeather,
   tripIdSchema,
   tripInputSchema,
+  tripItemBulkInputSchema,
   tripItemInputSchema,
   tripItemListSchema,
   tripItemMoveSchema,
@@ -20,6 +21,7 @@ import { z } from "zod";
 import { authenticate, getMe, type ResolveUserId, scopeOf } from "../auth/index.ts";
 import {
   createItem,
+  createItems,
   createTrip,
   deleteItem,
   deleteTrip,
@@ -170,6 +172,21 @@ export function tripRoutes({ resolveUserId, weather }: TripRouteDeps): FastifyPl
       async (req, reply) => {
         const item = await createItem(scopeOf(req), req.params.tripId, req.body);
         return item ? reply.code(201).send(item) : reply.code(404).send(notFound);
+      },
+    );
+
+    app.post(
+      "/trips/:tripId/items/bulk",
+      {
+        schema: {
+          params: tripParams,
+          body: tripItemBulkInputSchema,
+          response: { 201: tripItemListSchema, ...errors },
+        },
+      },
+      async (req, reply) => {
+        const items = await createItems(scopeOf(req), req.params.tripId, req.body);
+        return items ? reply.code(201).send({ items }) : reply.code(404).send(notFound);
       },
     );
 

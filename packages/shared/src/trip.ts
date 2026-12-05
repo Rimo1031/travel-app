@@ -98,6 +98,27 @@ export const tripItemInputSchema = tripItemSchema
   });
 export type TripItemInput = z.infer<typeof tripItemInputSchema>;
 
+/** 같은 날짜에 여러 일정을 한 번에 추가 (그날 맨 뒤에 순서대로). 전부 들어가거나 하나도 안 들어간다. */
+export const tripItemBulkInputSchema = z.object({
+  date: z.iso.date(),
+  items: z
+    .array(
+      z.object({
+        title: z.string().min(1).max(200),
+        category: itemCategorySchema.nullish(),
+        placeName: z.string().max(200).nullish(),
+        address: z.string().max(300).nullish(),
+        placeLat: latitude.nullish(),
+        placeLng: longitude.nullish(),
+        mapUrl: z.url().max(2000).nullish(),
+        memo: z.string().max(2000).nullish(),
+      }),
+    )
+    .min(1)
+    .max(30),
+});
+export type TripItemBulkInput = z.infer<typeof tripItemBulkInputSchema>;
+
 /**
  * 일정 항목 일부 수정. 빠진 필드는 그대로, null은 지우기. 날짜·순서는 이동(move)으로만 바꾼다.
  */
@@ -285,3 +306,43 @@ export const inviteCreatedSchema = z.object({
   expiresAt: z.iso.datetime(),
 });
 export type InviteCreated = z.infer<typeof inviteCreatedSchema>;
+
+/* ── 장소 검색 (Google Places, 서버 경유) ─────────────────────────── */
+
+/** 검색 세션 토큰: 자동완성 여러 번 + 고른 장소 상세 1번을 한 묶음으로 과금한다. 화면이 만든다. */
+export const placeSessionSchema = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
+
+export const placeSearchInputSchema = z.object({
+  input: z.string().trim().min(1).max(100),
+  sessionToken: placeSessionSchema,
+  /** 이 여행의 여행지 근처 결과를 먼저 보여 준다 */
+  tripId: tripIdSchema.optional(),
+});
+
+export const placeSuggestionSchema = z.object({
+  placeId: z.string(),
+  name: z.string(),
+  /** 주소 부분. 없을 수 있다 */
+  address: z.string().nullable(),
+  /** 구글 장소 유형으로 추정한 분류 (모르면 null = 기타) */
+  category: itemCategorySchema.nullable(),
+});
+export type PlaceSuggestion = z.infer<typeof placeSuggestionSchema>;
+
+export const placeSearchResultSchema = z.discriminatedUnion("available", [
+  z.object({ available: z.literal(true), suggestions: z.array(placeSuggestionSchema) }),
+  z.object({ available: z.literal(false), reason: z.enum(["not_configured", "unavailable"]) }),
+]);
+export type PlaceSearchResult = z.infer<typeof placeSearchResultSchema>;
+
+/** 고른 장소: 일정 항목의 장소 필드에 그대로 넣는다 */
+export const placeDetailSchema = z.object({
+  placeId: z.string(),
+  name: z.string(),
+  address: z.string().nullable(),
+  lat: z.number(),
+  lng: z.number(),
+  /** 구글 지도에서 이 장소를 여는 링크 */
+  mapUrl: z.url(),
+});
+export type PlaceDetail = z.infer<typeof placeDetailSchema>;

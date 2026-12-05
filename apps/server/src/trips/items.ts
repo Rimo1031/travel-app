@@ -1,4 +1,10 @@
-import type { TripItem, TripItemInput, TripItemMove, TripItemPatch } from "@travel/shared";
+import type {
+  TripItem,
+  TripItemBulkInput,
+  TripItemInput,
+  TripItemMove,
+  TripItemPatch,
+} from "@travel/shared";
 import type { FamilyScope } from "../auth/index.ts";
 import { prisma } from "../db/index.ts";
 import { TripsRuleError } from "./errors.ts";
@@ -62,6 +68,51 @@ export async function createItem(
       },
     });
     return toTripItem(row);
+  });
+}
+
+/**
+ * 같은 날짜 맨 뒤에 여러 항목을 순서대로 추가한다. 한 트랜잭션이라 전부 들어가거나 하나도 안 들어간다.
+ * 여행이 없으면 null. 날짜가 여행 기간 밖이면 TripsRuleError.
+ */
+export async function createItems(
+  scope: FamilyScope,
+  tripId: string,
+  input: TripItemBulkInput,
+): Promise<TripItem[] | null> {
+  return prisma.$transaction(async (tx) => {
+    const trip = await tx.trip.findFirst({ where: { id: tripId, familyId: scope.familyId } });
+    if (!trip) return null;
+    assertInTrip(trip, input.date);
+
+    const date = toDbDate(input.date);
+    const last = await tx.tripItem.aggregate({
+      where: { tripId: trip.id, date },
+      _max: { position: true },
+    });
+    const start = (last._max.position ?? -1) + 1;
+    const created: TripItem[] = [];
+    for (const [i, item] of input.items.entries()) {
+      const row = await tx.tripItem.create({
+        data: {
+          tripId: trip.id,
+          date,
+          position: start + i,
+          title: item.title,
+          category: item.category ?? null,
+          placeName: item.placeName ?? null,
+          address: item.address ?? null,
+          placeLat: item.placeLat ?? null,
+          placeLng: item.placeLng ?? null,
+          mapUrl: item.mapUrl ?? null,
+          memo: item.memo ?? null,
+          createdById: scope.userId,
+          updatedById: scope.userId,
+        },
+      });
+      created.push(toTripItem(row));
+    }
+    return created;
   });
 }
 

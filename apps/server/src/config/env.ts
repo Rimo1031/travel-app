@@ -22,6 +22,8 @@ const envSchema = z
     DEV_AUTH_USER_EMAIL: z.email().optional(),
     /** OpenWeather API 키. 없으면 날씨 없이 동작한다. */
     OPENWEATHER_API_KEY: z.string().min(1).optional(),
+    /** Google Maps Platform 키 (Places API (New)). 서버에서만 쓴다. 없으면 장소는 글자로만 입력. */
+    GOOGLE_MAPS_API_KEY: z.string().min(1).optional(),
     /**
      * 브라우저가 보는 앱 주소. Google 로그인 콜백(…/api/auth/callback)과 초대 링크를 만들 때 쓴다.
      * 로컬은 Vite 개발 서버 주소.

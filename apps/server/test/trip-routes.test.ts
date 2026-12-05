@@ -137,6 +137,61 @@ describe("여행·일정 API", () => {
     }
   });
 
+  test("여러 일정을 한 번에 그날 맨 뒤에 순서대로 추가하고, 하나라도 틀리면 아무것도 넣지 않는다", async () => {
+    const kim = await makeUser("kim");
+    const h = as(kim.id);
+    const trip = (
+      await app.inject({ method: "POST", url: "/api/trips", headers: h, payload: jeju })
+    ).json();
+    await app.inject({
+      method: "POST",
+      url: `/api/trips/${trip.id}/items`,
+      headers: h,
+      payload: { date: "2027-03-02", title: "아침" },
+    });
+
+    const bulk = await app.inject({
+      method: "POST",
+      url: `/api/trips/${trip.id}/items/bulk`,
+      headers: h,
+      payload: {
+        date: "2027-03-02",
+        items: [
+          {
+            title: "한림공원",
+            category: "sight",
+            placeName: "한림공원",
+            placeLat: 33.389,
+            placeLng: 126.239,
+          },
+          { title: "협재 카페", category: "meal" },
+          { title: "오설록" },
+        ],
+      },
+    });
+    expect(bulk.statusCode).toBe(201);
+    expect(
+      bulk.json().items.map((i: { title: string; position: number }) => `${i.position} ${i.title}`),
+    ).toEqual(["1 한림공원", "2 협재 카페", "3 오설록"]);
+
+    const bad = await app.inject({
+      method: "POST",
+      url: `/api/trips/${trip.id}/items/bulk`,
+      headers: h,
+      payload: { date: "2027-03-09", items: [{ title: "x" }, { title: "y" }] },
+    });
+    expect(bad.statusCode).toBe(400);
+    const empty = await app.inject({
+      method: "POST",
+      url: `/api/trips/${trip.id}/items/bulk`,
+      headers: h,
+      payload: { date: "2027-03-02", items: [] },
+    });
+    expect(empty.statusCode).toBe(400);
+    const all = await app.inject({ method: "GET", url: `/api/trips/${trip.id}/items`, headers: h });
+    expect(all.json().items).toHaveLength(4);
+  });
+
   test("입력 검증: 기간 역전, 모르는 시간대, 기간 밖 날짜는 400", async () => {
     const kim = await makeUser("kim");
     const h = as(kim.id);
@@ -206,6 +261,11 @@ describe("여행·일정 API", () => {
         method: "POST",
         url: `/api/trips/${trip.id}/items`,
         payload: { date: "2027-03-01", title: "x" },
+      },
+      {
+        method: "POST",
+        url: `/api/trips/${trip.id}/items/bulk`,
+        payload: { date: "2027-03-01", items: [{ title: "x" }] },
       },
       { method: "PATCH", url: `/api/items/${item.id}`, payload: { title: "x" } },
       {

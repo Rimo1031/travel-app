@@ -8,7 +8,8 @@ import { DesignPage } from "./routes/design.tsx";
 import { HomePage } from "./routes/home.tsx";
 import { Layout } from "./routes/layout.tsx";
 import { InvitePage, LoginPage } from "./routes/login.tsx";
-import { NewTripPage, TripPage, TripsPage } from "./routes/trip.tsx";
+import { NewTripPage, TripsPage } from "./routes/trip.tsx";
+import { TripPage } from "./routes/trip-page.tsx";
 
 const queryClient = new QueryClient();
 

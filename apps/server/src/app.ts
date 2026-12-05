@@ -13,8 +13,10 @@ import {
   type ResolveUserId,
 } from "./auth/index.ts";
 import { env } from "./config/env.ts";
+import { defaultPlacesClient, type PlacesClient } from "./places/index.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
+import { placeRoutes } from "./routes/places.ts";
 import { tripRoutes } from "./routes/trips.ts";
 import { defaultWeatherClient, type WeatherClient } from "./weather/index.ts";
 
@@ -27,6 +29,8 @@ export type AppDeps = {
   sessionSecret?: string;
   /** 날씨 클라이언트. 테스트는 가짜를, null이면 날씨 없음. 기본은 OPENWEATHER_API_KEY로 만든 것. */
   weather?: WeatherClient | null;
+  /** 장소 검색. 테스트는 가짜를, null이면 글자 입력만. 기본은 GOOGLE_MAPS_API_KEY로 만든 것. */
+  places?: PlacesClient | null;
 };
 
 export function buildApp(options: FastifyServerOptions = {}, deps: AppDeps = {}) {
@@ -60,6 +64,14 @@ export function buildApp(options: FastifyServerOptions = {}, deps: AppDeps = {})
     tripRoutes({
       resolveUserId,
       weather: deps.weather === undefined ? defaultWeatherClient : deps.weather,
+    }),
+    { prefix: "/api" },
+  );
+
+  app.register(
+    placeRoutes({
+      resolveUserId,
+      places: deps.places === undefined ? defaultPlacesClient : deps.places,
     }),
     { prefix: "/api" },
   );
