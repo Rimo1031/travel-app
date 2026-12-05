@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ItemCategory, Trip } from "@travel/shared";
 import { tripItemListSchema } from "@travel/shared";
-import { X } from "lucide-react";
+import { MapPin, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { ApiError, apiSend } from "../api.ts";
 import { Button, IconButton } from "../ui/button.tsx";
@@ -27,8 +27,11 @@ import { CategoryIcon, categoryOptions, formatDate } from "../ui/trip-item.tsx";
 
 const MAX = 30;
 
-/** 추가할 일정. placeOnly가 false면 장소 없이 이름만 있는 일정 (placeName 자리에 이름) */
-type Pending = PickedPlace & { key: string; placeOnly?: boolean };
+/**
+ * 추가할 일정. title은 일정 제목(처음엔 장소 이름, 고칠 수 있다).
+ * placeOnly가 false면 장소 없이 이름만 있는 일정 (placeName 자리에 이름)
+ */
+type Pending = PickedPlace & { key: string; title: string; placeOnly?: boolean };
 
 export function BulkAddSheet({
   open,
@@ -68,11 +71,10 @@ function BulkAddForm({ trip, date, onDone }: { trip: Trip; date: string; onDone:
     mutationFn: () => {
       const items = unavailable
         ? typed.map((title) => ({ title }))
-        : pending.map(({ key: _key, placeOnly, ...p }) =>
-            placeOnly === false
-              ? { title: p.placeName, category: p.category }
-              : { title: p.placeName, ...p },
-          );
+        : pending.map(({ key: _key, placeOnly, title, ...p }) => {
+            const t = title.trim() || p.placeName;
+            return placeOnly === false ? { title: t, category: p.category } : { title: t, ...p };
+          });
       return apiSend(
         "POST",
         `/api/trips/${trip.id}/items/bulk`,
@@ -118,7 +120,9 @@ function BulkAddForm({ trip, date, onDone }: { trip: Trip; date: string; onDone:
             placeholder="예: 한림공원, 숙소에서 쉬기"
             onPick={(p) =>
               setPending((list) =>
-                list.length >= MAX ? list : [...list, { ...p, key: crypto.randomUUID() }],
+                list.length >= MAX
+                  ? list
+                  : [...list, { ...p, title: p.placeName, key: crypto.randomUUID() }],
               )
             }
             onUnavailable={setUnavailable}
@@ -130,6 +134,7 @@ function BulkAddForm({ trip, date, onDone }: { trip: Trip; date: string; onDone:
                       ...list,
                       {
                         key: crypto.randomUUID(),
+                        title,
                         placeName: title,
                         address: null,
                         placeLat: null,
@@ -155,6 +160,7 @@ function BulkAddForm({ trip, date, onDone }: { trip: Trip; date: string; onDone:
                       {
                         ...stayPlace(s),
                         placeName: s.name,
+                        title: s.name,
                         category: "stay",
                         key: crypto.randomUUID(),
                       },
@@ -172,21 +178,31 @@ function BulkAddForm({ trip, date, onDone }: { trip: Trip; date: string; onDone:
                 검색해서 고른 장소나 그대로 추가한 일정이 여기에 쌓여요.
               </p>
             ) : (
-              <ol className="mt-2 flex flex-col">
-                {pending.map((p, i) => (
-                  <PendingRow
-                    key={p.key}
-                    index={i}
-                    item={p}
-                    onCategory={(category) =>
-                      setPending((list) =>
-                        list.map((x) => (x.key === p.key ? { ...x, category } : x)),
-                      )
-                    }
-                    onRemove={() => setPending((list) => list.filter((x) => x.key !== p.key))}
-                  />
-                ))}
-              </ol>
+              <>
+                <ol className="mt-2 flex flex-col">
+                  {pending.map((p, i) => (
+                    <PendingRow
+                      key={p.key}
+                      index={i}
+                      item={p}
+                      onTitle={(title) =>
+                        setPending((list) =>
+                          list.map((x) => (x.key === p.key ? { ...x, title } : x)),
+                        )
+                      }
+                      onCategory={(category) =>
+                        setPending((list) =>
+                          list.map((x) => (x.key === p.key ? { ...x, category } : x)),
+                        )
+                      }
+                      onRemove={() => setPending((list) => list.filter((x) => x.key !== p.key))}
+                    />
+                  ))}
+                </ol>
+                <p className="mt-1 text-caption text-ink-3">
+                  제목을 누르면 바꿀 수 있어요. 장소는 그대로 남아요.
+                </p>
+              </>
             )}
           </section>
         </>
@@ -210,11 +226,13 @@ function BulkAddForm({ trip, date, onDone }: { trip: Trip; date: string; onDone:
 function PendingRow({
   index,
   item,
+  onTitle,
   onCategory,
   onRemove,
 }: {
   index: number;
   item: Pending;
+  onTitle: (title: string) => void;
   onCategory: (c: ItemCategory | null) => void;
   onRemove: () => void;
 }) {
@@ -223,17 +241,43 @@ function PendingRow({
       <span className="tabular w-4 shrink-0 text-right text-label text-ink-3">{index + 1}</span>
       <CategoryIcon category={item.category} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-body font-semibold">{item.placeName}</p>
-        {item.address && <p className="truncate text-caption text-ink-3">{item.address}</p>}
+        <input
+          value={item.title}
+          onChange={(e) => onTitle(e.target.value)}
+          onBlur={() => {
+            if (!item.title.trim()) onTitle(item.placeName);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
+          maxLength={200}
+          aria-label={`${index + 1}번째 일정 제목`}
+          title="눌러서 제목 바꾸기"
+          className="-mx-1.5 w-[calc(100%+0.75rem)] truncate rounded-sm border border-transparent bg-transparent px-1.5 py-0.5 text-body font-semibold text-ink transition-colors duration-150 hover:border-line focus:border-primary focus:outline-none"
+        />
+        {item.placeOnly !== false && item.title.trim() !== item.placeName && (
+          <p className="flex items-center gap-1 truncate text-caption text-ink-3">
+            <MapPin size={12} aria-hidden className="shrink-0" />
+            {item.placeName}
+          </p>
+        )}
       </div>
       <SelectMenu
         size="sm"
-        label={`${item.placeName} 분류`}
+        label={`${item.title || item.placeName} 분류`}
         value={item.category ?? "other"}
         options={categoryOptions}
         onChange={(v) => onCategory(v === "other" ? null : v)}
       />
-      <IconButton label={`${item.placeName} 빼기`} icon={X} size="sm" onClick={onRemove} />
+      <IconButton
+        label={`${item.title || item.placeName} 빼기`}
+        icon={X}
+        size="sm"
+        onClick={onRemove}
+      />
     </li>
   );
 }

@@ -558,7 +558,7 @@ function SortableRow({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-body font-semibold text-ink">{item.title}</span>
-          {place && <span className="mt-0.5 block text-label text-pretty text-ink-3">{place}</span>}
+          {place && <span className="mt-0.5 block truncate text-label text-ink-3">{place}</span>}
           {item.memo && (
             <span className="mt-1 line-clamp-2 block text-label text-ink-2">{item.memo}</span>
           )}

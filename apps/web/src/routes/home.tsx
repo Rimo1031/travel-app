@@ -201,7 +201,7 @@ function DayList({ day }: { day: HomeDay }) {
             <div className="min-w-0 flex-1">
               <p className="text-body font-semibold text-ink">{item.title}</p>
               {placeText(item) && (
-                <p className="mt-0.5 text-label text-pretty text-ink-3">{placeText(item)}</p>
+                <p className="mt-0.5 truncate text-label text-ink-3">{placeText(item)}</p>
               )}
             </div>
             {map && (

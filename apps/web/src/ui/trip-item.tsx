@@ -34,9 +34,10 @@ export function CategoryIcon({ category }: { category: ItemCategory | null }) {
   );
 }
 
-/** "장소 이름 · 주소" (둘 다 없으면 null) */
-export function placeText(item: Pick<TripItem, "placeName" | "address">): string | null {
-  return [item.placeName, item.address].filter(Boolean).join(" · ") || null;
+/** 일정 목록에 보일 장소: 장소 이름만 (주소는 보이지 않는다). 제목과 같으면 null */
+export function placeText(item: Pick<TripItem, "title" | "placeName">): string | null {
+  const name = item.placeName?.trim();
+  return name && name !== item.title.trim() ? name : null;
 }
 
 /** 지도 링크: 저장된 링크 → 좌표 → 장소 이름·주소 검색 순. 아무것도 없으면 null. */
