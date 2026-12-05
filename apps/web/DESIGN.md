@@ -11,22 +11,22 @@ colors:
   ink-2: "#4e5968"
   ink-3: "#636d7b"
   ink-disabled: "#b0b8c1"
-  primary: "#1c64e0"
-  primary-hover: "#1756c4"
-  primary-active: "#144bab"
-  primary-soft: "#eaf2fe"
-  primary-soft-hover: "#dbe8fd"
-  primary-ink: "#1550b8"
+  primary: "#6b4ce6"
+  primary-hover: "#5d3fd8"
+  primary-active: "#4f33c2"
+  primary-soft: "#f1edfe"
+  primary-soft-hover: "#e6dffd"
+  primary-ink: "#5432c8"
   success: "#0f7a54"
   success-soft: "#e6f6ef"
   warning: "#a35200"
   warning-soft: "#fff4e0"
-  danger: "#d92d20"
-  danger-hover: "#bf2418"
-  danger-ink: "#c8261b"
-  danger-soft: "#fdecea"
-  ai: "#5b3fd6"
-  ai-soft: "#f1edfd"
+  danger: "#d43f17"
+  danger-hover: "#ba3510"
+  danger-ink: "#c23a12"
+  danger-soft: "#fdede6"
+  ai: "#0b7a75"
+  ai-soft: "#e3f5f3"
 typography:
   display:
     fontFamily: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Apple SD Gothic Neo, Noto Sans KR, sans-serif"
@@ -152,6 +152,9 @@ components:
     rounded: "{rounded.sm}"
     padding: "0 8px"
     height: "24px"
+  badge-strong:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.bg}"
   badge-primary:
     backgroundColor: "{colors.primary-soft}"
     textColor: "{colors.primary-ink}"
@@ -237,37 +240,37 @@ components:
 
 **Creative North Star: "조용한 일정표 (The Quiet Itinerary)"**
 
-카테고리 표준을 정공법으로 따르는 시스템이다. 흰 바탕과 차가운 회색 단계 위에 파랑 하나가 주요 동작·선택·'지금'을 가리키고, 나머지는 모두 물러선다. 장식이나 말장난 대신 여백, 정밀한 글자 크기 단계, 고정폭 숫자로 정리된 시각 열이 완성도를 만든다. 품질 기준은 토스, 트리플·마이리얼트립 수준이다.
+카테고리 표준을 정공법으로 따르는 시스템이다. 흰 바탕과 차가운 회색 단계 위에 보라 한 계열이 포인트를 맡는다. 진한 보라는 주요 동작·선택·'지금'을 가리키고, 연보라는 넓은 면(진행 중 행, 보조 버튼, 사용자 말풍선)을 부드럽게 물들인다. 나머지는 모두 물러선다. 장식이나 말장난 대신 여백, 정밀한 글자 크기 단계, 고정폭 숫자로 정리된 시각 열이 완성도를 만든다. 품질 기준은 토스, 트리플·마이리얼트립 수준이다.
 
 정보는 카드가 아니라 목록으로 놓인다. 하루 일정은 "시각 | 제목·장소·메모 | 상태 배지" 순서로 읽히는 평평한 행의 나열이고, 상태는 행의 옅은 틴트와 작은 배지로만 표시된다. 깊이는 대부분 회색 면(`subtle`)과 1px 선(`line`)의 층으로 표현하며, 그림자는 화면 위에 떠 있는 요소에만 붙는다.
 
-AI 비서가 만든 변화는 보라 계열 하나로 구분한다. 사용자가 눈으로 "무엇이 바뀌었는지"를 즉시 찾을 수 있도록, 보라는 AI가 관여한 내용에만 쓰인다.
+AI 비서가 만든 변화는 청록 계열 하나로 구분한다. 포인트 보라와 색상환에서 멀리 떨어진 색이라 두 신호가 섞이지 않는다. 사용자가 눈으로 "무엇이 바뀌었는지"를 즉시 찾을 수 있도록, 청록은 AI가 관여한 내용에만 쓰인다.
 
 **Key Characteristics:**
-- 흰 바탕, 차가운 회색 중립 단계, 단일 파랑 포인트
+- 흰 바탕, 차가운 회색 중립 단계, 단일 보라 포인트(진한 보라 + 연보라)
 - 카드보다 목록, 시각이 앞서는 일정 행
 - Pretendard 한 서체, 시각·날짜는 고정폭 숫자
 - 12–16px 모서리, 평평한 면, 그림자는 떠 있는 요소에만
-- AI가 바꾼 것은 보라 틴트와 "AI 수정" 배지로 드러난다
+- AI가 바꾼 것은 청록 틴트와 "AI 수정" 배지로 드러난다
 - Tailwind 기본 팔레트를 비워 토큰 밖의 색은 쓸 수 없다
 
 ## Colors
 
-차가운 회색 위에 파랑 하나, 상태색 셋, AI 보라 하나. 각 색은 진한 글자색과 옅은 바탕색(`-soft`)의 짝으로 쓰인다.
+차가운 회색 위에 보라 하나, 상태색 셋, AI 청록 하나. 각 색은 진한 글자색과 옅은 바탕색(`-soft`)의 짝으로 쓰인다.
 
 ### Primary
-- **확신의 파랑 (Confident Blue)** (`primary`): 화면의 주요 동작 버튼, 선택된 날짜 탭, 모바일 하단 탭의 활성 항목, 포커스 링과 입력 캐럿. hover는 `primary-hover`, 눌림은 `primary-active`.
-- **새벽 하늘 틴트 (Dawn Tint)** (`primary-soft`): 지금 진행 중인 일정 행의 바탕, 보조 버튼, 상단 내비 활성 항목, 사용자 말풍선, info 안내. hover는 `primary-soft-hover`(텍스트 선택 영역과 입력 포커스 링에도 쓰인다).
-- **깊은 파랑 글자 (Deep Blue Ink)** (`primary-ink`): `primary-soft` 위에 놓이는 글자와 진행 중 행의 시각.
+- **확신의 보라 (Confident Violet)** (`primary`): 화면의 주요 동작 버튼, 선택된 날짜 탭, 모바일 하단 탭의 활성 항목, '진행 중' 배지(strong), 포커스 링과 입력 캐럿. 흰 글자 대비 5.52:1. hover는 `primary-hover`, 눌림은 `primary-active`.
+- **연보라 틴트 (Soft Lilac)** (`primary-soft`): 넓은 면을 위한 색. 지금 진행 중인 일정 행의 바탕, 보조 버튼, 상단 내비 활성 항목, 사용자 말풍선, '다음' 배지, 변경 내역의 '추가' 표식, info 안내. hover는 `primary-soft-hover`(텍스트 선택 영역과 입력 포커스 링에도 쓰인다).
+- **깊은 보라 글자 (Deep Violet Ink)** (`primary-ink`): `primary-soft` 위에 놓이는 글자(6.86:1)와 진행 중 행의 시각.
 
 ### Tertiary
-- **비서의 보라 (Assistant Violet)** (`ai`): AI 비서 아바타, "AI 수정" 배지, ai 안내, 변경 내역의 '변경' 표식.
-- **라벤더 틴트 (Lavender Tint)** (`ai-soft`): AI가 바꾼 일정 행의 바탕과 위 요소들의 바탕.
+- **비서의 청록 (Assistant Teal)** (`ai`): AI 비서 아바타, "AI 수정" 배지, ai 안내, 변경 내역의 '변경' 표식.
+- **물빛 틴트 (Sea-glass Tint)** (`ai-soft`): AI가 바꾼 일정 행의 바탕과 위 요소들의 바탕. `ai` 글자 대비 4.59:1로 현재 짝 중 가장 낮다. 이보다 옅은 글자를 올리지 않는다.
 
 ### 상태
-- **숲의 초록** (`success` / `success-soft`): '다음' 일정 배지, 변경 내역의 '추가'.
+- **숲의 초록** (`success` / `success-soft`): 완료·성공 안내(success Notice). 일정 상태와 변경 내역에는 더 이상 쓰지 않는다.
 - **호박색 주의** (`warning` / `warning-soft`): 예약 필요, 마감 임박 같은 주의 안내.
-- **신호 빨강** (`danger` / `danger-hover` / `danger-soft`): 삭제 버튼과 오류 안내의 바탕. 옅은 바탕 위 글자와 오류 문구는 `danger-ink`.
+- **주홍 신호 (Vermilion)** (`danger` / `danger-hover` / `danger-soft`): 주황 쪽으로 기운 빨강. 삭제 버튼(흰 글자 4.64:1)과 오류 안내의 바탕. 옅은 바탕 위 글자와 오류 문구는 `danger-ink`(4.72:1).
 
 ### Neutral
 - **종이 흰색** (`bg`): 기본 바탕, 어시스턴트 말풍선, 입력칸, 떠 있는 카드.
@@ -277,11 +280,11 @@ AI 비서가 만든 변화는 보라 계열 하나로 구분한다. 사용자가
 - **먹색** (`ink`): 본문과 제목. **먹 2** (`ink-2`): 본문 보조, 필드 라벨, 고스트 버튼 글자. **먹 3** (`ink-3`): 장소, 시각 보조, 힌트, placeholder. **비활성 먹** (`ink-disabled`): 비활성 상태 글자에만.
 
 ### Named Rules
-**The 파랑 하나 Rule.** `primary`는 주요 동작, 선택, '지금'에만 쓴다. 장식, 제목 강조, 링크 색칠에는 쓰지 않는다.
+**The 보라 하나 Rule.** 진한 `primary`는 주요 동작, 선택, '지금'에만 쓴다. 넓은 면은 연보라 `primary-soft`가 맡는다. 장식, 제목 강조, 링크 색칠에는 어느 쪽도 쓰지 않는다.
 
-**The 보라는 AI만 Rule.** `ai`와 `ai-soft`는 AI 비서가 만들거나 바꾼 것에만 쓴다. 사람의 편집이나 일반 강조에 보라를 쓰면 이 신호가 무너진다.
+**The 청록은 AI만 Rule.** `ai`와 `ai-soft`는 AI 비서가 만들거나 바꾼 것에만 쓴다. 사람의 편집이나 일반 강조에 청록을 쓰면 이 신호가 무너진다.
 
-**The 토큰 밖 금지 Rule.** `@theme`에서 `--color-*: initial`로 기본 팔레트를 비웠다. 새 색이 필요하면 `src/index.css`에 이름 있는 토큰으로 추가하고 이 문서에 역할을 적는다. 글자는 바탕 대비 4.5:1 이상(현재 짝들은 4.56–14.7:1).
+**The 토큰 밖 금지 Rule.** `@theme`에서 `--color-*: initial`로 기본 팔레트를 비웠다. 새 색이 필요하면 `src/index.css`에 이름 있는 토큰으로 추가하고 이 문서에 역할을 적는다. 글자는 바탕 대비 4.5:1 이상(현재 짝들은 4.59–16.6:1).
 
 ## Typography
 
@@ -348,7 +351,8 @@ AI 비서가 만든 변화는 보라 계열 하나로 구분한다. 사용자가
 
 ### Badges
 - **Style:** 24px 높이, sm 모서리, caption SemiBold, 옅은 바탕 + 진한 같은 계열 글자. 아이콘이 있으면 12px.
-- **용도:** 일정 상태(완료 neutral / 진행 중 primary / 다음 success), 'AI 수정' ai, 예약 필요 warning, 취소됨 danger.
+- **strong:** `primary` 바탕 + 흰 글자. 옅은 배지들 사이에서 '지금' 하나를 세운다. '진행 중'에만 쓴다.
+- **용도:** 일정 상태(완료 neutral / 진행 중 strong / 다음 primary), 'AI 수정' ai, 예약 필요 warning, 취소됨 danger.
 
 ### Inputs / Fields
 - **Style:** 흰 바탕, 1px `line` 테두리, md 모서리, 높이 48px, 좌우 14px, body 글자. 라벨은 항상 위(label Medium `ink-2`), 선택 항목은 "(선택)", 힌트·오류는 아래 caption.
@@ -366,14 +370,15 @@ AI 비서가 만든 변화는 보라 계열 하나로 구분한다. 사용자가
 
 ### Itinerary Row (signature)
 하루 일정의 한 줄. 시각(48px, body SemiBold tabular) | 제목(body SemiBold) · 장소(label `ink-3`, 14px 핀 아이콘) · 메모(label `ink-2`) | 오른쪽 배지 열. 행 전체가 버튼이며 md 모서리, 안쪽 14/16px, hover `subtle`.
-- **진행 중:** `primary-soft` 바탕, 시각 `primary-ink`, '진행 중' 배지, `aria-current="step"`.
+- **진행 중:** `primary-soft` 바탕, 시각 `primary-ink`, '진행 중' strong 배지, `aria-current="step"`.
+- **다음:** 바탕 없이 '다음' primary 배지만.
 - **AI가 바꾼 행:** `ai-soft` 바탕 + 'AI 수정' 배지(반짝이 아이콘). 진행 중과 겹치면 진행 중 틴트가 이기고 배지만 남는다.
 - **완료:** 시각과 제목이 `ink-3`, '완료' 배지.
 - 로딩은 같은 행 모양의 스켈레톤(1.4s 맥박)으로 보여 준다.
 
 ### Chat (signature)
 - **말풍선:** 최대 80% 폭, xl 모서리, body 글자, 안쪽 10/16px. 사용자는 오른쪽 `primary-soft` 바탕 + `ink`. AI 비서는 왼쪽 흰 바탕 + `line` 테두리, 앞에 32px 원형 `ai-soft` 아바타(반짝이 아이콘). 아래에 caption tabular 시각.
-- **변경 내역 카드:** 흰 바탕, `line` 테두리, lg 모서리, raised 그림자, 안쪽 16px. 항목마다 20px 원형 표식(추가 success / 변경 ai / 삭제 danger, 삭제는 취소선 `ink-3`)과 tabular 상세("18:00 → 19:00"). 아래에 '일정에서 보기'(secondary sm) + '되돌리기'(ghost sm).
+- **변경 내역 카드:** 흰 바탕, `line` 테두리, lg 모서리, raised 그림자, 안쪽 16px. 항목마다 20px 원형 표식(추가 primary-soft + `primary-ink` / 변경 ai / 삭제 danger, 삭제는 취소선 `ink-3`)과 tabular 상세("18:00 → 19:00"). 아래에 '일정에서 보기'(secondary sm) + '되돌리기'(ghost sm).
 - **입력창:** xl 모서리, `line` 테두리, 내용 따라 늘어나는 textarea(최대 128px) + 오른쪽 primary 보내기 아이콘 버튼. 포커스 시 필드와 같은 테두리 + 링.
 
 ### Notices · Empty State
@@ -385,7 +390,7 @@ AI 비서가 만든 변화는 보라 계열 하나로 구분한다. 사용자가
 ### Do:
 - **Do** 색은 `src/index.css`의 토큰 이름(`bg-subtle`, `text-ink-3`, `bg-primary-soft`)으로만 쓴다.
 - **Do** 일정은 카드 묶음이 아니라 평평한 행 목록으로, 시각을 맨 앞에 tabular로 둔다.
-- **Do** 상태는 옅은 틴트(`primary-soft`, `ai-soft`)와 배지로 표시한다.
+- **Do** 상태는 옅은 틴트(`primary-soft`, `ai-soft`)와 배지로 표시한다. 진한 바탕 배지(strong)는 '진행 중' 하나뿐이다.
 - **Do** AI가 바꾼 것은 `ai-soft` 틴트, 'AI 수정' 배지, 변경 내역 카드로 무엇이 바뀌었는지 보이게 한다.
 - **Do** 영역마다 primary 버튼은 하나로 둔다. 나머지는 secondary나 ghost.
 - **Do** 필드 라벨은 항상 입력칸 위에 보이게 두고, 오류 문구는 고치는 방법까지 말한다.
@@ -393,8 +398,8 @@ AI 비서가 만든 변화는 보라 계열 하나로 구분한다. 사용자가
 
 ### Don't:
 - **Don't** Tailwind 기본 팔레트(slate, sky, gray 등)나 임의의 hex를 쓰지 않는다. 기본 팔레트는 비워져 있다.
-- **Don't** `primary` 파랑을 장식, 제목, 일반 강조에 쓰지 않는다.
-- **Don't** 보라(`ai`, `ai-soft`)를 AI와 관계없는 내용에 쓰지 않는다.
+- **Don't** `primary` 보라(진한 보라, 연보라 모두)를 장식, 제목, 일반 강조에 쓰지 않는다.
+- **Don't** 청록(`ai`, `ai-soft`)을 AI와 관계없는 내용에 쓰지 않는다.
 - **Don't** 목록 행, 입력칸, 탭, 버튼에 그림자를 넣지 않는다. 그림자는 raised/overlay 두 가지뿐이다.
 - **Don't** 두 번째 서체를 들이지 않는다. 위계는 Pretendard의 굵기와 색 단계로 만든다.
 - **Don't** 안내나 오류를 모달로 띄우지 않는다.

@@ -8,11 +8,11 @@ export type ItemStatus = "done" | "now" | "next" | "upcoming";
 
 const statusBadge: Record<
   ItemStatus,
-  { label: string; tone: "neutral" | "primary" | "success" } | null
+  { label: string; tone: "neutral" | "strong" | "primary" } | null
 > = {
   done: { label: "완료", tone: "neutral" },
-  now: { label: "진행 중", tone: "primary" },
-  next: { label: "다음", tone: "success" },
+  now: { label: "진행 중", tone: "strong" },
+  next: { label: "다음", tone: "primary" },
   upcoming: null,
 };
 

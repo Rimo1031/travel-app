@@ -44,7 +44,7 @@ export function MessageBubble({
 export type ChangeEntry = { kind: "added" | "changed" | "removed"; text: string; detail?: string };
 
 const changeKinds = {
-  added: { Icon: Plus, label: "추가", className: "bg-success-soft text-success" },
+  added: { Icon: Plus, label: "추가", className: "bg-primary-soft text-primary-ink" },
   changed: { Icon: Pencil, label: "변경", className: "bg-ai-soft text-ai" },
   removed: { Icon: Minus, label: "삭제", className: "bg-danger-soft text-danger-ink" },
 } as const;

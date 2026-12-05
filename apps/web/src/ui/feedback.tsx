@@ -2,10 +2,11 @@ import { CircleAlert, CircleCheck, Info, Sparkles, TriangleAlert } from "lucide-
 import type { ReactNode } from "react";
 import { cn } from "./cn.ts";
 
-export type Tone = "neutral" | "primary" | "success" | "warning" | "danger" | "ai";
+export type Tone = "neutral" | "strong" | "primary" | "success" | "warning" | "danger" | "ai";
 
 const badgeTones: Record<Tone, string> = {
   neutral: "bg-subtle text-ink-2",
+  strong: "bg-primary text-white",
   primary: "bg-primary-soft text-primary-ink",
   success: "bg-success-soft text-success",
   warning: "bg-warning-soft text-warning",

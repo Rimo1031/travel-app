@@ -27,27 +27,27 @@
   --color-ink-3: #636d7b;
   --color-ink-disabled: #b0b8c1;
 
-  /* 포인트 — 주요 동작·선택·'지금'에만 */
-  --color-primary: #1c64e0;
-  --color-primary-hover: #1756c4;
-  --color-primary-active: #144bab;
-  --color-primary-soft: #eaf2fe;
-  --color-primary-soft-hover: #dbe8fd;
-  --color-primary-ink: #1550b8;
+  /* 포인트(보라) — 주요 동작·선택·'지금'에만. 연보라 soft는 넓은 면에 */
+  --color-primary: #6b4ce6;
+  --color-primary-hover: #5d3fd8;
+  --color-primary-active: #4f33c2;
+  --color-primary-soft: #f1edfe;
+  --color-primary-soft-hover: #e6dffd;
+  --color-primary-ink: #5432c8;
 
   /* 상태 */
   --color-success: #0f7a54;
   --color-success-soft: #e6f6ef;
   --color-warning: #a35200;
   --color-warning-soft: #fff4e0;
-  --color-danger: #d92d20;
-  --color-danger-hover: #bf2418;
-  --color-danger-ink: #c8261b;
-  --color-danger-soft: #fdecea;
+  --color-danger: #d43f17;
+  --color-danger-hover: #ba3510;
+  --color-danger-ink: #c23a12;
+  --color-danger-soft: #fdede6;
 
   /* AI 비서가 바꾼 내용 표시 */
-  --color-ai: #5b3fd6;
-  --color-ai-soft: #f1edfd;
+  --color-ai: #0b7a75;
+  --color-ai-soft: #e3f5f3;
 
   /* 타입 스케일 (1.125–1.2 비율, 고정 rem) */
   --text-caption: 0.8125rem;

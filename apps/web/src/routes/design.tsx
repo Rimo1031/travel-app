@@ -116,7 +116,7 @@ export function DesignPage() {
 
       <Section
         title="색"
-        description="흰 바탕과 차가운 회색 위에 파랑 하나. 파랑은 주요 동작, 선택, 지금 진행 중인 일정에만 씁니다."
+        description="흰 바탕과 차가운 회색 위에 보라 하나. 진한 보라는 주요 동작과 선택에, 연보라는 지금 진행 중인 일정과 보조 버튼에 씁니다. AI가 바꾼 내용은 청록으로 구분합니다."
       >
         <ColorTokens />
       </Section>
@@ -332,19 +332,19 @@ const colorGroups: Array<{ title: string; swatches: Swatch[] }> = [
   {
     title: "포인트",
     swatches: [
-      { name: "primary", value: "#1c64e0", use: "주요 동작, 선택", dark: true },
-      { name: "primary-soft", value: "#eaf2fe", use: "진행 중 행, 보조 버튼" },
-      { name: "primary-ink", value: "#1550b8", use: "연한 파랑 위 글자", dark: true },
+      { name: "primary", value: "#6b4ce6", use: "주요 동작, 선택", dark: true },
+      { name: "primary-soft", value: "#f1edfe", use: "진행 중 행, 보조 버튼" },
+      { name: "primary-ink", value: "#5432c8", use: "연보라 위 글자", dark: true },
     ],
   },
   {
     title: "상태 · AI",
     swatches: [
-      { name: "success", value: "#0f7a54", use: "다음 일정, 추가", dark: true },
+      { name: "success", value: "#0f7a54", use: "완료·성공 안내", dark: true },
       { name: "warning", value: "#a35200", use: "주의", dark: true },
-      { name: "danger", value: "#d92d20", use: "삭제, 오류", dark: true },
-      { name: "ai", value: "#5b3fd6", use: "AI가 바꾼 내용", dark: true },
-      { name: "ai-soft", value: "#f1edfd", use: "AI 수정 행 바탕" },
+      { name: "danger", value: "#d43f17", use: "삭제, 오류", dark: true },
+      { name: "ai", value: "#0b7a75", use: "AI가 바꾼 내용", dark: true },
+      { name: "ai-soft", value: "#e3f5f3", use: "AI 수정 행 바탕" },
     ],
   },
 ];
@@ -574,8 +574,8 @@ function StatusShowcase() {
       <div className="divide-y divide-line border-y border-line">
         <Row label="일정 상태">
           <Badge tone="neutral">완료</Badge>
-          <Badge tone="primary">진행 중</Badge>
-          <Badge tone="success">다음</Badge>
+          <Badge tone="strong">진행 중</Badge>
+          <Badge tone="primary">다음</Badge>
         </Row>
         <Row label="기타">
           <Badge tone="ai">AI 수정</Badge>
@@ -585,7 +585,7 @@ function StatusShowcase() {
       </div>
       <div className="flex flex-col gap-3">
         <Notice tone="ai" title="AI 비서가 일정 3건을 바꿨어요">
-          바뀐 항목은 보라색으로 표시됩니다.
+          바뀐 항목은 청록색으로 표시됩니다.
         </Notice>
         <Notice tone="warning" title="오설록 티뮤지엄은 17:00에 입장 마감이에요">
           15:30 도착이면 관람 시간이 1시간 반 정도예요.
