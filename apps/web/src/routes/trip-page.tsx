@@ -26,6 +26,7 @@ import {
   tripSchema,
 } from "@travel/shared";
 import {
+  BedDouble,
   CalendarPlus,
   ChevronLeft,
   EllipsisVertical,
@@ -48,6 +49,7 @@ import { Menu } from "../ui/menu.tsx";
 import { PlaceField, type PlaceValue } from "../ui/place-field.tsx";
 import { SelectMenu } from "../ui/select-menu.tsx";
 import { Sheet } from "../ui/sheet.tsx";
+import { StayPresets, StaysSheet, stayPlace, useStays } from "../ui/stays.tsx";
 import { DayTabs } from "../ui/tabs.tsx";
 import {
   CategoryIcon,
@@ -73,6 +75,8 @@ export function TripPage() {
   const navigate = useNavigate();
   const [editing, setEditing] = useState<TripItem | null>(null);
   const [adding, setAdding] = useState(false);
+  const [staysOpen, setStaysOpen] = useState(false);
+  const stays = useStays(tripId);
   // 지도와 목록이 함께 강조하는 일정
   const [activeId, setActiveId] = useState<string | null>(null);
   const { libs: mapLibs, error: mapError } = useGoogleMaps();
@@ -176,7 +180,20 @@ export function TripPage() {
             {formatDate(t.startDate, false)} – {formatDate(t.endDate, false)} · {t.destinationName}
           </p>
         </div>
-        <TripActions trip={t} itemCount={items.data?.length ?? null} />
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            variant="ghost"
+            icon={BedDouble}
+            onClick={() => setStaysOpen(true)}
+            aria-label={`숙소 ${stays.data?.length ?? 0}곳`}
+          >
+            숙소
+            {(stays.data?.length ?? 0) > 0 && (
+              <span className="tabular text-ink-3">{stays.data?.length}</span>
+            )}
+          </Button>
+          <TripActions trip={t} itemCount={items.data?.length ?? null} />
+        </div>
       </header>
 
       <div className="mt-5">
@@ -267,6 +284,7 @@ export function TripPage() {
         </div>
       </section>
 
+      <StaysSheet trip={t} open={staysOpen} onClose={() => setStaysOpen(false)} />
       <EditSheet trip={t} dates={dates} item={editing} onClose={() => setEditing(null)} />
       <BulkAddSheet
         open={adding}
@@ -594,6 +612,7 @@ function EditForm({
   onDone: () => void;
 }) {
   const queryClient = useQueryClient();
+  const stays = useStays(trip.id);
   const [title, setTitle] = useState(editing.title);
   const [category, setCategory] = useState<ItemCategory | null>(editing.category);
   const [place, setPlace] = useState<PlaceValue>({
@@ -694,6 +713,15 @@ function EditForm({
         onChange={setPlace}
         tripId={trip.id}
         onCategory={(c) => setCategory((current) => current ?? c)}
+      />
+      <StayPresets
+        stays={stays.data ?? []}
+        label="숙소로 설정"
+        onPick={(s) => {
+          setPlace(stayPlace(s));
+          setCategory("stay");
+          if (!title.trim()) setTitle(s.name);
+        }}
       />
 
       <TextArea

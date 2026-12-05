@@ -51,6 +51,8 @@ export const tripInputSchema = tripSchema
   .extend({
     destinationLat: latitude.nullish(),
     destinationLng: longitude.nullish(),
+    /** 만들 때 함께 저장할 숙소. 수정(PUT)에서는 무시한다 (숙소는 /stays로 따로 관리) */
+    stays: z.lazy(() => z.array(stayInputSchema).max(MAX_STAYS)).optional(),
   })
   .refine((v) => isTimeZone(v.timeZone), { message: "알 수 없는 시간대예요", path: ["timeZone"] })
   .refine((v) => v.endDate >= v.startDate, {
@@ -390,3 +392,40 @@ export const placeDetailSchema = z.object({
   mapUrl: z.url(),
 });
 export type PlaceDetail = z.infer<typeof placeDetailSchema>;
+
+/* ── 숙소 (여행마다, 일정의 장소 프리셋) ─────────────────────────── */
+
+export const MAX_STAYS = 20;
+
+/** 숙소 추가 입력: 장소 검색에서 고르거나 구글 지도 링크에서 꺼낸 값 */
+export const stayInputSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  address: z.string().max(300).nullish(),
+  lat: latitude,
+  lng: longitude,
+  mapUrl: z.url().max(2000).nullish(),
+});
+export type StayInput = z.infer<typeof stayInputSchema>;
+
+export const staySchema = z.object({
+  id: z.uuid(),
+  tripId: tripIdSchema,
+  name: z.string(),
+  address: z.string().nullable(),
+  lat: z.number(),
+  lng: z.number(),
+  mapUrl: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type Stay = z.infer<typeof staySchema>;
+
+export const stayListSchema = z.object({ stays: z.array(staySchema) });
+
+/** 구글 지도 링크(공유 짧은 링크 포함)에서 꺼낸 장소. 이름이 링크에 없으면 null — 화면에서 입력한다 */
+export const placeFromLinkSchema = z.object({
+  name: z.string().nullable(),
+  lat: z.number(),
+  lng: z.number(),
+  mapUrl: z.url(),
+});
+export type PlaceFromLink = z.infer<typeof placeFromLinkSchema>;

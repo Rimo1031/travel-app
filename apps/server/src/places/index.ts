@@ -8,6 +8,7 @@ export {
   mapsUrl,
   type PlacesClient,
 } from "./google-places.ts";
+export { type MapLinkError, parseMapsUrl, resolveMapLink } from "./map-link.ts";
 
 /** GOOGLE_MAPS_API_KEY로 만든 기본 클라이언트. 키가 없으면 null. */
 export const defaultPlacesClient: PlacesClient | null = env.GOOGLE_MAPS_API_KEY

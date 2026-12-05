@@ -2,6 +2,7 @@ import type { Trip, TripInput, TripSummary } from "@travel/shared";
 import type { FamilyScope } from "../auth/index.ts";
 import { prisma } from "../db/index.ts";
 import { toDbDate, toTrip } from "./mapping.ts";
+import { stayData } from "./stays.ts";
 
 // 모든 쿼리는 scope.familyId로 한정한다. 다른 가족의 여행 ID를 받으면 '없음'(null/false)으로 답한다.
 
@@ -26,6 +27,7 @@ export async function createTrip(scope: FamilyScope, input: TripInput): Promise<
       familyId: scope.familyId,
       createdById: scope.userId,
       ...tripData(input),
+      ...(input.stays?.length ? { stays: { create: input.stays.map(stayData) } } : {}),
     },
   });
   return toTrip(row);

@@ -32,6 +32,7 @@ export function NewTripPage() {
       <h1 className="mt-2 text-headline font-bold text-ink">새 여행</h1>
       <TripForm
         submitLabel="여행 만들기"
+        withStays
         pending={create.isPending}
         onSubmit={(input) => create.mutate(input)}
         notice={

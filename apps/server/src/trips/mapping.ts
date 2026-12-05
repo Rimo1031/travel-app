@@ -1,5 +1,5 @@
-import type { Trip, TripItem } from "@travel/shared";
-import type { TripItemRecord, TripRecord } from "../db/index.ts";
+import type { Stay, Trip, TripItem } from "@travel/shared";
+import type { StayRecord, TripItemRecord, TripRecord } from "../db/index.ts";
 
 /** "YYYY-MM-DD" → DB DATE 값 (UTC 자정). */
 export function toDbDate(date: string): Date {
@@ -41,5 +41,18 @@ export function toTripItem(r: TripItemRecord): TripItem {
     mapUrl: r.mapUrl,
     memo: r.memo,
     updatedAt: r.updatedAt.toISOString(),
+  };
+}
+
+export function toStay(r: StayRecord): Stay {
+  return {
+    id: r.id,
+    tripId: r.tripId,
+    name: r.name,
+    address: r.address,
+    lat: r.lat,
+    lng: r.lng,
+    mapUrl: r.mapUrl,
+    createdAt: r.createdAt.toISOString(),
   };
 }

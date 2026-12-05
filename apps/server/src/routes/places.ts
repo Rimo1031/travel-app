@@ -2,6 +2,7 @@ import {
   apiErrorSchema,
   mapsConfigSchema,
   placeDetailSchema,
+  placeFromLinkSchema,
   placeSearchInputSchema,
   placeSearchResultSchema,
   placeSessionSchema,
@@ -10,7 +11,7 @@ import {
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { authenticate, type ResolveUserId, scopeOf } from "../auth/index.ts";
-import type { PlacesClient } from "../places/index.ts";
+import { type MapLinkError, type PlacesClient, resolveMapLink } from "../places/index.ts";
 import { getTrip } from "../trips/index.ts";
 import type { WeatherClient } from "../weather/index.ts";
 
@@ -23,6 +24,7 @@ export function placeRoutes(deps: {
   weather: WeatherClient | null;
   /** 지도 표시용 브라우저 키와 Map ID (둘 다 있어야 지도가 켜진다) */
   maps: { browserKey?: string; mapId?: string };
+  linkFetch?: typeof fetch;
 }): FastifyPluginAsyncZod {
   return async (app) => {
     app.addHook("preHandler", authenticate(deps.resolveUserId));
@@ -81,6 +83,27 @@ export function placeRoutes(deps: {
       }),
     );
 
+    /** 구글 지도 링크(공유 짧은 링크 포함)에서 장소 이름·좌표를 꺼낸다 (숙소 추가). */
+    app.post(
+      "/places/from-link",
+      {
+        schema: {
+          body: z.object({ url: z.string().trim().min(1).max(2000) }),
+          response: { 200: placeFromLinkSchema, 401: apiErrorSchema, 422: apiErrorSchema },
+        },
+      },
+      async (req, reply) => {
+        const result = await resolveMapLink(req.body.url, {
+          places: deps.places,
+          fetch: deps.linkFetch,
+        });
+        if ("error" in result) {
+          return reply.code(422).send({ error: result.error, message: linkMessages[result.error] });
+        }
+        return result;
+      },
+    );
+
     app.post(
       "/places/detail",
       {
@@ -113,3 +136,9 @@ export function placeRoutes(deps: {
     );
   };
 }
+
+const linkMessages: Record<MapLinkError, string> = {
+  not_maps_link: "구글 지도 링크가 아니에요",
+  no_location: "링크에서 위치를 찾지 못했어요. 검색으로 추가해 주세요",
+  unavailable: "링크를 열지 못했어요. 잠시 후 다시 시도하거나 검색으로 추가해 주세요",
+};

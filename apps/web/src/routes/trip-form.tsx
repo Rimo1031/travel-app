@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { type TripInput, timeZoneLookupSchema } from "@travel/shared";
+import { MAX_STAYS, type StayInput, type TripInput, timeZoneLookupSchema } from "@travel/shared";
 import { Clock, MapPin, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { apiGet } from "../api.ts";
@@ -12,6 +12,7 @@ import {
   type SearchUnavailable,
   unavailableText,
 } from "../ui/place-field.tsx";
+import { StayAddForm, StayList } from "../ui/stays.tsx";
 import { tripDates } from "../ui/trip-item.tsx";
 
 /*
@@ -44,7 +45,10 @@ export function TripForm({
   pending,
   notice,
   onSubmit,
+  withStays = false,
 }: {
+  /** 새 여행: 숙소를 미리 넣어 함께 만든다 (수정에서는 여행 화면의 '숙소'에서 관리) */
+  withStays?: boolean;
   initial?: TripFormInitial;
   submitLabel: string;
   pending: boolean;
@@ -63,6 +67,7 @@ export function TripForm({
   const [zoneOverride, setZoneOverride] = useState<string | null>(initial?.timeZone ?? null);
   const [editZone, setEditZone] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
+  const [stays, setStays] = useState<Array<StayInput & { key: string }>>([]);
 
   // 여행지를 고르면 그 좌표의 시간대를 찾는다 (모르면 직접 고른다)
   const zone = useQuery({
@@ -117,6 +122,7 @@ export function TripForm({
       destinationLat: searchOff ? null : (destination?.lat ?? null),
       destinationLng: searchOff ? null : (destination?.lng ?? null),
       timeZone,
+      ...(withStays && stays.length > 0 ? { stays: stays.map(({ key: _key, ...s }) => s) } : {}),
     });
   }
 
@@ -214,6 +220,31 @@ export function TripForm({
         maxDays={MAX_DAYS}
         error={err("dates")}
       />
+
+      {withStays && (
+        <section aria-labelledby="trip-stays-title" className="flex flex-col gap-3">
+          <div>
+            <h2 id="trip-stays-title" className="text-label font-medium text-ink-2">
+              숙소 <span className="font-normal text-ink-3">(선택)</span>
+            </h2>
+            <p className="mt-0.5 text-caption text-ink-3">
+              저장해 두면 일정에 숙소를 장소로 바로 넣을 수 있어요. 나중에 여행 화면에서도 추가할 수
+              있어요.
+            </p>
+          </div>
+          {stays.length > 0 && (
+            <StayList
+              stays={stays}
+              onRemove={(key) => setStays((list) => list.filter((s) => s.key !== key))}
+            />
+          )}
+          {stays.length < MAX_STAYS && (
+            <StayAddForm
+              onAdd={(s) => setStays((list) => [...list, { ...s, key: crypto.randomUUID() }])}
+            />
+          )}
+        </section>
+      )}
 
       {notice}
 

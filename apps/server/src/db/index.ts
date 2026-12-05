@@ -23,6 +23,7 @@ export async function disconnectDb(): Promise<void> {
 export type {
   AppUser,
   Family,
+  Stay as StayRecord,
   Trip as TripRecord,
   TripItem as TripItemRecord,
 } from "./generated/prisma/client.ts";

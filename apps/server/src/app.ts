@@ -33,6 +33,8 @@ export type AppDeps = {
   places?: PlacesClient | null;
   /** 지도 표시 설정. 기본은 GOOGLE_MAPS_BROWSER_KEY·GOOGLE_MAPS_MAP_ID. */
   maps?: { browserKey?: string; mapId?: string };
+  /** 구글 지도 짧은 링크를 풀 때 쓰는 fetch (테스트용). 기본은 전역 fetch. */
+  linkFetch?: typeof fetch;
 };
 
 export function buildApp(options: FastifyServerOptions = {}, deps: AppDeps = {}) {
@@ -76,6 +78,7 @@ export function buildApp(options: FastifyServerOptions = {}, deps: AppDeps = {})
       places: deps.places === undefined ? defaultPlacesClient : deps.places,
       weather: deps.weather === undefined ? defaultWeatherClient : deps.weather,
       maps: deps.maps ?? { browserKey: env.GOOGLE_MAPS_BROWSER_KEY, mapId: env.GOOGLE_MAPS_MAP_ID },
+      linkFetch: deps.linkFetch,
     }),
     { prefix: "/api" },
   );

@@ -2,6 +2,9 @@ import {
   apiErrorSchema,
   homeViewSchema,
   meSchema,
+  stayInputSchema,
+  stayListSchema,
+  staySchema,
   type TripWeather,
   tripIdSchema,
   tripInputSchema,
@@ -22,12 +25,15 @@ import { authenticate, getMe, type ResolveUserId, scopeOf } from "../auth/index.
 import {
   createItem,
   createItems,
+  createStay,
   createTrip,
   deleteItem,
+  deleteStay,
   deleteTrip,
   getHome,
   getTrip,
   listItems,
+  listStays,
   listTrips,
   moveItem,
   TripsRuleError,
@@ -40,6 +46,7 @@ import type { WeatherClient } from "../weather/index.ts";
 
 const tripParams = z.object({ tripId: tripIdSchema });
 const itemParams = z.object({ itemId: z.uuid() });
+const stayParams = z.object({ stayId: z.uuid() });
 const notFound = { error: "not_found", message: "찾을 수 없어요" } as const;
 const errors = { 400: apiErrorSchema, 401: apiErrorSchema, 404: apiErrorSchema };
 
@@ -143,6 +150,41 @@ export function tripRoutes({ resolveUserId, weather }: TripRouteDeps): FastifyPl
         }
         return reply.send(result);
       },
+    );
+
+    /* ── 숙소 ── */
+
+    app.get(
+      "/trips/:tripId/stays",
+      { schema: { params: tripParams, response: { 200: stayListSchema, ...errors } } },
+      async (req, reply) => {
+        const stays = await listStays(scopeOf(req), req.params.tripId);
+        return stays ? { stays } : reply.code(404).send(notFound);
+      },
+    );
+
+    app.post(
+      "/trips/:tripId/stays",
+      {
+        schema: {
+          params: tripParams,
+          body: stayInputSchema,
+          response: { 201: staySchema, ...errors },
+        },
+      },
+      async (req, reply) => {
+        const stay = await createStay(scopeOf(req), req.params.tripId, req.body);
+        return stay ? reply.code(201).send(stay) : reply.code(404).send(notFound);
+      },
+    );
+
+    app.delete(
+      "/stays/:stayId",
+      { schema: { params: stayParams, response: { 204: z.null(), ...errors } } },
+      async (req, reply) =>
+        (await deleteStay(scopeOf(req), req.params.stayId))
+          ? reply.code(204).send(null)
+          : reply.code(404).send(notFound),
     );
 
     /* ── 일정 항목 ── */

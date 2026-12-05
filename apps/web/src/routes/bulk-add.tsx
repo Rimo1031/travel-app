@@ -15,6 +15,7 @@ import {
 } from "../ui/place-field.tsx";
 import { SelectMenu } from "../ui/select-menu.tsx";
 import { Sheet } from "../ui/sheet.tsx";
+import { StayPresets, stayPlace, useStays } from "../ui/stays.tsx";
 import { CategoryIcon, categoryOptions, formatDate } from "../ui/trip-item.tsx";
 
 /*
@@ -52,6 +53,7 @@ export function BulkAddSheet({
 function BulkAddForm({ trip, date, onDone }: { trip: Trip; date: string; onDone: () => void }) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<Pending[]>([]);
+  const stays = useStays(trip.id);
   const [unavailable, setUnavailable] = useState<SearchUnavailable | null>(null);
   const [lines, setLines] = useState("");
 
@@ -135,6 +137,26 @@ function BulkAddForm({ trip, date, onDone }: { trip: Trip; date: string; onDone:
                         mapUrl: null,
                         category: null,
                         placeOnly: false,
+                      },
+                    ],
+              )
+            }
+          />
+
+          <StayPresets
+            stays={stays.data ?? []}
+            label="저장한 숙소"
+            onPick={(s) =>
+              setPending((list) =>
+                list.length >= MAX
+                  ? list
+                  : [
+                      ...list,
+                      {
+                        ...stayPlace(s),
+                        placeName: s.name,
+                        category: "stay",
+                        key: crypto.randomUUID(),
                       },
                     ],
               )
