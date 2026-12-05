@@ -1,17 +1,18 @@
-import type { Trip, TripInput } from "@travel/shared";
+import type { Trip, TripInput, TripSummary } from "@travel/shared";
 import type { FamilyScope } from "../auth/index.ts";
 import { prisma } from "../db/index.ts";
 import { toDbDate, toTrip } from "./mapping.ts";
 
 // 모든 쿼리는 scope.familyId로 한정한다. 다른 가족의 여행 ID를 받으면 '없음'(null/false)으로 답한다.
 
-/** 가족의 여행 전체. 시작일이 늦은 순. */
-export async function listTrips(scope: FamilyScope): Promise<Trip[]> {
+/** 가족의 여행 전체(일정 개수 포함). 시작일이 늦은 순. */
+export async function listTrips(scope: FamilyScope): Promise<TripSummary[]> {
   const rows = await prisma.trip.findMany({
     where: { familyId: scope.familyId },
     orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
+    include: { _count: { select: { items: true } } },
   });
-  return rows.map(toTrip);
+  return rows.map(({ _count, ...row }) => ({ ...toTrip(row), itemCount: _count.items }));
 }
 
 export async function getTrip(scope: FamilyScope, tripId: string): Promise<Trip | null> {

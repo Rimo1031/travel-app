@@ -71,7 +71,9 @@ describe("여행", () => {
       timeZone: "Asia/Seoul",
     });
     expect(await getTrip(scope, trip.id)).toEqual(trip);
-    expect(await listTrips(scope)).toEqual([trip]);
+    expect(await listTrips(scope)).toEqual([{ ...trip, itemCount: 0 }]);
+    await createItem(scope, trip.id, { date: "2027-03-01", title: "공항 도착" });
+    expect((await listTrips(scope))[0]?.itemCount).toBe(1);
   });
 
   test("끝나는 날만 당기면 뒤 일차의 일정만 지워진다", async () => {

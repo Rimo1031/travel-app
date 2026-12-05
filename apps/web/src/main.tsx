@@ -11,8 +11,8 @@ import { HomePage } from "./routes/home.tsx";
 import { Layout } from "./routes/layout.tsx";
 import { InvitePage, LoginPage } from "./routes/login.tsx";
 import { NewTripPage } from "./routes/new-trip.tsx";
-import { TripsPage } from "./routes/trip.tsx";
 import { TripPage } from "./routes/trip-page.tsx";
+import { TripsPage } from "./routes/trips.tsx";
 
 const queryClient = new QueryClient();
 

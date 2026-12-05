@@ -207,7 +207,10 @@ export const familyUpdateSchema = z.object({
 });
 export type FamilyUpdate = z.infer<typeof familyUpdateSchema>;
 
-export const tripListSchema = z.object({ trips: z.array(tripSchema) });
+/** 여행 목록의 한 줄: 여행 + 일정 개수 */
+export const tripSummarySchema = tripSchema.extend({ itemCount: z.int().min(0) });
+export type TripSummary = z.infer<typeof tripSummarySchema>;
+export const tripListSchema = z.object({ trips: z.array(tripSummarySchema) });
 export const tripUpdateResultSchema = z.object({
   trip: tripSchema,
   /** 기간이 줄어 함께 지워진 일정 수 */

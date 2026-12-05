@@ -388,6 +388,11 @@ AI 비서가 만든 변화는 청록 계열 하나로 구분한다. 포인트 �
 - **Google 버튼:** Google 브랜딩 가이드대로 흰 바탕 + `line-control` 테두리 + 컬러 G 로고, 높이 48px, body SemiBold `ink`. 브랜드 보라로 칠하지 않는다. 문구는 "Google 계정으로 계속하기"(초대 화면은 "참여하기", 초대 안 된 계정 오류 뒤에는 "다른 Google 계정으로 계속하기"). 누르면 스피너 + "Google로 이동 중".
 - **오류:** 서버가 `/login?error=` 로 돌려보낸 사유를 버튼 위 Notice로: not_invited·invite_invalid(warning), cancelled(info), failed(danger).
 
+### Trips (여행 목록, `/trips`, 하단 탭 '일정')
+- headline "여행" + 오른쪽 '새 여행'(primary md). 묶음: 진행 중 → 다가오는 여행(가까운 순) → 지난 여행(최근 순), 진행 여부는 여행지 현지 날짜. 묶음 제목은 label SemiBold `ink-2` + tabular 개수 `ink-3`.
+- **행 (카드 아님, hairline 구분, 전체가 링크, hover `subtle`):** 이름(body SemiBold, 지난 여행은 `ink-2`) + 배지(진행 중 `strong` "n일차", 예정 `primary` "D-n") → tabular 기간 · 박수 → 핀 아이콘 + 여행지 · 일정 n개 → 오른쪽 ›.
+- 여행이 없으면 EmptyState + '첫 여행 만들기'(primary lg).
+
 ### Trip (일정 화면, `/trips/:tripId/day/:n`)
 - **틀:** '여행 목록' 뒤로 가기 → headline 여행 이름 + tabular 기간·여행지 메타(오른쪽에 '여행 관리' ⋯ IconButton) → 날짜 탭(`n일차` / `3.2 화`, 선택은 `primary`, URL의 day와 같이 움직임) → 그날 제목(subtitle) + 개수 + '일정 추가'(primary md, 영역마다 하나).
 - **일정 행 (시각 없음, 순서만):** 왼쪽 손잡이(GripVertical, `ink-disabled`, hover `ink-3`, 32×48 터치 영역, `touch-action: none`) + 분류 아이콘 타일 + 제목·장소·메모(2줄) + 오른쪽 '지도'. 행 사이 hairline. 행을 누르면 편집 시트.
