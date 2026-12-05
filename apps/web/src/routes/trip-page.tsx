@@ -51,7 +51,7 @@ import { Menu } from "../ui/menu.tsx";
 import { PlaceField, type PlaceValue } from "../ui/place-field.tsx";
 import { SelectMenu } from "../ui/select-menu.tsx";
 import { Sheet } from "../ui/sheet.tsx";
-import { StayPresets, StaysSheet, stayPlace, useStays } from "../ui/stays.tsx";
+import { StayPresets, StaysSheet, stayLabel, stayPlace, useStays } from "../ui/stays.tsx";
 import { DayTabs } from "../ui/tabs.tsx";
 import {
   CategoryIcon,
@@ -762,7 +762,7 @@ function EditForm({
         onPick={(s) => {
           setPlace(stayPlace(s));
           setCategory("stay");
-          if (!title.trim()) setTitle(s.name);
+          if (!title.trim()) setTitle(stayLabel(s));
         }}
       />
 

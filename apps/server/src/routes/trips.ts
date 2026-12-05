@@ -4,6 +4,7 @@ import {
   meSchema,
   stayInputSchema,
   stayListSchema,
+  stayPatchSchema,
   staySchema,
   type TripWeather,
   tripIdSchema,
@@ -38,6 +39,7 @@ import {
   moveItem,
   TripsRuleError,
   updateItem,
+  updateStay,
   updateTrip,
 } from "../trips/index.ts";
 import type { WeatherClient } from "../weather/index.ts";
@@ -176,6 +178,20 @@ export function tripRoutes({ resolveUserId, weather }: TripRouteDeps): FastifyPl
         const stay = await createStay(scopeOf(req), req.params.tripId, req.body);
         return stay ? reply.code(201).send(stay) : reply.code(404).send(notFound);
       },
+    );
+
+    app.patch(
+      "/stays/:stayId",
+      {
+        schema: {
+          params: stayParams,
+          body: stayPatchSchema,
+          response: { 200: staySchema, ...errors },
+        },
+      },
+      async (req, reply) =>
+        (await updateStay(scopeOf(req), req.params.stayId, req.body)) ??
+        reply.code(404).send(notFound),
     );
 
     app.delete(

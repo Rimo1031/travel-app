@@ -80,6 +80,8 @@ model Stay {
   id        String   @id @default(uuid()) @db.Uuid
   tripId    String   @map("trip_id")
   name      String
+  /// 가족이 부르는 이름 (예: "오사카 숙소"). 있으면 목록·일정 제목에 이름 대신 쓴다
+  alias     String?
   address   String?
   lat       Float
   lng       Float
@@ -92,10 +94,10 @@ model Stay {
 }
 
 enum ItemCategory {
-  meal      // 식사
-  sight     // 관광
+  meal // 식사
+  sight // 관광
   transport // 이동
-  stay      // 숙소
+  stay // 숙소
 
   @@map("item_category")
 }

@@ -1,4 +1,4 @@
-import { MAX_STAYS, type Stay, type StayInput } from "@travel/shared";
+import { MAX_STAYS, type Stay, type StayInput, type StayPatch } from "@travel/shared";
 import type { FamilyScope } from "../auth/index.ts";
 import { prisma } from "../db/index.ts";
 import { TripsRuleError } from "./errors.ts";
@@ -9,6 +9,7 @@ import { toStay } from "./mapping.ts";
 export function stayData(input: StayInput) {
   return {
     name: input.name,
+    alias: input.alias || null,
     address: input.address ?? null,
     lat: input.lat,
     lng: input.lng,
@@ -49,6 +50,24 @@ export async function createStay(
     const row = await tx.stay.create({ data: { tripId: trip.id, ...stayData(input) } });
     return toStay(row);
   });
+}
+
+/** 숙소 별칭을 바꾼다 (빈 글자·null이면 지운다). 없으면 null. */
+export async function updateStay(
+  scope: FamilyScope,
+  stayId: string,
+  patch: StayPatch,
+): Promise<Stay | null> {
+  const found = await prisma.stay.findFirst({
+    where: { id: stayId, trip: { familyId: scope.familyId } },
+    select: { id: true },
+  });
+  if (!found) return null;
+  const row = await prisma.stay.update({
+    where: { id: found.id },
+    data: { alias: patch.alias || null },
+  });
+  return toStay(row);
 }
 
 /** 숙소를 지운다 (이 숙소로 채운 일정의 장소는 그대로 둔다). 없으면 false. */

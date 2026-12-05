@@ -236,6 +236,9 @@ export function TripForm({
             <StayList
               stays={stays}
               onRemove={(key) => setStays((list) => list.filter((s) => s.key !== key))}
+              onAlias={(key, alias) =>
+                setStays((list) => list.map((s) => (s.key === key ? { ...s, alias } : s)))
+              }
             />
           )}
           {stays.length < MAX_STAYS && (

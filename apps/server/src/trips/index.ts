@@ -4,5 +4,5 @@ export type { Trip, TripItem } from "@travel/shared";
 export { TripsRuleError } from "./errors.ts";
 export { getHome } from "./home.ts";
 export { createItem, createItems, deleteItem, listItems, moveItem, updateItem } from "./items.ts";
-export { createStay, deleteStay, listStays } from "./stays.ts";
+export { createStay, deleteStay, listStays, updateStay } from "./stays.ts";
 export { createTrip, deleteTrip, getTrip, listTrips, updateTrip } from "./trips.ts";

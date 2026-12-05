@@ -192,6 +192,29 @@ describe("숙소 API", () => {
     expect(after.json().stays).toHaveLength(1);
   });
 
+  test("별칭: 만들 때 주고, 바꾸고, 빈 글자로 지운다 (다른 가족은 404)", async () => {
+    const kim = await user("kim");
+    const lee = await user("lee");
+    const tripId = (
+      await app.inject({
+        method: "POST",
+        url: "/api/trips",
+        headers: kim.h,
+        payload: { ...trip, stays: [{ ...inn, alias: " 첫날 숙소 " }] },
+      })
+    ).json().id;
+    const stay = (await app.inject({ url: `/api/trips/${tripId}/stays`, headers: kim.h })).json()
+      .stays[0];
+    expect(stay).toMatchObject({ name: "애월 펜션", alias: "첫날 숙소" });
+
+    const patch = (headers: Record<string, string>, alias: string | null) =>
+      app.inject({ method: "PATCH", url: `/api/stays/${stay.id}`, headers, payload: { alias } });
+    expect((await patch(kim.h, "바다 숙소")).json()).toMatchObject({ alias: "바다 숙소" });
+    expect((await patch(kim.h, "  ")).json()).toMatchObject({ alias: null });
+    expect((await patch(lee.h, "남의 숙소")).statusCode).toBe(404);
+    expect((await prisma.stay.findUniqueOrThrow({ where: { id: stay.id } })).alias).toBeNull();
+  });
+
   test("수정(PUT)에 숙소를 보내도 무시한다", async () => {
     const kim = await user("kim");
     const tripId = (

@@ -49,6 +49,7 @@ export function toStay(r: StayRecord): Stay {
     id: r.id,
     tripId: r.tripId,
     name: r.name,
+    alias: r.alias,
     address: r.address,
     lat: r.lat,
     lng: r.lng,

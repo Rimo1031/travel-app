@@ -15,7 +15,7 @@ import {
 } from "../ui/place-field.tsx";
 import { SelectMenu } from "../ui/select-menu.tsx";
 import { Sheet } from "../ui/sheet.tsx";
-import { StayPresets, stayPlace, useStays } from "../ui/stays.tsx";
+import { StayPresets, stayLabel, stayPlace, useStays } from "../ui/stays.tsx";
 import { CategoryIcon, categoryOptions, formatDate } from "../ui/trip-item.tsx";
 
 /*
@@ -171,7 +171,7 @@ function BulkAddForm({ trip, date, onDone }: { trip: Trip; date: string; onDone:
                           {
                             ...stayPlace(s),
                             placeName: s.name,
-                            title: s.name,
+                            title: stayLabel(s),
                             category: "stay",
                             key: crypto.randomUUID(),
                           },

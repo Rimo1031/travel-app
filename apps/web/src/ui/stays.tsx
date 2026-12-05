@@ -9,7 +9,7 @@ import {
   type Trip,
   type TripId,
 } from "@travel/shared";
-import { ArrowRight, BedDouble, Link2, MapPin, Plus, Search, Trash2 } from "lucide-react";
+import { ArrowRight, BedDouble, Link2, MapPin, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ApiError, apiGet, apiSend } from "../api.ts";
 import { Button, IconButton } from "./button.tsx";
@@ -90,10 +90,12 @@ export function StayPresets({
               key={s.id}
               type="button"
               onClick={() => onPick(s)}
-              aria-label={action === "add" ? `${s.name} 일정으로 추가` : `장소를 ${s.name}(으)로`}
+              aria-label={
+                action === "add" ? `${stayLabel(s)} 일정으로 추가` : `장소를 ${stayLabel(s)}(으)로`
+              }
               className="group inline-flex h-9 max-w-full items-center gap-1.5 rounded-full border border-line-control bg-bg pr-2.5 pl-3.5 text-label font-semibold text-ink transition-colors duration-150 hover:border-primary hover:bg-primary-soft hover:text-primary-ink"
             >
-              <span className="truncate">{s.name}</span>
+              <span className="truncate">{stayLabel(s)}</span>
               {action === "add" ? (
                 <Plus
                   size={16}
@@ -115,29 +117,109 @@ export function StayPresets({
   );
 }
 
-/** 숙소 목록 (지우기 선택) */
+/** 목록·칩·일정 제목에 보일 숙소 이름: 별칭이 있으면 별칭 */
+export function stayLabel(stay: { name: string; alias?: string | null }): string {
+  return stay.alias?.trim() || stay.name;
+}
+
+type StayRowValue = StayInput & { key: string };
+
+/** 숙소 목록: 별칭 바꾸기(onAlias를 줄 때)·지도·지우기 */
 export function StayList({
   stays,
   onRemove,
+  onAlias,
   removingKey,
+  savingKey,
 }: {
-  stays: Array<StayInput & { key: string }>;
+  stays: StayRowValue[];
   onRemove: (key: string) => void;
+  /** 별칭 바꾸기 (null이면 지우기) */
+  onAlias?: (key: string, alias: string | null) => void;
   removingKey?: string | null;
+  savingKey?: string | null;
 }) {
   return (
     <ul className="flex flex-col">
       {stays.map((s) => (
-        <li
+        <StayRow
           key={s.key}
-          className="flex items-center gap-3 border-b border-line py-3 last:border-b-0"
-        >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-subtle text-ink-2">
-            <BedDouble size={18} aria-hidden />
-          </span>
+          stay={s}
+          onRemove={() => onRemove(s.key)}
+          onAlias={onAlias && ((alias) => onAlias(s.key, alias))}
+          removing={removingKey === s.key}
+          saving={savingKey === s.key}
+        />
+      ))}
+    </ul>
+  );
+}
+
+function StayRow({
+  stay: s,
+  onRemove,
+  onAlias,
+  removing,
+  saving,
+}: {
+  stay: StayRowValue;
+  onRemove: () => void;
+  onAlias?: (alias: string | null) => void;
+  removing: boolean;
+  saving: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const label = stayLabel(s);
+
+  function save() {
+    onAlias?.(draft.trim() || null);
+    setEditing(false);
+  }
+
+  return (
+    <li className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-subtle text-ink-2">
+        <BedDouble size={18} aria-hidden />
+      </span>
+      {editing ? (
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <input
+            // biome-ignore lint/a11y/noAutofocus: 별칭 바꾸기를 누른 직후 바로 입력
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                save();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setEditing(false);
+              }
+            }}
+            maxLength={50}
+            placeholder={`예: 첫날 숙소 (${s.name})`}
+            aria-label={`${s.name} 별칭`}
+            className="h-10 min-w-0 flex-1 rounded-md border border-line-control bg-bg px-3 text-body text-ink placeholder:text-ink-3 focus:border-primary focus:outline-none"
+          />
+          <Button size="sm" onClick={save}>
+            저장
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+            취소
+          </Button>
+        </div>
+      ) : (
+        <>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-body font-semibold text-ink">{s.name}</p>
-            {s.address && <p className="truncate text-caption text-ink-3">{s.address}</p>}
+            <p className="truncate text-body font-semibold text-ink">{label}</p>
+            {s.alias?.trim() ? (
+              <p className="truncate text-caption text-ink-3">{s.name}</p>
+            ) : (
+              s.address && <p className="truncate text-caption text-ink-3">{s.address}</p>
+            )}
           </div>
           {s.mapUrl && (
             <a
@@ -149,16 +231,28 @@ export function StayList({
               지도
             </a>
           )}
+          {onAlias && (
+            <IconButton
+              label={`${label} 별칭 ${s.alias ? "바꾸기" : "정하기"}`}
+              icon={Pencil}
+              size="sm"
+              disabled={saving}
+              onClick={() => {
+                setDraft(s.alias ?? "");
+                setEditing(true);
+              }}
+            />
+          )}
           <IconButton
-            label={`${s.name} 지우기`}
+            label={`${label} 지우기`}
             icon={Trash2}
             size="sm"
-            disabled={removingKey === s.key}
-            onClick={() => onRemove(s.key)}
+            disabled={removing}
+            onClick={onRemove}
           />
-        </li>
-      ))}
-    </ul>
+        </>
+      )}
+    </li>
   );
 }
 
@@ -185,6 +279,7 @@ export function StayAddForm({
   const [found, setFound] = useState<{ lat: number; lng: number; mapUrl: string } | null>(null);
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState(false);
+  const [alias, setAlias] = useState("");
 
   const resolve = useMutation({
     mutationFn: (url: string) =>
@@ -206,7 +301,8 @@ export function StayAddForm({
       setNameError(true);
       return;
     }
-    onAdd({ name: name.trim(), address: null, ...found });
+    onAdd({ name: name.trim(), alias: alias.trim() || null, address: null, ...found });
+    setAlias("");
     setFound(null);
     setLink("");
     setName("");
@@ -291,6 +387,21 @@ export function StayAddForm({
             maxLength={200}
             placeholder="예: 애월 바다 펜션"
             error={nameError ? "숙소 이름을 입력해 주세요." : undefined}
+          />
+          <TextField
+            label="별칭"
+            optional
+            value={alias}
+            onChange={(e) => setAlias(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addFound();
+              }
+            }}
+            maxLength={50}
+            placeholder="예: 첫날 숙소"
+            hint="정하면 목록과 일정 제목에 숙소 이름 대신 보여요."
           />
           <div className="flex justify-end gap-2">
             <Button
@@ -379,6 +490,15 @@ export function StaysSheet({
       queryClient.setQueryData<Stay[]>(key, (list) => [...(list ?? []), stay]);
     },
   });
+  const rename = useMutation({
+    mutationFn: (v: { id: string; alias: string | null }) =>
+      apiSend("PATCH", `/api/stays/${v.id}`, { alias: v.alias }, staySchema),
+    onSuccess: (stay) => {
+      queryClient.setQueryData<Stay[]>(key, (list) =>
+        list?.map((s) => (s.id === stay.id ? stay : s)),
+      );
+    },
+  });
   const remove = useMutation({
     mutationFn: (id: string) => apiSend("DELETE", `/api/stays/${id}`),
     onSuccess: (_, id) => {
@@ -415,12 +535,17 @@ export function StaysSheet({
               <StayList
                 stays={list.map((s) => ({ ...s, key: s.id }))}
                 removingKey={remove.isPending ? remove.variables : null}
+                savingKey={rename.isPending ? rename.variables.id : null}
+                onAlias={(id, alias) => rename.mutate({ id, alias })}
                 onRemove={(id) => remove.mutate(id)}
               />
             </div>
           )}
           {remove.isError && (
             <p className="mt-2 text-caption text-danger-ink">숙소를 지우지 못했어요.</p>
+          )}
+          {rename.isError && (
+            <p className="mt-2 text-caption text-danger-ink">별칭을 저장하지 못했어요.</p>
           )}
         </section>
 
