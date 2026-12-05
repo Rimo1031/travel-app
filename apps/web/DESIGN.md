@@ -349,6 +349,7 @@ AI 비서가 만든 변화는 청록 계열 하나로 구분한다. 포인트 �
 - **Danger:** `danger` 바탕 + 흰 글자. 삭제에만.
 - **Hover / Focus:** 배경색 전환 150ms `ease-out-expo`. 포커스는 전역 2px `primary` 외곽선(2px 띄움). 비활성은 `muted` 바탕 + `ink-disabled`. 로딩은 아이콘 자리에 회전 스피너, `aria-busy`.
 - **Icon Button:** 정사각(32/40/48), 기본 ghost, 라벨은 필수(`aria-label` + title).
+- **Cursor:** 마우스 포인터가 있는 기기(`(hover: hover) and (pointer: fine)`)에서만 버튼·탭·select에 `cursor: pointer`. 비활성에는 주지 않는다. `index.css` base에 전역으로 있으니 컴포넌트마다 `cursor-pointer`를 붙이지 않는다.
 
 ### Badges
 - **Style:** 24px 높이, sm 모서리, caption SemiBold, 옅은 바탕 + 진한 같은 계열 글자. 아이콘이 있으면 12px.
@@ -386,6 +387,12 @@ AI 비서가 만든 변화는 청록 계열 하나로 구분한다. 포인트 �
 - **틀:** 앱 헤더·하단 탭 없음. 최대 폭 384px 한 칼럼. 위에 심볼+글자 로고(높이 48px)와 headline 제목·body 설명, 아래에 행동. 모바일은 행동을 화면 아래(엄지 쪽)에, md 이상은 한 덩어리로 세로 가운데.
 - **Google 버튼:** Google 브랜딩 가이드대로 흰 바탕 + `line-control` 테두리 + 컬러 G 로고, 높이 48px, body SemiBold `ink`. 브랜드 보라로 칠하지 않는다. 문구는 "Google 계정으로 계속하기"(초대 화면은 "참여하기", 초대 안 된 계정 오류 뒤에는 "다른 Google 계정으로 계속하기"). 누르면 스피너 + "Google로 이동 중".
 - **오류:** 서버가 `/login?error=` 로 돌려보낸 사유를 버튼 위 Notice로: not_invited·invite_invalid(warning), cancelled(info), failed(danger).
+
+### Home (메인)
+- **상황 카드 하나가 맨 위:** 여행 중이면 '오늘' 카드, 여행 전이면 '다가오는 여행' 카드, 여행이 없으면 EmptyState. 카드 그리드·대시보드 타일로 늘리지 않는다.
+- **여행 중:** 제목(title) 아래 tabular `ink-3` 메타("2일차 · 3월 2일 화요일"), 오른쪽 `subtle` 날씨 칩. 연보라 '지금' 블록(64px 시각 열, title 크기 시각)이 화면에서 유일한 틴트. '다음' 행은 첫 줄에 남은 시간("2시간 30분 후"), 그 아래 제목·장소. 마지막 줄 '오늘 일정 전체 보기 · 남은 일정 n건'.
+- **여행 전:** 제목 + 기간 메타, 오른쪽 D-day(headline, `ink` — 보라로 강조하지 않는다). 예보는 타일 없이 4칸 한 줄(hairline 구분). '일정 채우기' 줄에 빈 날 warning 배지.
+- **나머지는 한 줄:** '새 여행 만들기'는 ghost 한 줄 행(+ 아이콘), 지난 여행은 '일정' 탭 안내 문구로만.
 
 ### Notices · Empty State
 - **Notice:** 화면 안에 놓이는 안내. md 모서리, 안쪽 12/16px, 20px 아이콘 + label SemiBold 제목 + label 본문, 필요하면 오른쪽에 버튼. 톤은 info(primary-soft) / success / warning / danger(`role="alert"`) / ai(ai-soft, 반짝이 아이콘).

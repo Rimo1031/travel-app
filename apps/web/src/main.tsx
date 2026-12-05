@@ -8,7 +8,7 @@ import { DesignPage } from "./routes/design.tsx";
 import { HomePage } from "./routes/home.tsx";
 import { Layout } from "./routes/layout.tsx";
 import { InvitePage, LoginPage } from "./routes/login.tsx";
-import { TripPage } from "./routes/trip.tsx";
+import { NewTripPage, TripPage } from "./routes/trip.tsx";
 
 const queryClient = new QueryClient();
 
@@ -24,6 +24,7 @@ const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { path: "/", element: <HomePage /> },
+      { path: "/trips/new", element: <NewTripPage /> },
       { path: "/trips/:id", element: <TripPage /> },
       { path: "/chat", element: <ChatPage /> },
       { path: "/design", element: <DesignPage /> },

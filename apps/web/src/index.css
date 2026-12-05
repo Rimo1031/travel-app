@@ -122,6 +122,18 @@
     text-wrap: balance;
   }
 
+  /* 마우스 포인터가 있는 기기에서만, 누를 수 있는 요소에 손가락 커서 (Tailwind v4 기본은 default) */
+  @media (hover: hover) and (pointer: fine) {
+    button:not(:disabled),
+    [role="button"]:not([aria-disabled="true"]),
+    [role="tab"],
+    select:not(:disabled),
+    summary,
+    label:has(input[type="checkbox"], input[type="radio"]) {
+      cursor: pointer;
+    }
+  }
+
   ::selection {
     background: var(--color-primary-soft-hover);
     color: var(--color-ink);
