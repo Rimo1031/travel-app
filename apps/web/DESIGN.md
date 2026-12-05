@@ -7,6 +7,7 @@ colors:
   muted: "#e9ecef"
   line: "#e5e8eb"
   line-strong: "#d1d6db"
+  line-control: "#848e9b"
   ink: "#191f28"
   ink-2: "#4e5968"
   ink-3: "#636d7b"
@@ -276,7 +277,7 @@ AI 비서가 만든 변화는 청록 계열 하나로 구분한다. 포인트 �
 - **종이 흰색** (`bg`): 기본 바탕, 어시스턴트 말풍선, 입력칸, 떠 있는 카드.
 - **안개 회색** (`subtle`): 보조 면(AI 비서 패널), 선택되지 않은 날짜 탭, 중립 배지, 행·고스트 버튼의 hover.
 - **눌림 회색** (`muted`): 눌림, 스켈레톤, 비활성 버튼 바탕.
-- **머리카락 선** (`line`): 구분선, 컨테이너 테두리. **진한 선** (`line-strong`): 입력 hover 테두리, 스크롤바.
+- **머리카락 선** (`line`): 구분선, 컨테이너 테두리. **진한 선** (`line-strong`): 스크롤바, 모서리 견본 테두리. **입력 테두리** (`line-control`, #848e9b): 입력칸·채팅 입력창의 쉬는 상태 테두리. 흰 바탕 대비 3.32:1로 WCAG 1.4.11(컨트롤 경계 3:1)을 맞춘다.
 - **먹색** (`ink`): 본문과 제목. **먹 2** (`ink-2`): 본문 보조, 필드 라벨, 고스트 버튼 글자. **먹 3** (`ink-3`): 장소, 시각 보조, 힌트, placeholder. **비활성 먹** (`ink-disabled`): 비활성 상태 글자에만.
 
 ### Named Rules
@@ -355,11 +356,11 @@ AI 비서가 만든 변화는 청록 계열 하나로 구분한다. 포인트 �
 - **용도:** 일정 상태(완료 neutral / 진행 중 strong / 다음 primary), 'AI 수정' ai, 예약 필요 warning, 취소됨 danger.
 
 ### Inputs / Fields
-- **Style:** 흰 바탕, 1px `line` 테두리, md 모서리, 높이 48px, 좌우 14px, body 글자. 라벨은 항상 위(label Medium `ink-2`), 선택 항목은 "(선택)", 힌트·오류는 아래 caption.
-- **Focus:** 테두리 `primary` + 3px `primary-soft-hover` 링. hover 시 테두리 `line-strong`.
-- **Error / Disabled:** 오류는 테두리 `danger`, 문구 `danger-ink`(무엇이 틀렸고 어떻게 고치는지). 비활성은 `subtle` 바탕 + `ink-disabled`.
+- **Style:** 흰 바탕, 1px `line-control` 테두리, md 모서리, 높이 48px, 좌우 14px, body 글자. 라벨은 항상 위(label Medium `ink-2`), 선택 항목은 "(선택)", 힌트·오류는 아래 caption.
+- **Focus:** 테두리 `primary` + 3px `primary-soft-hover` 링. hover 시 테두리 `ink-3`.
+- **Error / Disabled:** 오류는 테두리 `danger`, 문구 `danger-ink`(무엇이 틀렸고 어떻게 고치는지). 비활성은 `line` 테두리 + `subtle` 바탕 + `ink-disabled` (비활성 컨트롤은 대비 기준 예외).
 - **Select:** 같은 모양에 오른쪽 18px 아래 화살표(`ink-3`).
-- **알려진 결함:** 쉬는 상태의 테두리 `line`은 흰 바탕 대비 1.23:1로, 컨트롤 경계에 필요한 3:1(WCAG 1.4.11)에 못 미친다. 이 값은 규칙이 아니라 고칠 대상이다. 새 컨트롤에 그대로 따라 쓰지 않는다.
+- **경계 대비:** 입력을 받는 컨트롤의 테두리는 `line-control` 이상으로 둔다. `line`(1.23:1)은 구분선·카드용이며 컨트롤 경계로 쓰지 않는다.
 
 ### Navigation
 - **상단(md 이상):** 앱 이름(subtitle Bold) 왼쪽, 내비 항목 오른쪽. 항목은 label SemiBold `ink-2`, hover `subtle`, 활성은 `primary-soft` + `primary-ink`.
@@ -379,7 +380,7 @@ AI 비서가 만든 변화는 청록 계열 하나로 구분한다. 포인트 �
 ### Chat (signature)
 - **말풍선:** 최대 80% 폭, xl 모서리, body 글자, 안쪽 10/16px. 사용자는 오른쪽 `primary-soft` 바탕 + `ink`. AI 비서는 왼쪽 흰 바탕 + `line` 테두리, 앞에 32px 원형 `ai-soft` 아바타(반짝이 아이콘). 아래에 caption tabular 시각.
 - **변경 내역 카드:** 흰 바탕, `line` 테두리, lg 모서리, raised 그림자, 안쪽 16px. 항목마다 20px 원형 표식(추가 primary-soft + `primary-ink` / 변경 ai / 삭제 danger, 삭제는 취소선 `ink-3`)과 tabular 상세("18:00 → 19:00"). 아래에 '일정에서 보기'(secondary sm) + '되돌리기'(ghost sm).
-- **입력창:** xl 모서리, `line` 테두리, 내용 따라 늘어나는 textarea(최대 128px) + 오른쪽 primary 보내기 아이콘 버튼. 포커스 시 필드와 같은 테두리 + 링.
+- **입력창:** xl 모서리, `line-control` 테두리(hover `ink-3`), 내용 따라 늘어나는 textarea(최대 128px) + 오른쪽 primary 보내기 아이콘 버튼. 포커스 시 필드와 같은 테두리 + 링.
 
 ### Notices · Empty State
 - **Notice:** 화면 안에 놓이는 안내. md 모서리, 안쪽 12/16px, 20px 아이콘 + label SemiBold 제목 + label 본문, 필요하면 오른쪽에 버튼. 톤은 info(primary-soft) / success / warning / danger(`role="alert"`) / ai(ai-soft, 반짝이 아이콘).

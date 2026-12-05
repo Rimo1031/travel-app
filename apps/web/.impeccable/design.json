@@ -228,6 +228,11 @@
           "#edeff1"
         ]
       },
+      "line-control": {
+        "role": "neutral",
+        "displayName": "입력 테두리",
+        "canonical": "#848e9b"
+      },
       "ink": {
         "role": "neutral",
         "displayName": "먹색",
@@ -414,9 +419,9 @@
       "name": "Text Field",
       "kind": "input",
       "refersTo": "input",
-      "description": "라벨은 항상 위, 힌트·오류는 아래. 쉬는 상태 테두리 대비는 알려진 결함.",
+      "description": "라벨은 항상 위, 힌트·오류는 아래. 쉬는 상태 테두리는 line-control(3.32:1).",
       "html": "<div class=\"ds-field\"><label class=\"ds-field-label\" for=\"ds-f1\">일정 이름</label><input class=\"ds-input\" id=\"ds-f1\" placeholder=\"예: 한림공원\"><p class=\"ds-field-hint\">지도 검색에 그대로 씁니다.</p></div>",
-      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;max-width:320px;}.ds-field-label{font-size:0.875rem;line-height:1.25rem;font-weight:500;color:var(--color-ink-2, #4e5968);}.ds-input{height:48px;padding:0 14px;border:1px solid var(--color-line, #e5e8eb);border-radius:12px;background:var(--color-bg, #ffffff);color:var(--color-ink, #191f28);font:inherit;font-size:1rem;caret-color:var(--color-primary, #6b4ce6);transition:border-color 150ms,box-shadow 150ms;}.ds-input::placeholder{color:var(--color-ink-3, #636d7b);}.ds-input:hover{border-color:var(--color-line-strong, #d1d6db);}.ds-input:focus{outline:none;border-color:var(--color-primary, #6b4ce6);box-shadow:0 0 0 3px var(--color-primary-soft-hover, #e6dffd);}.ds-field-hint{margin:0;font-size:0.8125rem;line-height:1.125rem;color:var(--color-ink-3, #636d7b);}"
+      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;max-width:320px;}.ds-field-label{font-size:0.875rem;line-height:1.25rem;font-weight:500;color:var(--color-ink-2, #4e5968);}.ds-input{height:48px;padding:0 14px;border:1px solid var(--color-line-control, #848e9b);border-radius:12px;background:var(--color-bg, #ffffff);color:var(--color-ink, #191f28);font:inherit;font-size:1rem;caret-color:var(--color-primary, #6b4ce6);transition:border-color 150ms,box-shadow 150ms;}.ds-input::placeholder{color:var(--color-ink-3, #636d7b);}.ds-input:hover{border-color:var(--color-ink-3, #636d7b);}.ds-input:focus{outline:none;border-color:var(--color-primary, #6b4ce6);box-shadow:0 0 0 3px var(--color-primary-soft-hover, #e6dffd);}.ds-field-hint{margin:0;font-size:0.8125rem;line-height:1.125rem;color:var(--color-ink-3, #636d7b);}"
     },
     {
       "name": "Top Navigation",

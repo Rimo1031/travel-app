@@ -9,11 +9,11 @@ import {
 import { cn } from "./cn.ts";
 
 const control =
-  "w-full rounded-md border border-line bg-bg px-3.5 text-body text-ink " +
+  "w-full rounded-md border border-line-control bg-bg px-3.5 text-body text-ink " +
   "transition-[border-color,box-shadow] duration-150 " +
-  "hover:border-line-strong " +
+  "hover:border-ink-3 " +
   "focus:border-primary focus:outline-none focus:ring-3 focus:ring-primary-soft-hover " +
-  "disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-disabled " +
+  "disabled:cursor-not-allowed disabled:border-line disabled:bg-subtle disabled:text-ink-disabled " +
   "aria-invalid:border-danger aria-invalid:focus:ring-danger-soft";
 
 type FieldShellProps = {

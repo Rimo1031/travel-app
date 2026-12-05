@@ -129,7 +129,7 @@ export function ChatComposer({
   return (
     <form
       onSubmit={submit}
-      className="flex items-end gap-2 rounded-xl border border-line bg-bg p-1.5 pl-4 transition-[border-color,box-shadow] duration-150 focus-within:border-primary focus-within:ring-3 focus-within:ring-primary-soft-hover"
+      className="flex items-end gap-2 rounded-xl border border-line-control bg-bg p-1.5 pl-4 hover:border-ink-3 transition-[border-color,box-shadow] duration-150 focus-within:border-primary focus-within:ring-3 focus-within:ring-primary-soft-hover"
     >
       <label htmlFor="chat-composer" className="sr-only">
         AI 비서에게 보낼 메시지

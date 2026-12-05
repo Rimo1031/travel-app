@@ -323,7 +323,8 @@ const colorGroups: Array<{ title: string; swatches: Swatch[] }> = [
       { name: "bg", value: "#ffffff", use: "기본 바탕" },
       { name: "subtle", value: "#f3f5f7", use: "보조 면, 사이드 패널" },
       { name: "muted", value: "#e9ecef", use: "눌림, 스켈레톤" },
-      { name: "line", value: "#e5e8eb", use: "구분선, 테두리" },
+      { name: "line", value: "#e5e8eb", use: "구분선, 카드 테두리" },
+      { name: "line-control", value: "#848e9b", use: "입력칸 테두리", dark: true },
       { name: "ink-3", value: "#636d7b", use: "보조 글자", dark: true },
       { name: "ink-2", value: "#4e5968", use: "본문 보조", dark: true },
       { name: "ink", value: "#191f28", use: "본문, 제목", dark: true },
@@ -355,7 +356,7 @@ function ColorTokens() {
       {colorGroups.map((g) => (
         <div key={g.title}>
           <h3 className="mb-3 text-label font-semibold text-ink-2">{g.title}</h3>
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-7">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-8">
             {g.swatches.map((s) => (
               <li key={s.name}>
                 <div
