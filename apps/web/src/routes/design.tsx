@@ -108,11 +108,19 @@ export function DesignPage() {
       <header className="max-w-2xl">
         <h1 className="text-display font-bold text-ink">디자인 시스템</h1>
         <p className="mt-2 text-body text-ink-2">
-          가족 여행 앱의 화면 규칙과 컴포넌트입니다. 아래 일정과 대화는 모두 샘플 데이터입니다.
+          Tripin(트리핀)의 로고, 화면 규칙, 컴포넌트입니다. 아래 일정과 대화는 모두 샘플
+          데이터입니다.
         </p>
       </header>
 
       <AssembledExample />
+
+      <Section
+        title="로고"
+        description="trip + pin. 글자 로고의 두 번째 i 점을 핀으로 바꿨고, 심볼은 그 i를 그대로 타일에 올렸습니다."
+      >
+        <BrandShowcase />
+      </Section>
 
       <Section
         title="색"
@@ -308,6 +316,56 @@ function AssembledExample() {
           />
         </div>
       </section>
+    </div>
+  );
+}
+
+/* ── 로고 ─────────────────────────────────────────────────────────── */
+
+function BrandShowcase() {
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="flex flex-col gap-6">
+        <figure className="flex min-h-48 items-center justify-center rounded-xl border border-line p-10">
+          <img src="/brand/logo.svg" alt="Tripin 로고 (심볼과 글자)" className="h-20 w-auto" />
+        </figure>
+        <div className="grid gap-6 sm:grid-cols-2">
+          <figure className="flex min-h-36 items-center justify-center rounded-xl border border-line p-8">
+            <img src="/brand/wordmark.svg" alt="Tripin 글자 로고" className="h-12 w-auto" />
+          </figure>
+          <figure className="flex min-h-36 items-center justify-center gap-6 rounded-xl bg-ink p-8">
+            <img src="/brand/symbol.svg" alt="Tripin 심볼" className="size-20" />
+            <img src="/brand/symbol.svg" alt="" className="size-10" />
+            <img src="/brand/symbol.svg" alt="" className="size-6" />
+          </figure>
+        </div>
+      </div>
+      <ul className="flex flex-col divide-y divide-line border-y border-line text-label">
+        <li className="py-4">
+          <p className="font-semibold text-ink">글자 로고</p>
+          <p className="mt-0.5 text-ink-3">
+            헤더 등 앱 안. 높이 20px 이상. 파일: /brand/wordmark.svg
+          </p>
+        </li>
+        <li className="py-4">
+          <p className="font-semibold text-ink">심볼</p>
+          <p className="mt-0.5 text-ink-3">
+            파비콘, 홈 화면 아이콘, 공유 이미지. 16px까지. 파일: /brand/symbol.svg
+          </p>
+        </li>
+        <li className="py-4">
+          <p className="font-semibold text-ink">심볼 + 글자</p>
+          <p className="mt-0.5 text-ink-3">
+            로그인·소개 화면처럼 이름을 처음 보여 줄 때. 파일: /brand/logo.svg
+          </p>
+        </li>
+        <li className="py-4">
+          <p className="font-semibold text-ink">하지 않기</p>
+          <p className="mt-0.5 text-ink-3">
+            색 바꾸기, 늘이기·기울이기, 핀을 다른 글자로 옮기기, 사진 위에 바로 올리기.
+          </p>
+        </li>
+      </ul>
     </div>
   );
 }

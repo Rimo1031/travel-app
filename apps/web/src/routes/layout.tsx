@@ -13,8 +13,8 @@ export function Layout() {
     <div className="min-h-dvh pb-16 md:pb-0">
       <header className="sticky top-0 z-10 border-b border-line bg-bg/95 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5 md:px-8">
-          <NavLink to="/" className="text-subtitle font-bold text-ink">
-            가족 여행
+          <NavLink to="/" className="-m-1 rounded-sm p-1">
+            <img src="/brand/wordmark.svg" alt="Tripin" className="h-6 w-auto" />
           </NavLink>
           <nav aria-label="주 메뉴" className="hidden gap-1 md:flex">
             {nav.map(({ to, label, end }) => (

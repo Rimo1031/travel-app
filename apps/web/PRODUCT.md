@@ -41,9 +41,14 @@ web
 - 지도·사진 첨부·공유 링크 등은 아직 결정되지 않았다.
 - 소수 가족만 쓰는 비공개 앱이므로 마케팅/랜딩 화면은 없다.
 
+## Brand Commitments
+
+- 서비스 이름: **Tripin** (트리핀, trip + pin). 사용자가 국내 여행 앱(트리플, 마이리얼트립 등)처럼 짧은 영문 조어로 정함.
+- 로고: 글자 로고의 두 번째 i 점이 보라 핀, 심볼은 그 핀-i를 보라 타일에 올린 것. 파일은 `public/brand/`.
+
 ## Evidence on Hand
 
-브랜드 자산(로고, 이름 외 표기, 색)은 아직 없다. 앱 제목은 "가족 여행". 실제 여행 데이터·사진은 없으며
+로고 파일: `public/brand/{symbol,wordmark,logo}.svg`, 파비콘 `public/favicon.svg`. 실제 여행 데이터·사진은 없으며
 만들어 넣지 않는다.
 
 ## Product Principles

@@ -1,5 +1,5 @@
 ---
-name: 가족 여행
+name: Tripin
 description: 한 가족이 함께 고치는 여행 일정표와, 그 일정을 바꿔 주는 AI 비서
 colors:
   bg: "#ffffff"
@@ -385,6 +385,13 @@ AI 비서가 만든 변화는 청록 계열 하나로 구분한다. 포인트 �
 ### Notices · Empty State
 - **Notice:** 화면 안에 놓이는 안내. md 모서리, 안쪽 12/16px, 20px 아이콘 + label SemiBold 제목 + label 본문, 필요하면 오른쪽에 버튼. 톤은 info(primary-soft) / success / warning / danger(`role="alert"`) / ai(ai-soft, 반짝이 아이콘).
 - **Empty State:** 가운데 정렬, 48px `subtle` 아이콘 타일(lg 모서리), subtitle 제목, 32ch label 설명(채우는 방법을 알려 준다), 그 아래 버튼.
+
+### Logo
+- **이름:** Tripin(트리핀, trip + pin). 화면 글자로 쓸 때는 첫 글자만 대문자 "Tripin", 로고에서는 소문자 "tripin".
+- **글자 로고** (`/brand/wordmark.svg`): Pretendard Bold 윤곽선, `ink` 글자, 두 번째 i의 점 대신 `primary` 핀(안쪽 구멍). 앱 헤더에서 높이 24px, 최소 20px.
+- **심볼** (`/brand/symbol.svg`, 파비콘): `primary` 둥근 타일(512 기준 모서리 116) 위 흰 핀 + 흰 i 기둥. 16px까지 쓴다.
+- **심볼 + 글자** (`/brand/logo.svg`): 이름을 처음 보여 주는 화면(로그인, 소개)에서.
+- **하지 않기:** 색 바꾸기, 늘이기·기울이기, 핀을 다른 글자로 옮기기, 사진 위에 바로 올리기.
 
 ## Do's and Don'ts
 
