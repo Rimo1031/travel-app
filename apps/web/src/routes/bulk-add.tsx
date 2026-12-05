@@ -148,26 +148,39 @@ function BulkAddForm({ trip, date, onDone }: { trip: Trip; date: string; onDone:
             }
           />
 
-          <StayPresets
-            stays={stays.data ?? []}
-            label="저장한 숙소"
-            onPick={(s) =>
-              setPending((list) =>
-                list.length >= MAX
-                  ? list
-                  : [
-                      ...list,
-                      {
-                        ...stayPlace(s),
-                        placeName: s.name,
-                        title: s.name,
-                        category: "stay",
-                        key: crypto.randomUUID(),
-                      },
-                    ],
-              )
-            }
-          />
+          {stays.isSuccess && (
+            <>
+              <div className="flex items-center gap-3 text-caption text-ink-3" aria-hidden>
+                <span className="h-px flex-1 bg-line" />
+                또는
+                <span className="h-px flex-1 bg-line" />
+              </div>
+
+              <StayPresets
+                stays={stays.data ?? []}
+                label="저장한 숙소에서 불러오기"
+                hint="누르면 '숙소' 일정으로 바로 추가돼요. 제목은 아래에서 바꿀 수 있어요."
+                empty="저장한 숙소가 없어요. 일정 화면 위의 '숙소'에서 저장해 두면 여기서 바로 불러올 수 있어요."
+                action="add"
+                onPick={(s) =>
+                  setPending((list) =>
+                    list.length >= MAX
+                      ? list
+                      : [
+                          ...list,
+                          {
+                            ...stayPlace(s),
+                            placeName: s.name,
+                            title: s.name,
+                            category: "stay",
+                            key: crypto.randomUUID(),
+                          },
+                        ],
+                  )
+                }
+              />
+            </>
+          )}
 
           <section aria-labelledby="bulk-list-title">
             <h3 id="bulk-list-title" className="text-label font-semibold text-ink-2">

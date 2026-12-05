@@ -9,7 +9,7 @@ import {
   type Trip,
   type TripId,
 } from "@travel/shared";
-import { BedDouble, Link2, MapPin, Search, Trash2 } from "lucide-react";
+import { ArrowRight, BedDouble, Link2, MapPin, Plus, Search, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ApiError, apiGet, apiSend } from "../api.ts";
 import { Button, IconButton } from "./button.tsx";
@@ -49,33 +49,68 @@ export function stayPlace(
   };
 }
 
-/** 저장된 숙소를 일정의 장소로 고르는 버튼 줄 (일정 추가·편집) */
+/**
+ * 저장된 숙소를 일정의 장소로 불러오는 칩 줄 (일정 추가·편집).
+ * action="add"면 칩 끝에 +(누르면 일정으로 쌓임), "set"이면 장소를 그 숙소로 바꾼다.
+ * empty를 주면 저장한 숙소가 없을 때 그 안내를 보인다.
+ */
 export function StayPresets({
   stays,
   label,
+  hint,
+  empty,
+  action = "set",
   onPick,
 }: {
   stays: Stay[];
   label: string;
+  hint?: string;
+  empty?: string;
+  action?: "add" | "set";
   onPick: (stay: Stay) => void;
 }) {
-  if (stays.length === 0) return null;
+  if (stays.length === 0 && !empty) return null;
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-caption font-semibold text-ink-3">{label}</span>
-      <div className="flex flex-wrap gap-2">
-        {stays.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            onClick={() => onPick(s)}
-            className="inline-flex h-9 max-w-full items-center gap-1.5 rounded-full border border-line-control bg-bg pr-3.5 pl-3 text-label font-semibold text-ink-2 transition-colors duration-150 hover:border-primary hover:bg-primary-soft hover:text-primary-ink"
-          >
-            <BedDouble size={16} aria-hidden className="shrink-0" />
-            <span className="truncate">{s.name}</span>
-          </button>
-        ))}
+      <div>
+        <p className="flex items-center gap-1.5 text-label font-semibold text-ink-2">
+          <BedDouble size={16} aria-hidden className="text-ink-3" />
+          {label}
+        </p>
+        {hint && stays.length > 0 && <p className="mt-0.5 text-caption text-ink-3">{hint}</p>}
       </div>
+      {stays.length === 0 ? (
+        <p className="rounded-md border border-dashed border-line-control px-4 py-3 text-caption text-ink-3">
+          {empty}
+        </p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {stays.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => onPick(s)}
+              aria-label={action === "add" ? `${s.name} 일정으로 추가` : `장소를 ${s.name}(으)로`}
+              className="group inline-flex h-9 max-w-full items-center gap-1.5 rounded-full border border-line-control bg-bg pr-2.5 pl-3.5 text-label font-semibold text-ink transition-colors duration-150 hover:border-primary hover:bg-primary-soft hover:text-primary-ink"
+            >
+              <span className="truncate">{s.name}</span>
+              {action === "add" ? (
+                <Plus
+                  size={16}
+                  aria-hidden
+                  className="shrink-0 text-ink-3 group-hover:text-primary-ink"
+                />
+              ) : (
+                <ArrowRight
+                  size={16}
+                  aria-hidden
+                  className="shrink-0 text-ink-3 group-hover:text-primary-ink"
+                />
+              )}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

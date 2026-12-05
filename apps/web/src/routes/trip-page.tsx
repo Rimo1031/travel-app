@@ -757,7 +757,8 @@ function EditForm({
       />
       <StayPresets
         stays={stays.data ?? []}
-        label="숙소로 설정"
+        label="저장한 숙소로 설정"
+        hint="장소를 그 숙소로 바꾸고 분류를 '숙소'로 해요."
         onPick={(s) => {
           setPlace(stayPlace(s));
           setCategory("stay");
