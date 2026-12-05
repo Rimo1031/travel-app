@@ -72,6 +72,7 @@ export function buildApp(options: FastifyServerOptions = {}, deps: AppDeps = {})
     placeRoutes({
       resolveUserId,
       places: deps.places === undefined ? defaultPlacesClient : deps.places,
+      weather: deps.weather === undefined ? defaultWeatherClient : deps.weather,
     }),
     { prefix: "/api" },
   );

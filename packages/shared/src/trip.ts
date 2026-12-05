@@ -343,7 +343,12 @@ export const placeSearchInputSchema = z.object({
   sessionToken: placeSessionSchema,
   /** 이 여행의 여행지 근처 결과를 먼저 보여 준다 */
   tripId: tripIdSchema.optional(),
+  /** region이면 도시·지역·나라만 (여행지 고르기) */
+  scope: z.enum(["any", "region"]).default("any"),
 });
+
+/** 좌표의 IANA 시간대 (모르면 null — 화면에서 직접 고른다) */
+export const timeZoneLookupSchema = z.object({ timeZone: z.string().nullable() });
 
 export const placeSuggestionSchema = z.object({
   placeId: z.string(),

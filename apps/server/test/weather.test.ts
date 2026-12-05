@@ -165,6 +165,22 @@ describe("Google Weather 클라이언트", () => {
     expect(bad.calls).toHaveLength(4);
   });
 
+  test("시간대: 현재 날씨 응답의 timeZone.id, 성공한 값은 캐시, 실패하면 null", async () => {
+    const calls: URL[] = [];
+    let fail = false;
+    const f = (async (input: URL | string | Request) => {
+      calls.push(new URL(String(input)));
+      if (fail) return new Response("{}", { status: 404 });
+      return Response.json({ ...current, timeZone: { id: "Asia/Tokyo" } });
+    }) as typeof fetch;
+    const client = createWeatherClient({ apiKey: "K", fetch: f });
+    expect(await client.timeZone(35.0116, 135.7681)).toBe("Asia/Tokyo");
+    expect(await client.timeZone(35.0119, 135.7679)).toBe("Asia/Tokyo");
+    expect(calls).toHaveLength(1);
+    fail = true;
+    expect(await client.timeZone(31.23, 121.47)).toBeNull();
+  });
+
   test.each([
     ["THUNDERSTORM", "thunder"],
     ["LIGHT_THUNDERSTORM_RAIN", "thunder"],
@@ -187,6 +203,7 @@ describe("Google Weather 클라이언트", () => {
 /* ── /api/trips/:id/weather ─────────────────────────────────────── */
 
 const fakeWeather: WeatherClient = {
+  timeZone: async () => "Asia/Seoul",
   get: async () => ({
     current: { kind: "clear", description: "맑음", tempC: 14, feelsLikeC: 13 },
     daily: [
