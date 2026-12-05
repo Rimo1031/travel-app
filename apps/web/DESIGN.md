@@ -392,9 +392,14 @@ AI 비서가 만든 변화는 청록 계열 하나로 구분한다. 포인트 �
 - **틀:** '여행 목록' 뒤로 가기 → headline 여행 이름 + tabular 기간·여행지 메타(오른쪽에 '여행 관리' ⋯ IconButton) → 날짜 탭(`n일차` / `3.2 화`, 선택은 `primary`, URL의 day와 같이 움직임) → 그날 제목(subtitle) + 개수 + '일정 추가'(primary md, 영역마다 하나).
 - **일정 행 (시각 없음, 순서만):** 왼쪽 손잡이(GripVertical, `ink-disabled`, hover `ink-3`, 32×48 터치 영역, `touch-action: none`) + 분류 아이콘 타일 + 제목·장소·메모(2줄) + 오른쪽 '지도'. 행 사이 hairline. 행을 누르면 편집 시트.
 - **끌어서 놓기 (dnd-kit):** 손잡이로만 시작(4px 이동 뒤), 세로로만, 목록 밖으로 못 나감. 키보드는 손잡이에서 Space → 위·아래 → Space, Esc 취소. 스크린리더 안내는 한국어. 순서는 화면에 먼저 반영하고 저장 실패면 되돌리며 danger Notice.
-- **여행 관리 (⋯ → Dialog):** 여행 이름 + 메뉴 행(아이콘 + 라벨): '여행 수정'(`ink`, 오른쪽 `ink-3` "이름·기간·여행지", hover `subtle`) → `/trips/:id/edit`, '여행 삭제'(`danger-ink`, hover `danger-soft`). '여행 삭제'를 누르면 같은 모달에서 확인 단계: "이 여행을 삭제할까요?"(title) + 무엇이 함께 지워지는지(일정 n개, AI 비서 대화)와 되돌릴 수 없음 → '여행 삭제'(danger lg 전체 폭) + 취소(ghost). 지우면 메인으로.
+- **여행 관리 (케밥 ⋮ → Menu):** 버튼 아래에 붙어 뜨는 메뉴(Popover API, 오른쪽 끝을 버튼에 맞춤, 바깥 클릭·Esc로 닫힘): '여행 수정'(`ink`, 오른쪽 `ink-3` "이름·기간·여행지") → `/trips/:id/edit`, '여행 삭제'(`danger-ink`, hover·포커스 `danger-soft`). 삭제를 고르면 확인 Dialog: "이 여행을 삭제할까요?"(title) + 함께 지워지는 것(일정 n개, AI 비서 대화)과 되돌릴 수 없음 → '여행 삭제'(danger lg 전체 폭) + 취소(ghost). 지우면 메인으로.
 - **빈 날:** EmptyState(행동 버튼 없이, 위의 '일정 추가'를 가리킨다).
 - **일정 추가:** 그날 제목 옆 '일정 추가'(primary) 하나. 누르면 여러 개를 한 번에 넣는 '일정 추가' 시트가 열린다. 좁은 화면에서는 버튼이 제목 아래 줄로 내려가 오른쪽 정렬된다.
+
+### Menu (버튼 아래 팝업 메뉴)
+- 케밥 등 아이콘 버튼(40px) 아래 6px에 붙는다. `bg` + `line` 테두리 + lg 모서리 + overlay 그림자, 안쪽 6px, 최소 208px. 항목은 18px 아이콘(`ink-3`) + label SemiBold + (선택) 오른쪽 caption hint, md 모서리, hover·포커스 `subtle`(위험 항목은 `danger-soft`).
+- 브라우저 Popover API(`popover="auto"`): 맨 위 레이어, 바깥 클릭·Esc로 닫힘. 열릴 때 오른쪽 위 모서리에서 160ms 펼침(동작 줄이기면 페이드).
+- 키보드: 열리면 첫 항목에 포커스, 위/아래·Home/End 이동, Enter 실행, Tab이면 닫힘. 모달(Dialog)은 확인처럼 집중이 필요한 일에만 쓴다.
 
 ### Sheet (추가·편집)
 - 네이티브 `<dialog>`: 모바일은 아래에서 올라오는 시트(xl 위 모서리, 최대 92dvh), md 이상은 오른쪽 440px 패널(왼쪽 모서리). 배경 `ink` 40%, 배경을 누르거나 Esc로 닫힘. 등장 280ms expo-out 24px, 동작 줄이기면 페이드.
