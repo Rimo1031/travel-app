@@ -1,0 +1,233 @@
+import {
+  apiErrorSchema,
+  homeViewSchema,
+  meSchema,
+  type TripWeather,
+  tripIdSchema,
+  tripInputSchema,
+  tripItemBulkInputSchema,
+  tripItemInputSchema,
+  tripItemListSchema,
+  tripItemMoveSchema,
+  tripItemPatchSchema,
+  tripItemSchema,
+  tripListSchema,
+  tripSchema,
+  tripUpdateResultSchema,
+  tripWeatherSchema,
+} from "@travel/shared";
+import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { z } from "zod";
+import { authenticate, getMe, type ResolveUserId, scopeOf } from "../auth/index.ts";
+import {
+  createItem,
+  createItems,
+  createTrip,
+  deleteItem,
+  deleteTrip,
+  getHome,
+  getTrip,
+  listItems,
+  listTrips,
+  moveItem,
+  TripsRuleError,
+  updateItem,
+  updateTrip,
+} from "../trips/index.ts";
+import type { WeatherClient } from "../weather/index.ts";
+
+// 로그인한 가족의 여행·일정 API. family_id는 요청에서 받지 않고 세션(scopeOf)에서만 얻는다.
+
+const tripParams = z.object({ tripId: tripIdSchema });
+const itemParams = z.object({ itemId: z.uuid() });
+const notFound = { error: "not_found", message: "찾을 수 없어요" } as const;
+const errors = { 400: apiErrorSchema, 401: apiErrorSchema, 404: apiErrorSchema };
+
+export type TripRouteDeps = {
+  resolveUserId: ResolveUserId;
+  /** null이면 날씨 없이 (키 미설정) */
+  weather: WeatherClient | null;
+};
+
+export function tripRoutes({ resolveUserId, weather }: TripRouteDeps): FastifyPluginAsyncZod {
+  return async (app) => {
+    app.addHook("preHandler", authenticate(resolveUserId));
+
+    app.setErrorHandler((err, _request, reply) => {
+      if (err instanceof TripsRuleError) {
+        return reply.code(400).send({ error: err.code, message: err.message });
+      }
+      return reply.send(err);
+    });
+
+    app.get("/me", { schema: { response: { 200: meSchema, ...errors } } }, async (req, reply) => {
+      const me = await getMe(scopeOf(req));
+      return me ?? reply.code(404).send(notFound);
+    });
+
+    app.get("/home", { schema: { response: { 200: homeViewSchema, ...errors } } }, async (req) =>
+      getHome(scopeOf(req)),
+    );
+
+    /* ── 여행 ── */
+
+    app.get(
+      "/trips",
+      { schema: { response: { 200: tripListSchema, ...errors } } },
+      async (req) => ({
+        trips: await listTrips(scopeOf(req)),
+      }),
+    );
+
+    app.post(
+      "/trips",
+      { schema: { body: tripInputSchema, response: { 201: tripSchema, ...errors } } },
+      async (req, reply) => reply.code(201).send(await createTrip(scopeOf(req), req.body)),
+    );
+
+    app.get(
+      "/trips/:tripId",
+      { schema: { params: tripParams, response: { 200: tripSchema, ...errors } } },
+      async (req, reply) =>
+        (await getTrip(scopeOf(req), req.params.tripId)) ?? reply.code(404).send(notFound),
+    );
+
+    app.put(
+      "/trips/:tripId",
+      {
+        schema: {
+          params: tripParams,
+          body: tripInputSchema,
+          response: { 200: tripUpdateResultSchema, ...errors },
+        },
+      },
+      async (req, reply) =>
+        (await updateTrip(scopeOf(req), req.params.tripId, req.body)) ??
+        reply.code(404).send(notFound),
+    );
+
+    app.delete(
+      "/trips/:tripId",
+      { schema: { params: tripParams, response: { 204: z.null(), ...errors } } },
+      async (req, reply) =>
+        (await deleteTrip(scopeOf(req), req.params.tripId))
+          ? reply.code(204).send(null)
+          : reply.code(404).send(notFound),
+    );
+
+    /** 여행지 날씨: 현재 + 여행 기간 중 예보가 있는 날. 브라우저는 Google을 직접 부르지 않는다. */
+    app.get(
+      "/trips/:tripId/weather",
+      { schema: { params: tripParams, response: { 200: tripWeatherSchema, ...errors } } },
+      async (req, reply) => {
+        const trip = await getTrip(scopeOf(req), req.params.tripId);
+        if (!trip) return reply.code(404).send(notFound);
+        let result: TripWeather;
+        if (trip.destinationLat == null || trip.destinationLng == null) {
+          result = { available: false, reason: "no_location" };
+        } else if (!weather) {
+          result = { available: false, reason: "not_configured" };
+        } else {
+          const report = await weather.get(trip.destinationLat, trip.destinationLng, {
+            throughDate: trip.endDate,
+          });
+          result = report
+            ? {
+                available: true,
+                current: report.current,
+                daily: report.daily.filter(
+                  (d) => d.date >= trip.startDate && d.date <= trip.endDate,
+                ),
+              }
+            : { available: false, reason: "unavailable" };
+        }
+        return reply.send(result);
+      },
+    );
+
+    /* ── 일정 항목 ── */
+
+    app.get(
+      "/trips/:tripId/items",
+      {
+        schema: {
+          params: tripParams,
+          querystring: z.object({ date: z.iso.date().optional() }),
+          response: { 200: tripItemListSchema, ...errors },
+        },
+      },
+      async (req, reply) => {
+        const items = await listItems(scopeOf(req), req.params.tripId, req.query.date);
+        return items ? { items } : reply.code(404).send(notFound);
+      },
+    );
+
+    app.post(
+      "/trips/:tripId/items",
+      {
+        schema: {
+          params: tripParams,
+          body: tripItemInputSchema,
+          response: { 201: tripItemSchema, ...errors },
+        },
+      },
+      async (req, reply) => {
+        const item = await createItem(scopeOf(req), req.params.tripId, req.body);
+        return item ? reply.code(201).send(item) : reply.code(404).send(notFound);
+      },
+    );
+
+    app.post(
+      "/trips/:tripId/items/bulk",
+      {
+        schema: {
+          params: tripParams,
+          body: tripItemBulkInputSchema,
+          response: { 201: tripItemListSchema, ...errors },
+        },
+      },
+      async (req, reply) => {
+        const items = await createItems(scopeOf(req), req.params.tripId, req.body);
+        return items ? reply.code(201).send({ items }) : reply.code(404).send(notFound);
+      },
+    );
+
+    app.patch(
+      "/items/:itemId",
+      {
+        schema: {
+          params: itemParams,
+          body: tripItemPatchSchema,
+          response: { 200: tripItemSchema, ...errors },
+        },
+      },
+      async (req, reply) =>
+        (await updateItem(scopeOf(req), req.params.itemId, req.body)) ??
+        reply.code(404).send(notFound),
+    );
+
+    app.delete(
+      "/items/:itemId",
+      { schema: { params: itemParams, response: { 204: z.null(), ...errors } } },
+      async (req, reply) =>
+        (await deleteItem(scopeOf(req), req.params.itemId))
+          ? reply.code(204).send(null)
+          : reply.code(404).send(notFound),
+    );
+
+    app.post(
+      "/items/:itemId/move",
+      {
+        schema: {
+          params: itemParams,
+          body: tripItemMoveSchema,
+          response: { 200: tripItemListSchema, ...errors },
+        },
+      },
+      async (req, reply) => {
+        const items = await moveItem(scopeOf(req), req.params.itemId, req.body);
+        return items ? { items } : reply.code(404).send(notFound);
+      },
+    );
+  };
+}

@@ -1,113 +1,76 @@
+import { useQuery } from "@tanstack/react-query";
 import {
+  type HomeDay,
+  type HomeView,
+  homeViewSchema,
+  type LocalClock as LocalClockData,
+  type TripItem,
+  type TripWeather,
+  tripWeatherSchema,
+  type WeatherKind,
+} from "@travel/shared";
+import {
+  BedDouble,
   CalendarDays,
   CalendarPlus,
   ChevronRight,
+  Clock,
   Cloud,
+  CloudFog,
+  CloudLightning,
   CloudRain,
+  CloudSnow,
   CloudSun,
   type LucideIcon,
-  MapPin,
+  Navigation,
   Plus,
   Sun,
 } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate } from "react-router";
+import { ApiError, apiGet } from "../api.ts";
 import { Button } from "../ui/button.tsx";
-import { cn } from "../ui/cn.ts";
-import { Badge, EmptyState } from "../ui/feedback.tsx";
+import { Badge, EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
+import { CategoryIcon, formatDate, formatShortDate, mapHref, placeText } from "../ui/trip-item.tsx";
 
-/* ── 화면 모델 ───────────────────────────────────────────────────────
- * 서버 API가 생기면 이 모양으로 받아 온다. 지금은 아래 샘플을 쓴다.
+/*
+ * 메인 화면. 서버(/api/home)가 여행지 현지 시각으로 상황과 시간대를 정해 준다.
+ * - 여행 중: 00–08시 오늘 미리보기, 08–20시 오늘 일정, 20–24시 내일 미리보기(마지막 날은 오늘 일정)
+ * - 여행 전: D-day, 일정 없는 날, 출발 전날 20시 이후에는 첫날 미리보기
+ * - 여행 없음: 첫 여행 만들기
  */
 
-type WeatherKind = "clear" | "partly" | "cloudy" | "rain";
-type Weather = { kind: WeatherKind; tempC: number; label: string };
-type DayForecast = { date: string; weekday: string; kind: WeatherKind; high: number; low: number };
-
-type HomeItem = { time?: string; title: string; place?: string };
-
-type HomeView =
-  | {
-      state: "in_trip";
-      trip: { id: string; name: string; dayIndex: number; dateLabel: string; location: string };
-      weather?: Weather;
-      now?: HomeItem;
-      next?: HomeItem & { startsIn: string };
-      remainingToday: number;
-    }
-  | {
-      state: "upcoming";
-      trip: { id: string; name: string; dateRange: string; nights: string; location: string };
-      dDay: number;
-      emptyDays: number;
-      /** 출발 10일 이내면 여행 기간 예보, 아니면 없음 */
-      forecast?: DayForecast[];
-    }
-  | { state: "none" };
-
-const samples: Record<HomeView["state"], HomeView> = {
-  in_trip: {
-    state: "in_trip",
-    trip: {
-      id: "example",
-      name: "제주 가족여행",
-      dayIndex: 2,
-      dateLabel: "3월 2일 화요일",
-      location: "제주",
-    },
-    weather: { kind: "partly", tempC: 14, label: "구름 조금" },
-    now: { time: "10:00", title: "한림공원", place: "제주시 한림읍 한림로 300" },
-    next: {
-      time: "13:00",
-      title: "점심 · 협재 해변 카페",
-      place: "협재해수욕장",
-      startsIn: "2시간 30분 후",
-    },
-    remainingToday: 3,
-  },
-  upcoming: {
-    state: "upcoming",
-    trip: {
-      id: "example",
-      name: "제주 가족여행",
-      dateRange: "3월 1일 – 3월 4일",
-      nights: "3박 4일",
-      location: "제주",
-    },
-    dDay: 7,
-    emptyDays: 1,
-    forecast: [
-      { date: "3.1", weekday: "월", kind: "clear", high: 13, low: 6 },
-      { date: "3.2", weekday: "화", kind: "partly", high: 14, low: 7 },
-      { date: "3.3", weekday: "수", kind: "rain", high: 11, low: 8 },
-      { date: "3.4", weekday: "목", kind: "cloudy", high: 12, low: 6 },
-    ],
-  },
-  none: { state: "none" },
-};
-
-const sampleKeys: Record<string, HomeView["state"]> = {
-  now: "in_trip",
-  before: "upcoming",
-  none: "none",
-};
-
-/* ── 페이지 ──────────────────────────────────────────────────────── */
-
 export function HomePage() {
-  const [params] = useSearchParams();
   const navigate = useNavigate();
-  const view = samples[sampleKeys[params.get("state") ?? "now"] ?? "in_trip"];
+  const home = useQuery({
+    queryKey: ["home"],
+    queryFn: () => apiGet("/api/home", homeViewSchema),
+    retry: (count, err) => !(err instanceof ApiError && err.status === 401) && count < 2,
+    refetchInterval: 5 * 60_000,
+  });
   const newTrip = () => navigate("/trips/new");
+
+  if (home.error instanceof ApiError && home.error.status === 401)
+    return <Navigate to="/login" replace />;
 
   return (
     <main className="mx-auto flex max-w-xl flex-col gap-4 px-5 pt-6 pb-10 md:px-8 md:pt-10">
-      <Badge tone="neutral" className="self-end">
-        샘플 데이터
-      </Badge>
-
-      {view.state === "in_trip" && <InTripCard view={view} />}
-      {view.state === "upcoming" && <UpcomingCard view={view} />}
-      {view.state === "none" && (
+      {home.isPending && <HomeSkeleton />}
+      {home.isError && (
+        <Notice
+          tone="danger"
+          title="메인 정보를 불러오지 못했어요"
+          action={
+            <Button size="sm" variant="ghost" onClick={() => home.refetch()}>
+              다시 시도
+            </Button>
+          }
+        >
+          인터넷 연결을 확인한 뒤 다시 시도해 주세요.
+        </Notice>
+      )}
+      {home.data?.state === "in_trip" && <InTripCard view={home.data} />}
+      {home.data?.state === "upcoming" && <UpcomingCard view={home.data} />}
+      {home.data?.state === "none" && (
         <EmptyState
           icon={<CalendarPlus size={24} aria-hidden />}
           title="첫 여행을 만들어 보세요"
@@ -120,7 +83,7 @@ export function HomePage() {
         />
       )}
 
-      {view.state !== "none" && (
+      {home.data && home.data.state !== "none" && (
         <div className="flex flex-col">
           <button
             type="button"
@@ -140,29 +103,72 @@ export function HomePage() {
 
 /* ── 여행 중 ─────────────────────────────────────────────────────── */
 
+const focusTitle = {
+  today_preview: "오늘 미리보기",
+  today: "오늘 일정",
+  tomorrow_preview: "내일 미리보기",
+} as const;
+
 function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> }) {
-  const { trip, weather, now, next, remainingToday } = view;
+  const { trip, day, focus, stay, clock, dayCount } = view;
+  const todayIndex = focus === "tomorrow_preview" ? day.dayIndex - 1 : day.dayIndex;
+  const todayDate = focus === "tomorrow_preview" ? shiftDate(day.date, -1) : day.date;
+  const weather = useTripWeather(trip.id);
+  const todayForecast = weather?.available
+    ? weather.daily.find((d) => d.date === todayDate)
+    : undefined;
+  const dayForecast = weather?.available
+    ? weather.daily.find((d) => d.date === day.date)
+    : undefined;
+
   return (
     <section aria-labelledby="home-trip" className="rounded-xl border border-line p-5">
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 id="home-trip" className="text-title font-bold text-ink">
-            {trip.name}
-          </h1>
-          <p className="tabular mt-0.5 text-label text-ink-3">
-            {trip.dayIndex}일차 · {trip.dateLabel}
-          </p>
-        </div>
-        {weather && <WeatherChip weather={weather} location={trip.location} />}
+      <header>
+        <h1 id="home-trip" className="text-title font-bold text-ink">
+          {trip.name}
+        </h1>
+        <p className="tabular mt-0.5 text-label text-ink-3">
+          {todayIndex}일차 / {dayCount}일 · {formatDate(todayDate)}
+        </p>
+        {(clock.diffMinutes !== 0 || weather?.available) && (
+          <div className="mt-2 flex flex-col gap-1">
+            {weather?.available && focus !== "tomorrow_preview" && (
+              <WeatherLine
+                kind={weather.current.kind}
+                main={`${Math.round(weather.current.tempC)}°`}
+                detail={[
+                  weather.current.description,
+                  todayForecast &&
+                    `최고 ${Math.round(todayForecast.highC)}° 최저 ${Math.round(todayForecast.lowC)}°`,
+                  todayForecast && rainText(todayForecast.pop),
+                ]}
+              />
+            )}
+            <LocalClock clock={clock} />
+          </div>
+        )}
       </header>
 
-      <div className="mt-5 flex flex-col gap-1">
-        {now ? (
-          <ItemBlock label="지금" item={now} emphasis />
-        ) : (
-          <p className="px-4 py-3.5 text-label text-ink-2">지금은 정해진 일정이 없어요.</p>
+      <div className="mt-5 border-t border-line pt-4">
+        <h2 className="text-subtitle font-semibold text-ink">
+          {focusTitle[focus]}
+          {focus === "tomorrow_preview" && (
+            <span className="tabular ml-1.5 text-label font-normal text-ink-3">
+              · {day.dayIndex}일차
+            </span>
+          )}
+        </h2>
+        {focus === "tomorrow_preview" && dayForecast && (
+          <div className="mt-2">
+            <WeatherLine
+              kind={dayForecast.kind}
+              main={`${Math.round(dayForecast.highC)}° / ${Math.round(dayForecast.lowC)}°`}
+              detail={[dayForecast.description, rainText(dayForecast.pop)]}
+            />
+          </div>
         )}
-        {next && <ItemBlock label="다음" item={next} lead={next.startsIn} />}
+        {focus === "today" ? <DayList day={day} /> : <DayPreview day={day} />}
+        {focus === "today_preview" && stay && <StayLine stay={stay} />}
       </div>
 
       <Link
@@ -171,8 +177,7 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
       >
         <span className="flex items-center gap-2">
           <CalendarDays size={18} aria-hidden className="text-ink-3" />
-          오늘 일정 전체 보기
-          <span className="tabular font-normal text-ink-3">· 남은 일정 {remainingToday}건</span>
+          전체 일정 보기
         </span>
         <ChevronRight size={18} aria-hidden className="text-ink-3" />
       </Link>
@@ -180,62 +185,98 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
   );
 }
 
-/**
- * 지금/다음 일정 한 칸. 왼쪽 열은 라벨과 시각, 오른쪽은 같은 줄 높이로
- * (다음 일정이면 남은 시간) / 제목 / 장소.
- */
-function ItemBlock({
-  label,
-  item,
-  emphasis = false,
-  lead,
-}: {
-  label: string;
-  item: HomeItem;
-  emphasis?: boolean;
-  lead?: string;
-}) {
+/** 낮: 오늘 일정 전체. 순서·분류 아이콘·장소, 장소가 있으면 지도로 바로. */
+function DayList({ day }: { day: HomeDay }) {
+  if (day.items.length === 0) return <EmptyDay />;
   return (
-    <div className={cn("flex gap-4 rounded-lg px-4 py-3.5", emphasis && "bg-primary-soft")}>
-      <div className="flex w-16 shrink-0 flex-col">
-        <span
-          className={cn("text-caption font-semibold", emphasis ? "text-primary-ink" : "text-ink-3")}
-        >
-          {label}
-        </span>
-        <span
-          className={cn(
-            "tabular font-bold whitespace-nowrap",
-            emphasis ? "text-title text-primary-ink" : "text-subtitle text-ink",
-          )}
-        >
-          {item.time ?? "—"}
-        </span>
-      </div>
-      <div className="min-w-0 flex-1">
-        {lead ? (
-          <p className="tabular text-caption font-semibold text-ink-2">{lead}</p>
-        ) : (
-          <div aria-hidden className="h-[18px]" />
-        )}
-        <p className={cn("font-semibold text-ink", emphasis ? "text-subtitle" : "text-body")}>
-          {item.title}
-        </p>
-        {item.place && (
-          <p className="mt-0.5 flex items-start gap-1 text-label text-ink-3">
-            <MapPin size={14} aria-hidden className="mt-[3px] shrink-0" />
-            <span className="text-pretty">{item.place}</span>
-          </p>
-        )}
-      </div>
+    <ol className="mt-2 flex flex-col">
+      {day.items.map((item) => {
+        const map = mapHref(item);
+        return (
+          <li
+            key={item.id}
+            className="flex items-start gap-3 border-b border-line py-3 last:border-b-0"
+          >
+            <CategoryIcon category={item.category} />
+            <div className="min-w-0 flex-1">
+              <p className="text-body font-semibold text-ink">{item.title}</p>
+              {placeText(item) && (
+                <p className="mt-0.5 text-label text-pretty text-ink-3">{placeText(item)}</p>
+              )}
+            </div>
+            {map && (
+              <a
+                href={map}
+                target="_blank"
+                rel="noreferrer"
+                className="flex shrink-0 items-center gap-1 rounded-sm px-2 py-1.5 text-label font-semibold text-primary-ink transition-colors duration-150 hover:bg-primary-soft"
+              >
+                <Navigation size={14} aria-hidden />
+                지도
+                <span className="sr-only">에서 {item.title} 보기 (새 창)</span>
+              </a>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** 아침·저녁: 짧은 요약. 일정 수와 순서대로 이어 쓴 제목. */
+function DayPreview({ day }: { day: HomeDay }) {
+  if (day.items.length === 0) return <EmptyDay />;
+  return (
+    <div className="mt-2">
+      <p className="tabular text-label text-ink-3">일정 {day.items.length}개</p>
+      <ol className="mt-1.5 flex flex-col gap-1">
+        {day.items.map((item, i) => (
+          <li key={item.id} className="flex items-baseline gap-2.5 text-body text-ink">
+            <span className="tabular w-4 shrink-0 text-right text-label text-ink-3">{i + 1}</span>
+            <span className="font-semibold">{item.title}</span>
+          </li>
+        ))}
+      </ol>
     </div>
+  );
+}
+
+function StayLine({ stay }: { stay: TripItem }) {
+  const map = mapHref(stay);
+  return (
+    <div className="mt-4 flex items-center gap-3 rounded-lg bg-subtle px-4 py-3">
+      <BedDouble size={20} aria-hidden className="shrink-0 text-ink-3" />
+      <div className="min-w-0 flex-1">
+        <p className="text-caption text-ink-3">오늘 묵는 곳</p>
+        <p className="text-label font-semibold text-ink">{stay.placeName ?? stay.title}</p>
+      </div>
+      {map && (
+        <a
+          href={map}
+          target="_blank"
+          rel="noreferrer"
+          className="shrink-0 rounded-sm px-2 py-1.5 text-label font-semibold text-primary-ink transition-colors duration-150 hover:bg-primary-soft"
+        >
+          지도<span className="sr-only">에서 숙소 보기 (새 창)</span>
+        </a>
+      )}
+    </div>
+  );
+}
+
+function EmptyDay() {
+  return (
+    <p className="mt-2 text-label text-ink-3">
+      이 날은 아직 일정이 없어요. 전체 일정에서 채워 보세요.
+    </p>
   );
 }
 
 /* ── 여행 전 ─────────────────────────────────────────────────────── */
 
 function UpcomingCard({ view }: { view: Extract<HomeView, { state: "upcoming" }> }) {
-  const { trip, dDay, emptyDays, forecast } = view;
+  const { trip, dDay, nights, emptyDays, clock, firstDayPreview } = view;
+  const weather = useTripWeather(trip.id);
   return (
     <section aria-labelledby="home-trip" className="rounded-xl border border-line p-5">
       <div className="flex items-start justify-between gap-4">
@@ -244,7 +285,8 @@ function UpcomingCard({ view }: { view: Extract<HomeView, { state: "upcoming" }>
             {trip.name}
           </h1>
           <p className="tabular mt-0.5 text-label text-ink-3">
-            {trip.dateRange} · {trip.nights}
+            {formatDate(trip.startDate, false)} – {formatDate(trip.endDate, false)} ·{" "}
+            {nights > 0 ? `${nights}박 ${nights + 1}일` : "당일"}
           </p>
         </div>
         <p className="tabular shrink-0 text-headline font-bold text-ink">
@@ -252,33 +294,24 @@ function UpcomingCard({ view }: { view: Extract<HomeView, { state: "upcoming" }>
           <span className="sr-only">출발까지 {dDay}일</span>
         </p>
       </div>
+      {clock.diffMinutes !== 0 && (
+        <div className="mt-3">
+          <LocalClock clock={clock} />
+        </div>
+      )}
 
-      <div className="mt-5 border-t border-line pt-4">
-        <h2 className="text-label font-semibold text-ink-2">{trip.location} 날씨</h2>
-        {forecast ? (
-          <ul className="mt-3 grid grid-cols-4 divide-x divide-line">
-            {forecast.map((d) => {
-              const Icon = weatherIcon[d.kind];
-              return (
-                <li key={d.date} className="flex flex-col items-center gap-1 py-1">
-                  <span className="tabular text-caption text-ink-3">
-                    {d.date} {d.weekday}
-                  </span>
-                  <Icon size={22} aria-hidden className="text-ink-2" />
-                  <span className="sr-only">{weatherLabel[d.kind]}</span>
-                  <span className="tabular text-label font-semibold text-ink">
-                    {d.high}° <span className="font-normal text-ink-3">{d.low}°</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="mt-1 text-label text-ink-3">
-            출발 10일 전부터 여행 기간 날씨를 보여 드려요.
-          </p>
-        )}
-      </div>
+      {weather && (weather.available || weather.reason === "unavailable") && (
+        <TripForecast weather={weather} destination={trip.destinationName} />
+      )}
+
+      {firstDayPreview && (
+        <div className="mt-5 border-t border-line pt-4">
+          <h2 className="text-subtitle font-semibold text-ink">
+            내일 미리보기<span className="ml-1.5 text-label font-normal text-ink-3">· 1일차</span>
+          </h2>
+          <DayPreview day={firstDayPreview} />
+        </div>
+      )}
 
       <Link
         to={`/trips/${trip.id}`}
@@ -301,30 +334,137 @@ function UpcomingCard({ view }: { view: Extract<HomeView, { state: "upcoming" }>
 
 /* ── 날씨 ────────────────────────────────────────────────────────── */
 
+/** 우리 서버를 거쳐 여행지 날씨를 받는다. 실패해도 메인은 그대로 그린다. */
+function useTripWeather(tripId: string): TripWeather | undefined {
+  const q = useQuery({
+    queryKey: ["trip-weather", tripId],
+    queryFn: () => apiGet(`/api/trips/${tripId}/weather`, tripWeatherSchema),
+    staleTime: 10 * 60_000,
+    retry: 1,
+  });
+  return q.data;
+}
+
 const weatherIcon: Record<WeatherKind, LucideIcon> = {
   clear: Sun,
   partly: CloudSun,
   cloudy: Cloud,
   rain: CloudRain,
-};
-const weatherLabel: Record<WeatherKind, string> = {
-  clear: "맑음",
-  partly: "구름 조금",
-  cloudy: "흐림",
-  rain: "비",
+  snow: CloudSnow,
+  thunder: CloudLightning,
+  fog: CloudFog,
 };
 
-function WeatherChip({ weather, location }: { weather: Weather; location: string }) {
-  const Icon = weatherIcon[weather.kind];
+function WeatherLine({
+  kind,
+  main,
+  detail,
+}: {
+  kind: WeatherKind;
+  main: string;
+  detail: Array<string | false | null | undefined>;
+}) {
+  const Icon = weatherIcon[kind];
+  const rest = detail.filter(Boolean).join(" · ");
   return (
-    <div className="flex shrink-0 items-center gap-2 rounded-md bg-subtle px-3 py-2">
-      <Icon size={22} aria-hidden className="text-ink-2" />
-      <div className="leading-tight">
-        <p className="tabular text-label font-bold text-ink">{weather.tempC}°</p>
-        <p className="text-caption text-ink-3">
-          {location} · {weather.label}
-        </p>
+    <p className="flex flex-wrap items-center gap-x-1.5 text-label text-ink-2">
+      <Icon size={16} aria-hidden className="shrink-0 text-ink-3" />
+      <span className="tabular font-semibold text-ink">{main}</span>
+      {rest && <span className="text-ink-3">· {rest}</span>}
+    </p>
+  );
+}
+
+/** 여행 전: 여행 기간 중 예보가 있는 날만 한 줄로. 아직 없으면 언제부터 보이는지 안내. */
+function TripForecast({ weather, destination }: { weather: TripWeather; destination: string }) {
+  return (
+    <div className="mt-5 border-t border-line pt-4">
+      <h2 className="text-label font-semibold text-ink-2">{destination} 날씨</h2>
+      {!weather.available ? (
+        <p className="mt-1 text-label text-ink-3">날씨를 잠시 불러오지 못했어요.</p>
+      ) : weather.daily.length === 0 ? (
+        <p className="mt-1 text-label text-ink-3">출발 10일 전부터 여행 기간 날씨를 보여 드려요.</p>
+      ) : (
+        <ul className="mt-3 flex divide-x divide-line overflow-x-auto">
+          {weather.daily.map((d) => {
+            const Icon = weatherIcon[d.kind];
+            return (
+              <li key={d.date} className="flex min-w-18 flex-1 flex-col items-center gap-1 py-1">
+                <span className="tabular text-caption text-ink-3">{formatShortDate(d.date)}</span>
+                <Icon size={22} aria-hidden className="text-ink-2" />
+                <span className="sr-only">{d.description}</span>
+                <span className="tabular text-label font-semibold text-ink">
+                  {Math.round(d.highC)}°{" "}
+                  <span className="font-normal text-ink-3">{Math.round(d.lowC)}°</span>
+                </span>
+                {d.pop >= 0.3 && (
+                  <span className="tabular text-caption text-ink-3">
+                    비 {Math.round(d.pop * 100)}%
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** 강수 확률이 30% 이상일 때만 */
+function rainText(pop: number): string | null {
+  return pop >= 0.3 ? `비 올 확률 ${Math.round(pop * 100)}%` : null;
+}
+
+/* ── 공용 ────────────────────────────────────────────────────────── */
+
+/** 해외(한국과 시차가 있을 때)만 현지 시각과 시차를 보여 준다. */
+function LocalClock({ clock }: { clock: LocalClockData }) {
+  if (clock.diffMinutes === 0) return null;
+  return (
+    <p className="flex items-center gap-1.5 text-label text-ink-2">
+      <Clock size={16} aria-hidden className="shrink-0 text-ink-3" />
+      <span className="tabular font-semibold text-ink">현지 {clock.time}</span>
+      <span className="text-ink-3">· {diffText(clock.diffMinutes)}</span>
+    </p>
+  );
+}
+
+function HomeSkeleton() {
+  return (
+    <div
+      className="rounded-xl border border-line p-5"
+      role="status"
+      aria-label="메인 정보를 불러오는 중"
+    >
+      <Skeleton className="h-6 w-1/2" />
+      <Skeleton className="mt-2 h-4 w-1/3" />
+      <div className="mt-6 space-y-4">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex gap-3">
+            <Skeleton className="size-8" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="h-4 w-1/2" />
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
+}
+
+/* ── 형식 ────────────────────────────────────────────────────────── */
+
+function shiftDate(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** -480 → "한국보다 8시간 느림", 30 → "한국보다 30분 빠름" */
+function diffText(minutes: number): string {
+  const abs = Math.abs(minutes);
+  const h = Math.floor(abs / 60);
+  const m = abs % 60;
+  const amount = [h ? `${h}시간` : "", m ? `${m}분` : ""].filter(Boolean).join(" ");
+  return `한국보다 ${amount} ${minutes < 0 ? "느림" : "빠름"}`;
 }

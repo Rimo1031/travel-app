@@ -1,0 +1,374 @@
+import { z } from "zod";
+
+/*
+ * 여행·일정 API의 공용 스키마. 서버 DB 스키마(apps/server/src/db/schema.prisma)와 짝을 이룬다.
+ * 날짜는 여행지 현지 날짜 "YYYY-MM-DD", 일정 항목에는 시각이 없고 그날 안의 순서(position)만 있다.
+ * family_id는 여기에 없다: 서버가 세션에서만 얻는다.
+ */
+
+const latitude = z.number().min(-90).max(90);
+const longitude = z.number().min(-180).max(180);
+
+/** 위도·경도는 둘 다 있거나 둘 다 없다. */
+function coordsTogether(v: { lat?: number | null; lng?: number | null }) {
+  return (v.lat == null) === (v.lng == null);
+}
+
+/** 여행 ID: URL에 그대로 쓰는 짧은 무작위 문자열 (10자, A-Za-z0-9_-) */
+export const tripIdSchema = z.string().regex(/^[A-Za-z0-9_-]{10}$/, "여행 ID 형식이 아니에요");
+export type TripId = z.infer<typeof tripIdSchema>;
+
+export const tripSchema = z.object({
+  id: tripIdSchema,
+  name: z.string().min(1).max(100),
+  startDate: z.iso.date(),
+  endDate: z.iso.date(),
+  destinationName: z.string().min(1).max(100),
+  destinationLat: latitude.nullable(),
+  destinationLng: longitude.nullable(),
+  /** IANA 시간대, 예: "Asia/Seoul" */
+  timeZone: z.string().min(1),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type Trip = z.infer<typeof tripSchema>;
+
+function isTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 여행 만들기·수정 입력. 수정은 전체를 다시 보낸다. 기간을 줄이면 범위 밖 일정은 서버에서 삭제된다. */
+export const tripInputSchema = tripSchema
+  .pick({ name: true, startDate: true, endDate: true, destinationName: true, timeZone: true })
+  .extend({
+    destinationLat: latitude.nullish(),
+    destinationLng: longitude.nullish(),
+  })
+  .refine((v) => isTimeZone(v.timeZone), { message: "알 수 없는 시간대예요", path: ["timeZone"] })
+  .refine((v) => v.endDate >= v.startDate, {
+    message: "끝나는 날이 시작하는 날보다 빠를 수 없어요",
+    path: ["endDate"],
+  })
+  .refine((v) => coordsTogether({ lat: v.destinationLat, lng: v.destinationLng }), {
+    message: "위도와 경도는 함께 입력해야 해요",
+    path: ["destinationLng"],
+  });
+export type TripInput = z.infer<typeof tripInputSchema>;
+
+export const itemCategorySchema = z.enum(["meal", "sight", "transport", "stay"]);
+export type ItemCategory = z.infer<typeof itemCategorySchema>;
+
+export const tripItemSchema = z.object({
+  id: z.uuid(),
+  tripId: tripIdSchema,
+  date: z.iso.date(),
+  position: z.int().min(0),
+  title: z.string().min(1).max(200),
+  /** null이면 기타 */
+  category: itemCategorySchema.nullable(),
+  placeName: z.string().max(200).nullable(),
+  address: z.string().max(300).nullable(),
+  placeLat: latitude.nullable(),
+  placeLng: longitude.nullable(),
+  mapUrl: z.url().max(2000).nullable(),
+  memo: z.string().max(2000).nullable(),
+  updatedAt: z.iso.datetime(),
+});
+export type TripItem = z.infer<typeof tripItemSchema>;
+
+export const tripItemInputSchema = tripItemSchema
+  .pick({ date: true, title: true })
+  .extend({
+    category: itemCategorySchema.nullish(),
+    placeName: z.string().max(200).nullish(),
+    address: z.string().max(300).nullish(),
+    placeLat: latitude.nullish(),
+    placeLng: longitude.nullish(),
+    mapUrl: z.url().max(2000).nullish(),
+    memo: z.string().max(2000).nullish(),
+  })
+  .refine((v) => coordsTogether({ lat: v.placeLat, lng: v.placeLng }), {
+    message: "위도와 경도는 함께 입력해야 해요",
+    path: ["placeLng"],
+  });
+export type TripItemInput = z.infer<typeof tripItemInputSchema>;
+
+/** 같은 날짜에 여러 일정을 한 번에 추가 (그날 맨 뒤에 순서대로). 전부 들어가거나 하나도 안 들어간다. */
+export const tripItemBulkInputSchema = z.object({
+  date: z.iso.date(),
+  items: z
+    .array(
+      z.object({
+        title: z.string().min(1).max(200),
+        category: itemCategorySchema.nullish(),
+        placeName: z.string().max(200).nullish(),
+        address: z.string().max(300).nullish(),
+        placeLat: latitude.nullish(),
+        placeLng: longitude.nullish(),
+        mapUrl: z.url().max(2000).nullish(),
+        memo: z.string().max(2000).nullish(),
+      }),
+    )
+    .min(1)
+    .max(30),
+});
+export type TripItemBulkInput = z.infer<typeof tripItemBulkInputSchema>;
+
+/**
+ * 일정 항목 일부 수정. 빠진 필드는 그대로, null은 지우기. 날짜·순서는 이동(move)으로만 바꾼다.
+ */
+export const tripItemPatchSchema = z
+  .object({
+    title: z.string().min(1).max(200),
+    category: itemCategorySchema.nullable(),
+    placeName: z.string().max(200).nullable(),
+    address: z.string().max(300).nullable(),
+    placeLat: latitude.nullable(),
+    placeLng: longitude.nullable(),
+    mapUrl: z.url().max(2000).nullable(),
+    memo: z.string().max(2000).nullable(),
+  })
+  .partial()
+  .refine((v) => (v.placeLat === undefined) === (v.placeLng === undefined), {
+    message: "위도와 경도는 함께 보내야 해요",
+    path: ["placeLng"],
+  })
+  .refine((v) => coordsTogether({ lat: v.placeLat, lng: v.placeLng }), {
+    message: "위도와 경도는 함께 입력해야 해요",
+    path: ["placeLng"],
+  });
+export type TripItemPatch = z.infer<typeof tripItemPatchSchema>;
+
+/** 일정 항목을 어느 날짜의 몇 번째(0부터)로 옮긴다. index가 개수보다 크면 맨 뒤. */
+export const tripItemMoveSchema = z.object({
+  date: z.iso.date(),
+  index: z.int().min(0),
+});
+export type TripItemMove = z.infer<typeof tripItemMoveSchema>;
+
+export const chatRoleSchema = z.enum(["user", "assistant"]);
+export const chatMessageSchema = z.object({
+  id: z.uuid(),
+  tripId: tripIdSchema,
+  role: chatRoleSchema,
+  content: z.string().min(1).max(8000),
+  createdAt: z.iso.datetime(),
+});
+export type ChatMessage = z.infer<typeof chatMessageSchema>;
+
+/* ── API 응답 ─────────────────────────────────────────────────────── */
+
+/** 모든 API 오류 응답. error는 기계가 읽는 코드, message는 사람에게 보여 줄 문장. */
+export const apiErrorSchema = z.object({
+  error: z.string(),
+  message: z.string().optional(),
+});
+export type ApiError = z.infer<typeof apiErrorSchema>;
+
+export const meSchema = z.object({
+  userId: z.uuid(),
+  displayName: z.string(),
+  email: z.email(),
+  /** Google 프로필 사진 (없으면 null) */
+  avatarUrl: z.url().nullable(),
+  familyName: z.string(),
+});
+export type Me = z.infer<typeof meSchema>;
+
+/* ── 가족 ─────────────────────────────────────────────────────────── */
+
+export const familyMemberSchema = z.object({
+  userId: z.uuid(),
+  displayName: z.string(),
+  email: z.email(),
+  avatarUrl: z.url().nullable(),
+  joinedAt: z.iso.datetime(),
+  /** 지금 로그인한 사람인지 */
+  isMe: z.boolean(),
+});
+export type FamilyMember = z.infer<typeof familyMemberSchema>;
+
+export const familySchema = z.object({
+  name: z.string(),
+  members: z.array(familyMemberSchema),
+});
+export type Family = z.infer<typeof familySchema>;
+
+export const familyUpdateSchema = z.object({
+  name: z.string().trim().min(1, "가족 이름을 입력해 주세요").max(40),
+});
+export type FamilyUpdate = z.infer<typeof familyUpdateSchema>;
+
+export const tripListSchema = z.object({ trips: z.array(tripSchema) });
+export const tripUpdateResultSchema = z.object({
+  trip: tripSchema,
+  /** 기간이 줄어 함께 지워진 일정 수 */
+  removedItemCount: z.int().min(0),
+});
+export type TripUpdateResult = z.infer<typeof tripUpdateResultSchema>;
+export const tripItemListSchema = z.object({ items: z.array(tripItemSchema) });
+
+/* ── 메인 화면 ────────────────────────────────────────────────────── */
+
+/** 하루치 일정. dayIndex는 1부터(1일차). */
+export const homeDaySchema = z.object({
+  date: z.iso.date(),
+  dayIndex: z.int().min(1),
+  items: z.array(tripItemSchema),
+});
+export type HomeDay = z.infer<typeof homeDaySchema>;
+
+const homeTripSchema = tripSchema.pick({
+  id: true,
+  name: true,
+  startDate: true,
+  endDate: true,
+  destinationName: true,
+  timeZone: true,
+});
+
+/** 여행지 현지 시각과 한국과의 시차. 시차가 없으면 diffMinutes는 0. */
+const localClockSchema = z.object({
+  time: z.string().regex(/^\d{2}:\d{2}$/),
+  /** 현지 시각 - 한국 시각 (분). 일본 0, 파리(서머타임) -420 */
+  diffMinutes: z.int(),
+});
+export type LocalClock = z.infer<typeof localClockSchema>;
+
+/**
+ * 메인 화면. 서버가 여행지 현지 시각으로 판단한다.
+ * - in_trip.focus: 00–08시 today_preview, 08–20시 today, 20–24시 tomorrow_preview(마지막 날은 today)
+ * - upcoming.firstDayPreview: 출발 전날 20시 이후에만
+ */
+export const homeViewSchema = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("none") }),
+  z.object({
+    state: z.literal("upcoming"),
+    trip: homeTripSchema,
+    dDay: z.int().min(1),
+    nights: z.int().min(0),
+    emptyDays: z.int().min(0),
+    clock: localClockSchema,
+    firstDayPreview: homeDaySchema.nullable(),
+  }),
+  z.object({
+    state: z.literal("in_trip"),
+    trip: homeTripSchema,
+    dayCount: z.int().min(1),
+    clock: localClockSchema,
+    focus: z.enum(["today_preview", "today", "tomorrow_preview"]),
+    /** focus가 tomorrow_preview면 내일, 아니면 오늘 */
+    day: homeDaySchema,
+    /** 오늘 묵는 곳: 오늘의 숙소 일정, 없으면 그 전 가장 가까운 날의 숙소 */
+    stay: tripItemSchema.nullable(),
+  }),
+]);
+export type HomeView = z.infer<typeof homeViewSchema>;
+
+/* ── 날씨 ─────────────────────────────────────────────────────────── */
+
+export const weatherKindSchema = z.enum([
+  "clear",
+  "partly",
+  "cloudy",
+  "rain",
+  "snow",
+  "thunder",
+  "fog",
+]);
+export type WeatherKind = z.infer<typeof weatherKindSchema>;
+
+export const currentWeatherSchema = z.object({
+  kind: weatherKindSchema,
+  /** OpenWeather 설명(한국어), 예: "튼구름" */
+  description: z.string(),
+  tempC: z.number(),
+  feelsLikeC: z.number(),
+});
+export type CurrentWeather = z.infer<typeof currentWeatherSchema>;
+
+/** 여행지 현지 날짜 하루의 예보 (3시간 예보를 묶은 값) */
+export const dailyWeatherSchema = z.object({
+  date: z.iso.date(),
+  kind: weatherKindSchema,
+  description: z.string(),
+  highC: z.number(),
+  lowC: z.number(),
+  /** 그날 가장 높은 강수 확률 (0–1) */
+  pop: z.number().min(0).max(1),
+});
+export type DailyWeather = z.infer<typeof dailyWeatherSchema>;
+
+/**
+ * 여행지 날씨. available이 false면 이유와 함께 날씨 없이 그린다.
+ * daily는 여행 기간 중 예보가 있는 날만 (오늘부터 약 5일).
+ */
+export const tripWeatherSchema = z.discriminatedUnion("available", [
+  z.object({
+    available: z.literal(true),
+    current: currentWeatherSchema,
+    daily: z.array(dailyWeatherSchema),
+  }),
+  z.object({
+    available: z.literal(false),
+    reason: z.enum(["no_location", "not_configured", "unavailable"]),
+  }),
+]);
+export type TripWeather = z.infer<typeof tripWeatherSchema>;
+
+/* ── 초대 ─────────────────────────────────────────────────────────── */
+
+/** 초대 코드 (URL용 base64url) */
+export const inviteCodeSchema = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
+
+export const inviteCreatedSchema = z.object({
+  /** 가족에게 보낼 링크: {앱 주소}/invite/{코드}. 7일 동안 한 번만 쓸 수 있다. */
+  url: z.url(),
+  expiresAt: z.iso.datetime(),
+});
+export type InviteCreated = z.infer<typeof inviteCreatedSchema>;
+
+/* ── 장소 검색 (Google Places, 서버 경유) ─────────────────────────── */
+
+/** 검색 세션 토큰: 자동완성 여러 번 + 고른 장소 상세 1번을 한 묶음으로 과금한다. 화면이 만든다. */
+export const placeSessionSchema = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
+
+export const placeSearchInputSchema = z.object({
+  input: z.string().trim().min(1).max(100),
+  sessionToken: placeSessionSchema,
+  /** 이 여행의 여행지 근처 결과를 먼저 보여 준다 */
+  tripId: tripIdSchema.optional(),
+});
+
+export const placeSuggestionSchema = z.object({
+  placeId: z.string(),
+  name: z.string(),
+  /** 주소 부분. 없을 수 있다 */
+  address: z.string().nullable(),
+  /** 구글 장소 유형으로 추정한 분류 (모르면 null = 기타) */
+  category: itemCategorySchema.nullable(),
+});
+export type PlaceSuggestion = z.infer<typeof placeSuggestionSchema>;
+
+export const placeSearchResultSchema = z.discriminatedUnion("available", [
+  z.object({ available: z.literal(true), suggestions: z.array(placeSuggestionSchema) }),
+  z.object({ available: z.literal(false), reason: z.enum(["not_configured", "unavailable"]) }),
+]);
+export type PlaceSearchResult = z.infer<typeof placeSearchResultSchema>;
+
+/** 고른 장소: 일정 항목의 장소 필드에 그대로 넣는다 */
+export const placeDetailSchema = z.object({
+  placeId: z.string(),
+  name: z.string(),
+  address: z.string().nullable(),
+  lat: z.number(),
+  lng: z.number(),
+  /** 구글 지도에서 이 장소를 여는 링크 */
+  mapUrl: z.url(),
+});
+export type PlaceDetail = z.infer<typeof placeDetailSchema>;

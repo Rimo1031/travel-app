@@ -1,0 +1,79 @@
+import type { Trip, TripInput } from "@travel/shared";
+import type { FamilyScope } from "../auth/index.ts";
+import { prisma } from "../db/index.ts";
+import { toDbDate, toTrip } from "./mapping.ts";
+
+// 모든 쿼리는 scope.familyId로 한정한다. 다른 가족의 여행 ID를 받으면 '없음'(null/false)으로 답한다.
+
+/** 가족의 여행 전체. 시작일이 늦은 순. */
+export async function listTrips(scope: FamilyScope): Promise<Trip[]> {
+  const rows = await prisma.trip.findMany({
+    where: { familyId: scope.familyId },
+    orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
+  });
+  return rows.map(toTrip);
+}
+
+export async function getTrip(scope: FamilyScope, tripId: string): Promise<Trip | null> {
+  const row = await prisma.trip.findFirst({ where: { id: tripId, familyId: scope.familyId } });
+  return row ? toTrip(row) : null;
+}
+
+export async function createTrip(scope: FamilyScope, input: TripInput): Promise<Trip> {
+  const row = await prisma.trip.create({
+    data: {
+      familyId: scope.familyId,
+      createdById: scope.userId,
+      ...tripData(input),
+    },
+  });
+  return toTrip(row);
+}
+
+/**
+ * 여행 전체를 새 값으로 바꾼다. 기간이 줄어 범위 밖이 된 날짜의 일정은 같은 트랜잭션에서 삭제한다.
+ * (삭제를 막는 확인은 화면에서 한다.)
+ */
+export async function updateTrip(
+  scope: FamilyScope,
+  tripId: string,
+  input: TripInput,
+): Promise<{ trip: Trip; removedItemCount: number } | null> {
+  return prisma.$transaction(async (tx) => {
+    const found = await tx.trip.findFirst({
+      where: { id: tripId, familyId: scope.familyId },
+      select: { id: true },
+    });
+    if (!found) return null;
+
+    const data = tripData(input);
+    const row = await tx.trip.update({ where: { id: found.id }, data });
+    const removed = await tx.tripItem.deleteMany({
+      where: {
+        tripId: found.id,
+        OR: [{ date: { lt: data.startDate } }, { date: { gt: data.endDate } }],
+      },
+    });
+    return { trip: toTrip(row), removedItemCount: removed.count };
+  });
+}
+
+/** 여행과 그 일정·대화를 모두 지운다. 없으면 false. */
+export async function deleteTrip(scope: FamilyScope, tripId: string): Promise<boolean> {
+  const { count } = await prisma.trip.deleteMany({
+    where: { id: tripId, familyId: scope.familyId },
+  });
+  return count > 0;
+}
+
+function tripData(input: TripInput) {
+  return {
+    name: input.name,
+    startDate: toDbDate(input.startDate),
+    endDate: toDbDate(input.endDate),
+    destinationName: input.destinationName,
+    destinationLat: input.destinationLat ?? null,
+    destinationLng: input.destinationLng ?? null,
+    timeZone: input.timeZone,
+  };
+}
