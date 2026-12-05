@@ -31,6 +31,8 @@ export type AppDeps = {
   weather?: WeatherClient | null;
   /** 장소 검색. 테스트는 가짜를, null이면 글자 입력만. 기본은 GOOGLE_MAPS_API_KEY로 만든 것. */
   places?: PlacesClient | null;
+  /** 지도 표시 설정. 기본은 GOOGLE_MAPS_BROWSER_KEY·GOOGLE_MAPS_MAP_ID. */
+  maps?: { browserKey?: string; mapId?: string };
 };
 
 export function buildApp(options: FastifyServerOptions = {}, deps: AppDeps = {}) {
@@ -73,6 +75,7 @@ export function buildApp(options: FastifyServerOptions = {}, deps: AppDeps = {})
       resolveUserId,
       places: deps.places === undefined ? defaultPlacesClient : deps.places,
       weather: deps.weather === undefined ? defaultWeatherClient : deps.weather,
+      maps: deps.maps ?? { browserKey: env.GOOGLE_MAPS_BROWSER_KEY, mapId: env.GOOGLE_MAPS_MAP_ID },
     }),
     { prefix: "/api" },
   );

@@ -353,6 +353,13 @@ export const placeSearchInputSchema = z.object({
   scope: z.enum(["any", "region"]).default("any"),
 });
 
+/** 지도 표시 설정 (로그인한 사람에게만). 키는 HTTP 리퍼러로 제한된 브라우저 키다. */
+export const mapsConfigSchema = z.discriminatedUnion("available", [
+  z.object({ available: z.literal(true), apiKey: z.string(), mapId: z.string() }),
+  z.object({ available: z.literal(false) }),
+]);
+export type MapsConfig = z.infer<typeof mapsConfigSchema>;
+
 /** 좌표의 IANA 시간대 (모르면 null — 화면에서 직접 고른다) */
 export const timeZoneLookupSchema = z.object({ timeZone: z.string().nullable() });
 

@@ -255,3 +255,27 @@
     transform: translateY(-4px) scale(0.98);
   }
 }
+
+/* 지도 위 일정 핀: 순서 번호가 적힌 보라 원. 강조되면 커지고 진해진다. */
+@layer components {
+  .trip-pin {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 9999px;
+    border: 2px solid #ffffff;
+    background: var(--color-primary);
+    color: #ffffff;
+    font: 700 13px / 1 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    box-shadow: var(--shadow-raised);
+    transition:
+      transform 150ms var(--ease-out-expo),
+      background-color 150ms;
+  }
+  .trip-pin.is-active {
+    background: var(--color-primary-active);
+    transform: scale(1.25);
+  }
+}

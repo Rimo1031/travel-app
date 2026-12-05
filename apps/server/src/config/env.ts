@@ -26,6 +26,13 @@ const envSchema = z
      */
     GOOGLE_MAPS_API_KEY: z.string().min(1).optional(),
     /**
+     * 지도 표시(Maps JavaScript API)용 브라우저 키. 브라우저에 내려가므로 서버 키와 따로 만들고
+     * Google 콘솔에서 HTTP 리퍼러(앱 주소)와 Maps JavaScript API로만 제한한다. 로그인한 사람에게만 API로 준다.
+     */
+    GOOGLE_MAPS_BROWSER_KEY: z.string().min(1).optional(),
+    /** Advanced Marker를 쓰는 지도 스타일 ID (Google 콘솔 > 지도 관리, JavaScript·벡터) */
+    GOOGLE_MAPS_MAP_ID: z.string().min(1).optional(),
+    /**
      * 브라우저가 보는 앱 주소. Google 로그인 콜백(…/api/auth/callback)과 초대 링크를 만들 때 쓴다.
      * 로컬은 Vite 개발 서버 주소.
      */

@@ -1,5 +1,6 @@
 import {
   apiErrorSchema,
+  mapsConfigSchema,
   placeDetailSchema,
   placeSearchInputSchema,
   placeSearchResultSchema,
@@ -20,6 +21,8 @@ export function placeRoutes(deps: {
   places: PlacesClient | null;
   /** 시간대 찾기에 쓴다 (Google Weather 응답의 timeZone) */
   weather: WeatherClient | null;
+  /** 지도 표시용 브라우저 키와 Map ID (둘 다 있어야 지도가 켜진다) */
+  maps: { browserKey?: string; mapId?: string };
 }): FastifyPluginAsyncZod {
   return async (app) => {
     app.addHook("preHandler", authenticate(deps.resolveUserId));
@@ -49,6 +52,16 @@ export function placeRoutes(deps: {
           ? { available: true as const, suggestions }
           : { available: false as const, reason: "unavailable" as const };
       },
+    );
+
+    /** 지도 표시 설정. 리퍼러로 제한된 브라우저 키라 로그인한 사람에게만 준다. */
+    app.get(
+      "/maps/config",
+      { schema: { response: { 200: mapsConfigSchema, 401: apiErrorSchema } } },
+      async () =>
+        deps.maps.browserKey && deps.maps.mapId
+          ? { available: true as const, apiKey: deps.maps.browserKey, mapId: deps.maps.mapId }
+          : { available: false as const },
     );
 
     /** 좌표의 IANA 시간대. 새 여행의 여행지를 고르면 화면이 부른다. 모르면 null. */

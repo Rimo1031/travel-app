@@ -43,6 +43,7 @@ import { cn } from "../ui/cn.ts";
 import { Dialog } from "../ui/dialog.tsx";
 import { EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
 import { Select, TextArea, TextField } from "../ui/field.tsx";
+import { useGoogleMaps } from "../ui/google-maps.ts";
 import { Menu } from "../ui/menu.tsx";
 import { PlaceField, type PlaceValue } from "../ui/place-field.tsx";
 import { Sheet } from "../ui/sheet.tsx";
@@ -56,6 +57,7 @@ import {
   placeText,
   tripDates,
 } from "../ui/trip-item.tsx";
+import { type MapStop, TripMap } from "../ui/trip-map.tsx";
 import { BulkAddSheet } from "./bulk-add.tsx";
 
 /*
@@ -70,6 +72,10 @@ export function TripPage() {
   const navigate = useNavigate();
   const [editing, setEditing] = useState<TripItem | null>(null);
   const [adding, setAdding] = useState(false);
+  // 지도와 목록이 함께 강조하는 일정
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const { libs: mapLibs, error: mapError } = useGoogleMaps();
+  const mapOn = mapLibs !== null || mapError;
 
   const trip = useQuery({
     queryKey: ["trip", tripId],
@@ -131,9 +137,30 @@ export function TripPage() {
   const dayItems = (items.data ?? [])
     .filter((i) => i.date === date)
     .sort((a, b) => a.position - b.position);
+  // 지도 핀: 좌표가 있는 일정만, 번호는 목록 순서
+  const stops: MapStop[] = dayItems.flatMap((item, i) =>
+    item.placeLat != null && item.placeLng != null
+      ? [{ id: item.id, order: i + 1, title: item.title, lat: item.placeLat, lng: item.placeLng }]
+      : [],
+  );
+  const unmapped = dayItems.length - stops.length;
+  const destination =
+    t.destinationLat != null && t.destinationLng != null
+      ? { lat: t.destinationLat, lng: t.destinationLng }
+      : null;
+
+  function selectFromMap(id: string) {
+    setActiveId(id);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document
+      .querySelector(`[data-item-id="${id}"]`)
+      ?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+  }
 
   return (
-    <main className="mx-auto max-w-2xl px-5 pt-4 pb-10 md:px-8 md:pt-8">
+    <main
+      className={cn("mx-auto max-w-2xl px-5 pt-4 pb-10 md:px-8 md:pt-8", mapOn && "lg:max-w-6xl")}
+    >
       <Link
         to="/trips"
         className="-ml-2 inline-flex items-center gap-0.5 rounded-sm px-2 py-1.5 text-label font-semibold text-ink-3 hover:text-ink"
@@ -169,43 +196,74 @@ export function TripPage() {
         id={`trip-panel-${dayIndex}`}
         role="tabpanel"
         aria-labelledby={`trip-tab-${dayIndex}`}
-        className="mt-6"
-      >
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <h2 className="text-subtitle font-semibold whitespace-nowrap text-ink">
-            {formatDate(date)}
-            {dayItems.length > 0 && (
-              <span className="tabular ml-1.5 text-label font-normal text-ink-3">
-                · {dayItems.length}개
-              </span>
-            )}
-          </h2>
-          <Button icon={Plus} onClick={() => setAdding(true)}>
-            일정 추가
-          </Button>
-        </div>
-
-        {items.isPending ? (
-          <ListSkeleton />
-        ) : items.isError ? (
-          <Notice
-            tone="danger"
-            title="일정을 불러오지 못했어요"
-            action={
-              <Button size="sm" variant="ghost" onClick={() => items.refetch()}>
-                다시 시도
-              </Button>
-            }
-          />
-        ) : dayItems.length === 0 ? (
-          <EmptyState
-            icon={<CalendarPlus size={24} aria-hidden />}
-            title="이 날은 아직 일정이 없어요"
-            description="위의 '일정 추가'에서 가고 싶은 곳을 여러 개 골라 한 번에 넣을 수 있어요. 순서는 나중에 끌어서 바꿀 수 있어요."
-          />
-        ) : (
-          <SortableDay key={date} tripId={t.id} date={date} items={dayItems} onOpen={setEditing} />
+        className={cn(
+          "mt-6",
+          mapOn && "lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-8",
         )}
+      >
+        {mapOn && (
+          <div className="mb-5 lg:sticky lg:top-20 lg:mb-0">
+            <TripMap
+              key={date}
+              stops={stops}
+              center={destination}
+              activeId={activeId}
+              onSelect={selectFromMap}
+              className="h-56 md:h-72 lg:h-[calc(100dvh-8rem)]"
+            />
+            {unmapped > 0 && dayItems.length > 0 && (
+              <p className="mt-2 text-caption text-ink-3">
+                장소 좌표가 없는 일정 {unmapped}개는 지도에 없어요. 일정을 눌러 장소를 검색해 고르면
+                보여요.
+              </p>
+            )}
+          </div>
+        )}
+        <div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <h2 className="text-subtitle font-semibold whitespace-nowrap text-ink">
+              {formatDate(date)}
+              {dayItems.length > 0 && (
+                <span className="tabular ml-1.5 text-label font-normal text-ink-3">
+                  · {dayItems.length}개
+                </span>
+              )}
+            </h2>
+            <Button icon={Plus} onClick={() => setAdding(true)}>
+              일정 추가
+            </Button>
+          </div>
+
+          {items.isPending ? (
+            <ListSkeleton />
+          ) : items.isError ? (
+            <Notice
+              tone="danger"
+              title="일정을 불러오지 못했어요"
+              action={
+                <Button size="sm" variant="ghost" onClick={() => items.refetch()}>
+                  다시 시도
+                </Button>
+              }
+            />
+          ) : dayItems.length === 0 ? (
+            <EmptyState
+              icon={<CalendarPlus size={24} aria-hidden />}
+              title="이 날은 아직 일정이 없어요"
+              description="위의 '일정 추가'에서 가고 싶은 곳을 여러 개 골라 한 번에 넣을 수 있어요. 순서는 나중에 끌어서 바꿀 수 있어요."
+            />
+          ) : (
+            <SortableDay
+              key={date}
+              tripId={t.id}
+              date={date}
+              items={dayItems}
+              onOpen={setEditing}
+              activeId={activeId}
+              onActive={setActiveId}
+            />
+          )}
+        </div>
       </section>
 
       <EditSheet trip={t} dates={dates} item={editing} onClose={() => setEditing(null)} />
@@ -305,11 +363,16 @@ function SortableDay({
   date,
   items,
   onOpen,
+  activeId,
+  onActive,
 }: {
   tripId: string;
   date: string;
   items: TripItem[];
   onOpen: (item: TripItem) => void;
+  /** 지도와 함께 강조할 일정 */
+  activeId: string | null;
+  onActive: (id: string | null) => void;
 }) {
   const queryClient = useQueryClient();
   const [error, setError] = useState(false);
@@ -391,8 +454,15 @@ function SortableDay({
       >
         <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
           <ol className="flex flex-col">
-            {items.map((item) => (
-              <SortableRow key={item.id} item={item} onOpen={() => onOpen(item)} />
+            {items.map((item, i) => (
+              <SortableRow
+                key={item.id}
+                item={item}
+                order={i + 1}
+                active={item.id === activeId}
+                onActive={onActive}
+                onOpen={() => onOpen(item)}
+              />
             ))}
           </ol>
         </SortableContext>
@@ -401,7 +471,20 @@ function SortableDay({
   );
 }
 
-function SortableRow({ item, onOpen }: { item: TripItem; onOpen: () => void }) {
+function SortableRow({
+  item,
+  order,
+  active,
+  onActive,
+  onOpen,
+}: {
+  item: TripItem;
+  /** 목록 순서 = 지도 핀 번호 */
+  order: number;
+  active: boolean;
+  onActive: (id: string | null) => void;
+  onOpen: () => void;
+}) {
   const {
     attributes,
     listeners,
@@ -417,9 +500,13 @@ function SortableRow({ item, onOpen }: { item: TripItem; onOpen: () => void }) {
   return (
     <li
       ref={setNodeRef}
+      data-item-id={item.id}
+      onMouseEnter={() => onActive(item.id)}
+      onMouseLeave={() => onActive(null)}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "relative flex items-center gap-1 border-b border-line bg-bg last:border-b-0",
+        "relative flex items-center gap-1 border-b border-line bg-bg transition-colors duration-150 last:border-b-0",
+        active && "bg-subtle",
         isDragging && "z-10 rounded-md border-transparent shadow-overlay",
       )}
     >
@@ -438,6 +525,15 @@ function SortableRow({ item, onOpen }: { item: TripItem; onOpen: () => void }) {
         onClick={onOpen}
         className="flex min-w-0 flex-1 items-start gap-3 rounded-md py-3 pr-1 text-left transition-colors duration-150 hover:bg-subtle"
       >
+        <span
+          aria-hidden
+          className={cn(
+            "tabular mt-1.5 w-4 shrink-0 text-right text-caption font-semibold",
+            item.placeLat != null ? "text-primary-ink" : "text-ink-3",
+          )}
+        >
+          {order}
+        </span>
         <span className="mt-0.5">
           <CategoryIcon category={item.category} />
         </span>

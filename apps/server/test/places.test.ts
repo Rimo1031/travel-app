@@ -242,6 +242,38 @@ describe("장소 검색 API", () => {
     expect((await app.inject({ url: "/api/places/timezone?lat=1&lng=1" })).statusCode).toBe(401);
   });
 
+  test("지도 설정: 브라우저 키와 Map ID가 다 있어야 켜지고, 로그인해야 받는다", async () => {
+    const kim = await user("kim");
+    const on = buildApp(
+      {},
+      {
+        resolveUserId,
+        places: null,
+        weather: null,
+        google: null,
+        maps: { browserKey: "BK", mapId: "MID" },
+      },
+    );
+    const off = buildApp(
+      {},
+      { resolveUserId, places: null, weather: null, google: null, maps: { browserKey: "BK" } },
+    );
+    await Promise.all([on.ready(), off.ready()]);
+    try {
+      expect((await on.inject({ url: "/api/maps/config", headers: kim.h })).json()).toEqual({
+        available: true,
+        apiKey: "BK",
+        mapId: "MID",
+      });
+      expect((await off.inject({ url: "/api/maps/config", headers: kim.h })).json()).toEqual({
+        available: false,
+      });
+      expect((await on.inject({ url: "/api/maps/config" })).statusCode).toBe(401);
+    } finally {
+      await Promise.all([on.close(), off.close()]);
+    }
+  });
+
   test("상세는 일정에 넣을 장소 정보를 준다", async () => {
     const kim = await user("kim");
     const res = await app.inject({
