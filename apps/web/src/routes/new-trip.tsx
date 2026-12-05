@@ -5,6 +5,7 @@ import { type FormEvent, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ApiError, apiGet, apiSend } from "../api.ts";
 import { Button, IconButton } from "../ui/button.tsx";
+import { DateRangeField } from "../ui/date-range.tsx";
 import { Notice } from "../ui/feedback.tsx";
 import { Select, TextField } from "../ui/field.tsx";
 import {
@@ -63,14 +64,14 @@ export function NewTripPage() {
   const errors = {
     destination: destName ? null : "여행지를 골라 주세요.",
     name: name.trim() ? null : "여행 이름을 입력해 주세요.",
-    startDate: startDate ? null : "시작하는 날을 골라 주세요.",
-    endDate: !endDate
-      ? "끝나는 날을 골라 주세요."
-      : startDate && endDate < startDate
-        ? "끝나는 날이 시작하는 날보다 빠를 수 없어요."
-        : days > MAX_DAYS
-          ? `여행 기간은 ${MAX_DAYS}일까지예요.`
-          : null,
+    dates:
+      !startDate || !endDate
+        ? "여행 기간을 골라 주세요."
+        : endDate < startDate
+          ? "끝나는 날이 시작하는 날보다 빠를 수 없어요."
+          : days > MAX_DAYS
+            ? `여행 기간은 ${MAX_DAYS}일까지예요.`
+            : null,
   };
   const valid = Object.values(errors).every((e) => e === null);
 
@@ -204,36 +205,16 @@ export function NewTripPage() {
           error={err("name")}
         />
 
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-1.5 text-label font-medium text-ink-2">기간</legend>
-          <div className="grid grid-cols-2 gap-3">
-            <TextField
-              label="시작"
-              type="date"
-              value={startDate}
-              onChange={(e) => {
-                setStartDate(e.target.value);
-                if (endDate && e.target.value > endDate) setEndDate(e.target.value);
-              }}
-              error={err("startDate")}
-              className="tabular"
-            />
-            <TextField
-              label="끝"
-              type="date"
-              value={endDate}
-              min={startDate || undefined}
-              onChange={(e) => setEndDate(e.target.value)}
-              error={err("endDate")}
-              className="tabular"
-            />
-          </div>
-          {days > 0 && days <= MAX_DAYS && (
-            <p className="tabular text-label font-semibold text-ink-2">
-              {days === 1 ? "당일" : `${days - 1}박 ${days}일`}
-            </p>
-          )}
-        </fieldset>
+        <DateRangeField
+          label="기간"
+          value={startDate && endDate ? { start: startDate, end: endDate } : null}
+          onChange={(r) => {
+            setStartDate(r.start);
+            setEndDate(r.end);
+          }}
+          maxDays={MAX_DAYS}
+          error={err("dates")}
+        />
 
         {create.isError && (
           <Notice tone="danger" title="여행을 만들지 못했어요">
