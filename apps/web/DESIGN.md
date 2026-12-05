@@ -382,6 +382,11 @@ AI 비서가 만든 변화는 청록 계열 하나로 구분한다. 포인트 �
 - **변경 내역 카드:** 흰 바탕, `line` 테두리, lg 모서리, raised 그림자, 안쪽 16px. 항목마다 20px 원형 표식(추가 primary-soft + `primary-ink` / 변경 ai / 삭제 danger, 삭제는 취소선 `ink-3`)과 tabular 상세("18:00 → 19:00"). 아래에 '일정에서 보기'(secondary sm) + '되돌리기'(ghost sm).
 - **입력창:** xl 모서리, `line-control` 테두리(hover `ink-3`), 내용 따라 늘어나는 textarea(최대 128px) + 오른쪽 primary 보내기 아이콘 버튼. 포커스 시 필드와 같은 테두리 + 링.
 
+### Auth (로그인 · 초대)
+- **틀:** 앱 헤더·하단 탭 없음. 최대 폭 384px 한 칼럼. 위에 심볼+글자 로고(높이 48px)와 headline 제목·body 설명, 아래에 행동. 모바일은 행동을 화면 아래(엄지 쪽)에, md 이상은 한 덩어리로 세로 가운데.
+- **Google 버튼:** Google 브랜딩 가이드대로 흰 바탕 + `line-control` 테두리 + 컬러 G 로고, 높이 48px, body SemiBold `ink`. 브랜드 보라로 칠하지 않는다. 문구는 "Google 계정으로 계속하기"(초대 화면은 "참여하기", 초대 안 된 계정 오류 뒤에는 "다른 Google 계정으로 계속하기"). 누르면 스피너 + "Google로 이동 중".
+- **오류:** 서버가 `/login?error=` 로 돌려보낸 사유를 버튼 위 Notice로: not_invited·invite_invalid(warning), cancelled(info), failed(danger).
+
 ### Notices · Empty State
 - **Notice:** 화면 안에 놓이는 안내. md 모서리, 안쪽 12/16px, 20px 아이콘 + label SemiBold 제목 + label 본문, 필요하면 오른쪽에 버튼. 톤은 info(primary-soft) / success / warning / danger(`role="alert"`) / ai(ai-soft, 반짝이 아이콘).
 - **Empty State:** 가운데 정렬, 48px `subtle` 아이콘 타일(lg 모서리), subtitle 제목, 32ch label 설명(채우는 방법을 알려 준다), 그 아래 버튼.

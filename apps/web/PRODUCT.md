@@ -38,6 +38,8 @@ web
 
 - 스택: React SPA (Vite, React Router, TanStack Query, Tailwind CSS v4), 화면 언어는 한국어(`lang="ko"`).
 - 일정 항목 스키마의 실제 필드는 일정 기능을 만들 때 확정한다 (`packages/shared/src/trip-item.ts`는 예시).
+- 로그인은 **Google 계정만** 지원한다 (AWS Cognito + Google). 이메일·비밀번호, 다른 소셜 로그인은 없다.
+- 가입은 **초대 링크로만** 한다. 가족이 보낸 `/invite/<코드>` 링크로 들어와 Google로 로그인하면 그 가족에 합류한다. 초대받지 않은 계정은 로그인할 수 없다.
 - 지도·사진 첨부·공유 링크 등은 아직 결정되지 않았다.
 - 소수 가족만 쓰는 비공개 앱이므로 마케팅/랜딩 화면은 없다.
 
