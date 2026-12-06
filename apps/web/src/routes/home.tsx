@@ -4,10 +4,10 @@ import {
   type HomeDay,
   type HomeView,
   homeViewSchema,
-  isDayDone,
   type LocalClock as LocalClockData,
   NEAR_METERS,
   type NowNext as NowNextResult,
+  pickHomeMode,
   pickNowNext,
   type TripItem,
   type TripWeather,
@@ -54,7 +54,7 @@ import {
 
 /*
  * 메인 화면. 서버(/api/home)가 여행지 현지 시각으로 상황과 시간대를 정해 준다.
- * - 여행 중: 00–08시 오늘 미리보기, 그 뒤로는 오늘 일정(현재 위치로 진행 중·다음 일정).
+ * - 여행 중: 첫 일정 방문 전까지 오늘 미리보기, 그 뒤로는 진행 중·다음 일정(현재 위치),
  *   오늘 일정을 다 돌면(위치가 없으면 20시부터) 오늘 마무리: 숙소 길찾기 + 내일 미리보기
  * - 여행 전: D-day, 일정 없는 날, 출발 전날 20시 이후에는 첫날 미리보기
  * - 여행 없음: 첫 여행 만들기
@@ -145,13 +145,11 @@ function TripTitleLink({ tripId, name }: { tripId: string; name: string }) {
 /* ── 여행 중 ─────────────────────────────────────────────────────── */
 
 /**
- * 여행 중 화면의 아래쪽 내용.
- * - morning: 08시 전, 오늘 미리보기 + 오늘 묵는 곳
+ * 여행 중 화면의 아래쪽 내용 (고르는 규칙은 shared의 pickHomeMode).
+ * - preview: 첫 일정 방문 전까지 — 오늘 미리보기 + 오늘 묵는 곳
  * - today: 현재 위치로 진행 중·다음 일정 (위치가 없으면 오늘 일정 전체)
- * - wrapup: 오늘 마무리 — 숙소 길찾기 + 내일 미리보기.
- *   위치가 있으면 오늘 일정을 다 돌았을 때(isDayDone), 없으면 20시부터(서버의 focus).
+ * - wrapup: 오늘 마무리 — 숙소 길찾기 + 내일 미리보기
  */
-type InTripMode = "morning" | "today" | "wrapup";
 
 function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> }) {
   const { trip, today, tomorrow, focus, stay, clock, dayCount, spentToday } = view;
@@ -173,16 +171,7 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
   // 근처에 왔는데 아직 체크 안 된 일정은 방문함으로 자동 체크 (서버 API가 멱등이라 가족이 겹쳐도 괜찮다)
   useAutoVisit(trip.id, picked?.toVisit?.id ?? null);
 
-  const mode: InTripMode =
-    focus === "today_preview"
-      ? "morning"
-      : picked
-        ? isDayDone(picked)
-          ? "wrapup"
-          : "today"
-        : focus === "tomorrow_preview"
-          ? "wrapup"
-          : "today";
+  const mode = pickHomeMode({ focus, todayItems: today.items, picked });
 
   return (
     <section aria-labelledby="home-trip" className="rounded-xl border border-line p-5">
@@ -213,7 +202,7 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
       </header>
 
       <div className="mt-5 border-t border-line pt-4">
-        {mode === "morning" && (
+        {mode === "preview" && (
           <>
             <h2 className="text-subtitle font-semibold text-ink">오늘 미리보기</h2>
             <DayPreview day={today} />
@@ -537,7 +526,7 @@ function DayList({ day, highlight = null }: { day: HomeDay; highlight?: string |
   );
 }
 
-/** 아침·저녁: 짧은 요약. 일정 수와 순서대로 이어 쓴 제목. */
+/** 미리보기: 일정 수와 순서대로 이어 쓴 제목. */
 function DayPreview({ day }: { day: HomeDay }) {
   if (day.items.length === 0) return <EmptyDay />;
   return (

@@ -1,4 +1,11 @@
-import { distanceMeters, isDayDone, NEAR_METERS, pickNowNext, type TripItem } from "@travel/shared";
+import {
+  distanceMeters,
+  isDayDone,
+  NEAR_METERS,
+  pickHomeMode,
+  pickNowNext,
+  type TripItem,
+} from "@travel/shared";
 import { describe, expect, test } from "vitest";
 
 // 고베 하루 일정 (숙소는 목록 끝). 위도 0.001° ≈ 111m
@@ -153,5 +160,44 @@ describe("현재 위치로 진행 중·다음 일정 고르기", () => {
     expect(titles(pickNowNext(visited(day, shrine), { lat: 35, lng: 135 })).next).toBe(
       "점심 (직접 입력)",
     );
+  });
+});
+
+describe("홈 화면 고르기: 미리보기 → 진행 중·다음 → 마무리", () => {
+  const far = { lat: 35, lng: 135 };
+  const mode = (
+    items: TripItem[],
+    focus: "today_preview" | "today" | "tomorrow_preview",
+    here: { lat: number; lng: number } | null,
+  ) => pickHomeMode({ focus, todayItems: items, picked: here ? pickNowNext(items, here) : null });
+
+  test("첫 일정을 방문하기 전에는 시각과 상관없이 미리보기", () => {
+    expect(mode(day, "today_preview", null)).toBe("preview");
+    expect(mode(day, "today", null)).toBe("preview");
+    expect(mode(day, "today", far)).toBe("preview");
+    // 아침 숙소 근처여도 아직 미리보기
+    expect(mode(day, "today", at(hotel))).toBe("preview");
+    // 일정이 없는 날도 미리보기 (빈 날 안내)
+    expect(mode([], "today", null)).toBe("preview");
+  });
+
+  test("하나라도 방문하면 진행 중·다음 일정", () => {
+    expect(mode(visited(day, shrine), "today", far)).toBe("today");
+    expect(mode(visited(day, shrine), "today", null)).toBe("today");
+    expect(mode(visited(day, shrine), "today_preview", null)).toBe("today");
+  });
+
+  test("다 돌았으면 마무리: 모두 체크됐거나(위치 없이도), 위치로 마지막 일정을 마쳤을 때", () => {
+    expect(mode(visited(day, ...day), "today", null)).toBe("wrapup");
+    expect(mode(visited(day, harbor, hotel), "today", at(hotel))).toBe("wrapup");
+    expect(mode(visited(day, harbor), "today", at(harbor, -2000))).toBe("today");
+  });
+
+  test("위치가 없으면 20시부터 마무리 (방문한 게 없어도). 위치가 있으면 남은 일정이 있는 동안 계속", () => {
+    expect(mode(day, "tomorrow_preview", null)).toBe("wrapup");
+    expect(mode(visited(day, shrine), "tomorrow_preview", null)).toBe("wrapup");
+    expect(mode(visited(day, shrine), "tomorrow_preview", far)).toBe("today");
+    // 위치가 있어도 하루를 시작하지 않았으면 밤에는 마무리 (오늘 미리보기를 밤에 보이지 않게)
+    expect(mode(day, "tomorrow_preview", far)).toBe("wrapup");
   });
 });

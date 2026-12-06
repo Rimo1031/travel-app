@@ -109,3 +109,28 @@ export function isDayDone(r: NowNext): boolean {
     r.reachedId !== null && r.next === null && (r.current === null || r.current.category === "stay")
   );
 }
+
+/** 홈 '여행 중' 화면의 아래쪽: 오늘 미리보기 / 진행 중·다음 일정 / 오늘 마무리 */
+export type HomeMode = "preview" | "today" | "wrapup";
+
+/**
+ * 어느 화면을 보여 줄지.
+ * 1. 오늘 일정을 다 돌았으면 마무리: 모두 방문함으로 체크됐거나, 위치로 보아 마지막 일정을 마쳤다(isDayDone).
+ * 2. 20시 이후(서버 focus tomorrow_preview)에 위치가 없거나 오늘 아무 데도 안 갔으면 마무리.
+ *    위치가 있고 하루를 시작했으면, 일정이 남은 동안 20시가 넘어도 진행 중·다음 일정을 보여 준다.
+ * 3. 아직 아무 일정도 방문하지 않았으면 오늘 미리보기 (시각과 상관없이, 첫 일정 방문 전까지).
+ * 4. 그 밖에는 진행 중·다음 일정.
+ */
+export function pickHomeMode(input: {
+  focus: "today_preview" | "today" | "tomorrow_preview";
+  todayItems: TripItem[];
+  picked: NowNext | null;
+}): HomeMode {
+  const { focus, todayItems: items, picked } = input;
+  const allVisited = items.length > 0 && items.every((i) => i.visitedAt !== null);
+  const started = items.some((i) => i.visitedAt !== null);
+  if (allVisited || (picked && isDayDone(picked))) return "wrapup";
+  if (focus === "tomorrow_preview" && (!picked || !started)) return "wrapup";
+  if (!started) return "preview";
+  return "today";
+}
