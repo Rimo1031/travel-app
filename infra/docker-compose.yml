@@ -60,6 +60,8 @@ services:
     image: ${IMAGE_REPO:-travel-app}/migrate:${IMAGE_TAG:-latest}
     environment:
       DATABASE_URL: *database-url
+      # 이 이미지로 운영 스크립트(예: src/scripts/create-family.ts)도 돌린다. 초대 링크 주소에 쓰인다.
+      PUBLIC_BASE_URL:
     depends_on:
       postgres:
         condition: service_healthy
