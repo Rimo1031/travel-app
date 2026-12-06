@@ -9,6 +9,7 @@ import {
   fxQuoteSchema,
   homeViewSchema,
   meSchema,
+  packingClearResultSchema,
   packingImportResultSchema,
   packingImportSchema,
   packingItemInputSchema,
@@ -45,6 +46,7 @@ import type { DaySummarizer } from "../day-summaries/index.ts";
 import type { FxClient } from "../fx/index.ts";
 import type { PlaceDescriber } from "../place-descriptions/index.ts";
 import {
+  clearPacking,
   createExpense,
   createItem,
   createItems,
@@ -321,6 +323,16 @@ export function tripRoutes({
       async (req, reply) => {
         const item = await createPackingItem(scopeOf(req), req.params.tripId, req.body);
         return item ? reply.code(201).send(item) : reply.code(404).send(notFound);
+      },
+    );
+
+    // 비우기: 여행의 준비물을 모두 지운다
+    app.delete(
+      "/trips/:tripId/packing",
+      { schema: { params: tripParams, response: { 200: packingClearResultSchema, ...errors } } },
+      async (req, reply) => {
+        const deleted = await clearPacking(scopeOf(req), req.params.tripId);
+        return deleted === null ? reply.code(404).send(notFound) : { deleted };
       },
     );
 

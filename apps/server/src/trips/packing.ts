@@ -135,6 +135,14 @@ export async function deletePackingItem(scope: FamilyScope, itemId: string): Pro
   return count > 0;
 }
 
+/** 여행의 준비물을 모두 지운다 (비우기). 지운 개수, 여행이 없으면 null. */
+export async function clearPacking(scope: FamilyScope, tripId: string): Promise<number | null> {
+  const trip = await findTrip(prisma, scope, tripId);
+  if (!trip) return null;
+  const { count } = await prisma.packingItem.deleteMany({ where: { tripId: trip.id } });
+  return count;
+}
+
 /**
  * 챙김 표시(checked=true)·해제(false). 멱등: 이미 그 상태면 바꾸지 않아서, 가족이 동시에 체크해도
  * 처음 체크한 시각·사람이 남는다. 체크는 편집이 아니므로 updatedAt·updatedBy는 그대로 둔다. 없으면 null.

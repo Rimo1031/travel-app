@@ -79,6 +79,9 @@ export const packingItemPatchSchema = z
   .partial();
 export type PackingItemPatch = z.infer<typeof packingItemPatchSchema>;
 
+/** 비우기 결과: 지운 개수 */
+export const packingClearResultSchema = z.object({ deleted: z.int().min(0) });
+
 /** 여행 준비물 순서: 모든 항목 id를 원하는 순서대로 (빠지거나 남는 id가 있으면 400) */
 export const packingOrderSchema = z.object({
   ids: z.array(z.uuid()).max(MAX_PACKING_ITEMS),

@@ -178,6 +178,26 @@ describe("준비물 API", () => {
     expect((await list()).json().items).toHaveLength(1);
   });
 
+  test("비우기: 그 여행의 준비물만 모두 지우고, 다른 가족은 404", async () => {
+    const { kim, park, trip, newTrip, add, list } = await setup();
+    await add({ title: "여권" });
+    await add({ title: "양말", quantity: 3 });
+    const other = await newTrip();
+    await add({ title: "우산" }, other.id);
+    const clear = (tripId: string, h: Record<string, string>) =>
+      app.inject({ method: "DELETE", url: `/api/trips/${tripId}/packing`, headers: h });
+
+    expect((await clear(trip.id, park.h)).statusCode).toBe(404);
+    expect((await list()).json().items).toHaveLength(2);
+
+    const r = await clear(trip.id, kim.h);
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({ deleted: 2 });
+    expect((await list()).json().items).toEqual([]);
+    expect((await list(other.id)).json().items).toHaveLength(1);
+    expect((await clear(trip.id, kim.h)).json()).toEqual({ deleted: 0 });
+  });
+
   test("순서 바꾸기: 모든 id를 원하는 순서로, 어긋나면 400", async () => {
     const { kim, trip, add, titles } = await setup();
     const a = (await add({ title: "A" })).json();

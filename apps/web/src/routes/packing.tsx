@@ -7,6 +7,7 @@ import {
   type PackingItemInput,
   type PackingItemPatch,
   type PackingTemplateItem,
+  packingClearResultSchema,
   packingImportResultSchema,
   packingItemSchema,
   packingListSchema,
@@ -103,6 +104,7 @@ export function PackingView({ trip }: { trip: Trip }) {
   const [editing, setEditing] = useState<PackingItem | null>(null);
   const [pickingTrip, setPickingTrip] = useState(false);
   const [confirmSave, setConfirmSave] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [notice, setNotice] = useState<ImportNotice | null>(null);
   const [checkFailed, setCheckFailed] = useState(false);
 
@@ -185,6 +187,18 @@ export function PackingView({ trip }: { trip: Trip }) {
     },
   });
 
+  // 비우기: 여행의 준비물을 모두 지운다 (기본 목록은 그대로)
+  const clear = useMutation({
+    mutationFn: () =>
+      apiSend("DELETE", `/api/trips/${trip.id}/packing`, undefined, packingClearResultSchema),
+    onSuccess: (r) => {
+      queryClient.setQueryData<PackingItem[]>(key, []);
+      refreshHome();
+      setConfirmClear(false);
+      setNotice({ tone: "success", text: `준비물 ${r.deleted}개를 비웠어요.` });
+    },
+  });
+
   const all = packing.data ?? [];
   const checked = all.filter((i) => i.checkedAt !== null).length;
   const shown = all.filter((i) =>
@@ -236,6 +250,16 @@ export function PackingView({ trip }: { trip: Trip }) {
               onSelect: () => setConfirmSave(true),
             },
             { label: "기본 목록 고치기", icon: ListChecks, to: "/family#packing-template" },
+            ...(all.length > 0
+              ? [
+                  {
+                    label: "준비물 비우기",
+                    icon: Trash2,
+                    tone: "danger" as const,
+                    onSelect: () => setConfirmClear(true),
+                  },
+                ]
+              : []),
           ]}
         />
       </div>
@@ -437,6 +461,39 @@ export function PackingView({ trip }: { trip: Trip }) {
               기본 목록으로 저장
             </Button>
             <Button variant="ghost" block onClick={() => setConfirmSave(false)}>
+              취소
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog open={confirmClear} onClose={() => setConfirmClear(false)} label="준비물 비우기 확인">
+        <div className="pt-2">
+          <p className="pr-8 text-title font-bold text-ink">준비물을 모두 비울까요?</p>
+          <p className="mt-2 text-body text-ink-2">
+            <span className="font-semibold text-ink">‘{trip.name}’</span>의 준비물 {all.length}개
+            {checked > 0 && `(체크한 ${checked}개 포함)`}를 모두 지워요. 가족 기본 목록은
+            그대로예요. 되돌릴 수 없어요.
+          </p>
+          {clear.isError && (
+            <div className="mt-4">
+              <Notice tone="danger" title="준비물을 비우지 못했어요">
+                잠시 후 다시 시도해 주세요.
+              </Notice>
+            </div>
+          )}
+          <div className="mt-6 flex flex-col gap-2">
+            <Button
+              variant="danger"
+              icon={Trash2}
+              block
+              size="lg"
+              loading={clear.isPending}
+              onClick={() => clear.mutate()}
+            >
+              준비물 비우기
+            </Button>
+            <Button variant="ghost" block onClick={() => setConfirmClear(false)}>
               취소
             </Button>
           </div>

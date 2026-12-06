@@ -49,6 +49,7 @@
 - `PATCH /api/packing/:itemId` — 고치기 (제목·수량·분류·메모·담당자)
 - `PUT /api/trips/:tripId/packing/order` — 순서: 모든 항목 id를 원하는 순서대로. 그사이 가족이 추가·삭제해 어긋나면 400 `packing_order_mismatch` → 화면이 다시 불러온다.
 - `DELETE /api/packing/:itemId`
+- `DELETE /api/trips/:tripId/packing` — 비우기: 여행의 준비물을 모두 지운다 (`{ deleted }`). 기본 목록은 그대로.
 - `PUT /api/packing/:itemId/check` · `DELETE /api/packing/:itemId/check` — 체크·체크 해제 (멱등)
 - `POST /api/trips/:tripId/packing/import` — `{ from: "template" }`, `{ from: "recommended" }`, `{ from: "trip", tripId }`. 추가·건너뛴 개수를 돌려준다.
 - `GET /api/family/packing-template` · `PUT /api/family/packing-template` — 기본 목록 조회·통째로 바꾸기

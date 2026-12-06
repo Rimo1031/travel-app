@@ -23,6 +23,7 @@ export {
   updateItem,
 } from "./items.ts";
 export {
+  clearPacking,
   createPackingItem,
   deletePackingItem,
   getPackingTemplate,
