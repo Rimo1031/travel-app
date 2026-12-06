@@ -37,8 +37,8 @@ export function Layout() {
   }
 
   return (
-    <div className="min-h-dvh pb-16 md:pb-0">
-      <header className="sticky top-0 z-10 border-b border-line bg-bg/95 backdrop-blur-sm">
+    <div className="min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+      <header className="sticky top-0 z-10 border-b border-line bg-bg/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5 md:px-8">
           <NavLink to="/" className="-m-1 rounded-sm p-1">
             <img src="/brand/wordmark.svg" alt="Tripin" className="h-6 w-auto" />
@@ -85,7 +85,7 @@ export function Layout() {
       {/* 모바일 하단 탭 */}
       <nav
         aria-label="주 메뉴"
-        className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-2 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-2 border-t border-line bg-bg px-[max(env(safe-area-inset-left),env(safe-area-inset-right))] pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         {nav.map(({ to, label, Icon, end }) => (
           <NavLink
