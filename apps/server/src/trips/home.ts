@@ -75,6 +75,7 @@ async function upcoming(
     emptyDays: dayCount - datesWithItems.length,
     clock: { time: local.time, diffMinutes: diffFromHome(trip.timeZone, now) },
     firstDayPreview: dDay === 1 && local.hour >= 20 ? await loadDay(trip, trip.startDate) : null,
+    prepSpent: await prepSpentOf(trip),
   };
 }
 
@@ -90,6 +91,16 @@ async function loadDay(trip: Trip, date: string): Promise<HomeDay> {
 async function spentOn(trip: Trip, date: string) {
   const r = await prisma.expense.aggregate({
     where: { tripId: trip.id, date: toDbDate(date) },
+    _sum: { krwAmount: true },
+    _count: true,
+  });
+  return { krw: r._sum.krwAmount ?? 0, count: r._count };
+}
+
+/** 여행 준비 경비 (날짜 없는 경비) 원화 합계·건수 */
+async function prepSpentOf(trip: Trip) {
+  const r = await prisma.expense.aggregate({
+    where: { tripId: trip.id, date: null },
     _sum: { krwAmount: true },
     _count: true,
   });

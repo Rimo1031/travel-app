@@ -716,7 +716,7 @@ function EmptyDay() {
 /* ── 여행 전 ─────────────────────────────────────────────────────── */
 
 function UpcomingCard({ view }: { view: Extract<HomeView, { state: "upcoming" }> }) {
-  const { trip, dDay, nights, emptyDays, clock, firstDayPreview } = view;
+  const { trip, dDay, nights, emptyDays, clock, firstDayPreview, prepSpent } = view;
   const weather = useTripWeather(trip.id);
   return (
     <section aria-labelledby="home-trip" className="rounded-xl border border-line p-5">
@@ -768,6 +768,27 @@ function UpcomingCard({ view }: { view: Extract<HomeView, { state: "upcoming" }>
           )}
         </span>
         <ChevronRight size={18} aria-hidden className="shrink-0 text-ink-3" />
+      </Link>
+      {/* 떠나기 전에 쓴 돈(항공권·숙소 예약·보험 등) → 준비 경비 화면 */}
+      <Link
+        to={`/trips/${trip.id}/expenses/prep`}
+        className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-2.5 transition-colors duration-150 hover:bg-subtle"
+      >
+        <span className="flex min-w-0 items-center gap-2 text-label font-semibold text-ink-2">
+          <WalletCards size={18} aria-hidden className="shrink-0 text-ink-3" />
+          여행 준비 경비
+        </span>
+        <span className="tabular flex shrink-0 items-center gap-1 text-label font-semibold text-ink">
+          {prepSpent.count > 0 ? (
+            <>
+              {formatMoney(prepSpent.krw, "KRW")}
+              <span className="font-normal text-ink-3">· {prepSpent.count}건</span>
+            </>
+          ) : (
+            <span className="font-normal text-ink-3">기록하기</span>
+          )}
+          <ChevronRight size={18} aria-hidden className="text-ink-3" />
+        </span>
       </Link>
     </section>
   );

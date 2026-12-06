@@ -61,6 +61,25 @@ describe("여행 전", () => {
     expect(home.state === "upcoming" && home.firstDayPreview).toBeNull();
   });
 
+  test("여행 준비 경비: 날짜 없는 경비만 원화 합계·건수", async () => {
+    const scope = await makeScope();
+    await seedJeju(scope);
+    const trip = await prisma.trip.findFirstOrThrow({ where: { familyId: scope.familyId } });
+    const before = await getHome(scope, kst("2027-02-22T10:00:00"));
+    expect(before.state === "upcoming" && before.prepSpent).toEqual({ krw: 0, count: 0 });
+
+    const base = { tripId: trip.id, currency: "KRW", fxRate: 1, payment: "card" as const };
+    await prisma.expense.createMany({
+      data: [
+        { ...base, date: null, title: "항공권", amount: 320000, krwAmount: 320000 },
+        { ...base, date: null, title: "여행자 보험", amount: 18000, krwAmount: 18000 },
+        { ...base, date: new Date("2027-03-01"), title: "점심", amount: 12000, krwAmount: 12000 },
+      ],
+    });
+    const home = await getHome(scope, kst("2027-02-22T10:00:00"));
+    expect(home.state === "upcoming" && home.prepSpent).toEqual({ krw: 338000, count: 2 });
+  });
+
   test("출발 전날 20시 이후에는 첫날 미리보기", async () => {
     const scope = await makeScope();
     await seedJeju(scope);

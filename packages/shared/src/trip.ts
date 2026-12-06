@@ -285,6 +285,8 @@ export const homeViewSchema = z.discriminatedUnion("state", [
     emptyDays: z.int().min(0),
     clock: localClockSchema,
     firstDayPreview: homeDaySchema.nullable(),
+    /** 여행 준비 경비(날짜 없는 경비: 항공권·숙소 예약 등)의 원화 합계와 건수 */
+    prepSpent: z.object({ krw: z.int().min(0), count: z.int().min(0) }),
   }),
   z.object({
     state: z.literal("in_trip"),
