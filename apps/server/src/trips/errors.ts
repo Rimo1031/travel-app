@@ -6,7 +6,10 @@ export class TripsRuleError extends Error {
       | "too_many_stays"
       | "fx_unavailable"
       | "item_not_in_trip"
-      | "stay_out_of_range",
+      | "stay_out_of_range"
+      | "too_many_packing_items"
+      | "assignee_not_in_family"
+      | "packing_order_mismatch",
     message: string,
   ) {
     super(message);

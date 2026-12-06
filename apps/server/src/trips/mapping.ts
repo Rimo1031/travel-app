@@ -1,5 +1,20 @@
-import type { CurrencyCode, Expense, Stay, Trip, TripItem } from "@travel/shared";
-import type { ExpenseRecord, StayRecord, TripItemRecord, TripRecord } from "../db/index.ts";
+import type {
+  CurrencyCode,
+  Expense,
+  PackingItem,
+  PackingTemplateItem,
+  Stay,
+  Trip,
+  TripItem,
+} from "@travel/shared";
+import type {
+  ExpenseRecord,
+  PackingItemRecord,
+  PackingTemplateItemRecord,
+  StayRecord,
+  TripItemRecord,
+  TripRecord,
+} from "../db/index.ts";
 
 /** "YYYY-MM-DD" → DB DATE 값 (UTC 자정). */
 export function toDbDate(date: string): Date {
@@ -83,5 +98,34 @@ export function toExpense(r: ExpenseRecord): Expense {
     payment: r.payment,
     tripItemId: r.tripItemId,
     updatedAt: r.updatedAt.toISOString(),
+  };
+}
+
+export function toPackingItem(r: PackingItemRecord): PackingItem {
+  return {
+    id: r.id,
+    tripId: r.tripId,
+    title: r.title,
+    quantity: r.quantity,
+    category: r.category,
+    memo: r.memo,
+    position: r.position,
+    assigneeId: r.assigneeId,
+    checkedAt: r.checkedAt ? r.checkedAt.toISOString() : null,
+    checkedById: r.checkedById,
+    returnCheckedAt: r.returnCheckedAt ? r.returnCheckedAt.toISOString() : null,
+    returnCheckedById: r.returnCheckedById,
+    updatedAt: r.updatedAt.toISOString(),
+  };
+}
+
+export function toPackingTemplateItem(r: PackingTemplateItemRecord): PackingTemplateItem {
+  return {
+    id: r.id,
+    title: r.title,
+    quantity: r.quantity,
+    category: r.category,
+    memo: r.memo,
+    position: r.position,
   };
 }

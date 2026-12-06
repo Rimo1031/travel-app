@@ -116,6 +116,22 @@ describe("장소 설명 생성", () => {
     expect(await descriptionOf("ChIJ-test-station")).toBeNull();
   });
 
+  test("카페·쇼핑·체험 장소도 분류를 넣어 만든다", async () => {
+    const f = fakeLlm(() => ({ description: "설명" }));
+    await createPlaceDescriber({ llm: f.llm }).describe([
+      item({ category: "cafe", placeId: "ChIJ-test-cafe", placeName: "카페" }),
+      item({ category: "shopping", placeId: "ChIJ-test-market", placeName: "시장" }),
+      item({ category: "activity", placeId: "ChIJ-test-park", placeName: "테마파크" }),
+    ]);
+    // 동시에 만들어 호출 순서는 정해지지 않는다
+    expect(f.calls.map((c) => c.messages[0]?.content).sort()).toEqual([
+      "장소 이름: 시장\n주소: 일본 오사카 주오구 도톤보리\n분류: 쇼핑\n이 장소를 한국어로 소개해 줘.",
+      "장소 이름: 카페\n주소: 일본 오사카 주오구 도톤보리\n분류: 카페·간식\n이 장소를 한국어로 소개해 줘.",
+      "장소 이름: 테마파크\n주소: 일본 오사카 주오구 도톤보리\n분류: 체험\n이 장소를 한국어로 소개해 줘.",
+    ]);
+    expect(await descriptionOf("ChIJ-test-market")).toBe("설명");
+  });
+
   test("장소 ID로 중복을 막는다: 이미 있거나, 같은 목록·동시 요청에 같은 장소가 있으면 한 번만", async () => {
     const f = fakeLlm(async () => {
       await new Promise((r) => setTimeout(r, 20));

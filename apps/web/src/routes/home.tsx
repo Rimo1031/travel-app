@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  daySummarySchema,
   formatMoney,
   type HomeDay,
   type HomeView,
@@ -32,9 +31,9 @@ import {
   LoaderCircle,
   LocateFixed,
   type LucideIcon,
+  Luggage,
   Navigation,
   Plus,
-  Sparkles,
   Sun,
   WalletCards,
 } from "lucide-react";
@@ -43,6 +42,7 @@ import { Link, Navigate, useNavigate } from "react-router";
 import { ApiError, apiGet, apiSend } from "../api.ts";
 import { Button, buttonClass } from "../ui/button.tsx";
 import { cn } from "../ui/cn.ts";
+import { DaySummaryCard, hasSummaryItems } from "../ui/day-summary.tsx";
 import { Badge, EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
 import { type HereState, useHere } from "../ui/geolocation.ts";
 import {
@@ -154,7 +154,7 @@ function TripTitleLink({ tripId, name }: { tripId: string; name: string }) {
  */
 
 function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> }) {
-  const { trip, today, tomorrow, focus, stay, clock, dayCount, spentToday } = view;
+  const { trip, today, tomorrow, focus, stay, clock, dayCount, spentToday, packingReturn } = view;
   const todayIndex = today.dayIndex;
 
   const here = useHere();
@@ -236,6 +236,15 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
           dayIndex={todayIndex}
           spent={spentToday}
           className="mt-3"
+        />
+      )}
+      {/* 마지막 날: 돌아갈 짐 → 준비물 '돌아올 때' */}
+      {packingReturn && (
+        <PackingLink
+          to={`/trips/${trip.id}/packing/return`}
+          label="돌아갈 짐 챙기기"
+          counts={packingReturn}
+          className={mode === "wrapup" ? "mt-3" : undefined}
         />
       )}
     </section>
@@ -483,51 +492,6 @@ function DayList({ day, highlight = null }: { day: HomeDay; highlight?: string |
   );
 }
 
-/**
- * 하루 일정의 AI 요약 (GET /api/trips/:id/days/:date/summary). 처음엔 만드는 데 몇 초 걸릴 수 있다.
- * 요약이 없거나 실패하면 아무것도 그리지 않는다.
- */
-function DaySummaryCard({
-  tripId,
-  date,
-  loadingText = "AI가 오늘 일정을 요약하는 중이에요",
-}: {
-  tripId: string;
-  date: string;
-  loadingText?: string;
-}) {
-  const q = useQuery({
-    queryKey: ["day-summary", tripId, date],
-    queryFn: () => apiGet(`/api/trips/${tripId}/days/${date}/summary`, daySummarySchema),
-    // 서버가 일정이 바뀌었는지 보고 다시 만든다: 다시 열 때 확인해도 바뀌지 않았으면 바로 온다
-    staleTime: 60_000,
-    retry: false,
-  });
-  if (q.isPending) {
-    return (
-      <div role="status" className="mt-3 rounded-md bg-ai-soft px-4 py-3">
-        <p className="flex items-center gap-1.5 text-caption font-semibold text-ai">
-          <Sparkles size={14} aria-hidden />
-          {loadingText}
-        </p>
-        <Skeleton className="mt-2 h-4 w-full" />
-        <Skeleton className="mt-1.5 h-4 w-2/3" />
-      </div>
-    );
-  }
-  const summary = q.data?.summary;
-  if (!summary) return null;
-  return (
-    <div className="mt-3 rounded-md bg-ai-soft px-4 py-3">
-      <p className="flex items-center gap-1.5 text-caption font-semibold text-ai">
-        <Sparkles size={14} aria-hidden />
-        AI 요약
-      </p>
-      <p className="mt-1 text-body text-pretty text-ink">{summary}</p>
-    </div>
-  );
-}
-
 /** 미리보기: 일정 수와 순서대로 이어 쓴 제목. */
 function DayPreview({ day }: { day: HomeDay }) {
   if (day.items.length === 0) return <EmptyDay />;
@@ -559,6 +523,44 @@ function PreviewList({ day }: { day: HomeDay }) {
  * 오늘 쓴 돈 (원화 합계·건수) → 그날 경비 화면.
  * look="row": 카드 아래 줄 / "button": 오늘 마무리에서 숙소 길찾기 아래 보조(secondary) 버튼
  */
+/** 준비물 화면으로 가는 한 줄: 남은 개수(warning) / 모두 챙김(success), 목록이 없으면 '목록 만들기' */
+function PackingLink({
+  to,
+  label,
+  counts,
+  className,
+}: {
+  to: string;
+  label: string;
+  counts: { remaining: number; total: number };
+  className?: string;
+}) {
+  return (
+    <Link
+      to={to}
+      className={cn(
+        "-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-2.5 transition-colors duration-150 hover:bg-subtle",
+        className,
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-2 text-label font-semibold text-ink-2">
+        <Luggage size={18} aria-hidden className="shrink-0 text-ink-3" />
+        {label}
+        {counts.total > 0 &&
+          (counts.remaining > 0 ? (
+            <Badge tone="warning">{counts.remaining}개 남음</Badge>
+          ) : (
+            <Badge tone="success">모두 챙김</Badge>
+          ))}
+      </span>
+      <span className="flex shrink-0 items-center gap-1 text-label">
+        {counts.total === 0 && <span className="text-ink-3">목록 만들기</span>}
+        <ChevronRight size={18} aria-hidden className="text-ink-3" />
+      </span>
+    </Link>
+  );
+}
+
 function SpentTodayLink({
   tripId,
   dayIndex,
@@ -647,7 +649,7 @@ function DayPreviewSection({
         label={`${dayWord} 여행지 날씨`}
       />
       {/* 요약은 관광 일정으로만 만든다 (서버의 day-summaries) */}
-      {day.items.some((i) => i.category === "sight") && (
+      {hasSummaryItems(day.items) && (
         <DaySummaryCard
           tripId={tripId}
           date={day.date}
@@ -716,7 +718,7 @@ function EmptyDay() {
 /* ── 여행 전 ─────────────────────────────────────────────────────── */
 
 function UpcomingCard({ view }: { view: Extract<HomeView, { state: "upcoming" }> }) {
-  const { trip, dDay, nights, emptyDays, clock, firstDayPreview, prepSpent } = view;
+  const { trip, dDay, nights, emptyDays, clock, firstDayPreview, prepSpent, packing } = view;
   const weather = useTripWeather(trip.id);
   return (
     <section aria-labelledby="home-trip" className="rounded-xl border border-line p-5">
@@ -769,6 +771,10 @@ function UpcomingCard({ view }: { view: Extract<HomeView, { state: "upcoming" }>
         </span>
         <ChevronRight size={18} aria-hidden className="shrink-0 text-ink-3" />
       </Link>
+      {/* 출발 7일 전부터: 남은 준비물 → 준비물 화면 */}
+      {packing && (
+        <PackingLink to={`/trips/${trip.id}/packing/out`} label="준비물 챙기기" counts={packing} />
+      )}
       {/* 떠나기 전에 쓴 돈(항공권·숙소 예약·보험 등) → 준비 경비 화면 */}
       <Link
         to={`/trips/${trip.id}/expenses/prep`}

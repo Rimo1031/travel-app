@@ -1,11 +1,14 @@
 import { DESCRIBED_CATEGORIES, type ItemCategory, type TripItem } from "@travel/shared";
 import {
   BedDouble,
+  Coffee,
+  FerrisWheel,
   Landmark,
   type LucideIcon,
   MapIcon,
   MapPin,
   Navigation,
+  ShoppingBag,
   TramFront,
   Utensils,
 } from "lucide-react";
@@ -14,7 +17,10 @@ import {
 
 export const categories: Array<{ value: ItemCategory | null; label: string; Icon: LucideIcon }> = [
   { value: "meal", label: "식사", Icon: Utensils },
+  { value: "cafe", label: "카페", Icon: Coffee },
   { value: "sight", label: "관광", Icon: Landmark },
+  { value: "activity", label: "체험", Icon: FerrisWheel },
+  { value: "shopping", label: "쇼핑", Icon: ShoppingBag },
   { value: "transport", label: "이동", Icon: TramFront },
   { value: "stay", label: "숙소", Icon: BedDouble },
   { value: null, label: "기타", Icon: MapPin },
@@ -29,7 +35,8 @@ export const categoryOptions = categories.map((c) => ({
 
 export function categoryOf(value: ItemCategory | null) {
   return (
-    categories.find((c) => c.value === value) ?? (categories[4] as (typeof categories)[number])
+    categories.find((c) => c.value === value) ??
+    (categories.find((c) => c.value === null) as (typeof categories)[number])
   );
 }
 
