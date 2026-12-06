@@ -1,7 +1,10 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "ignoreUnknown": true },
+  "files": {
+    "ignoreUnknown": true,
+    "includes": ["**", "!!**/.*", "!**/*.md"]
+  },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
   "linter": { "enabled": true, "rules": { "preset": "recommended" } },
   "javascript": { "formatter": { "quoteStyle": "double" } },
@@ -9,7 +12,7 @@
   "assist": { "enabled": true, "actions": { "source": { "organizeImports": "on" } } },
   "overrides": [
     {
-      "includes": ["apps/server/**", "!apps/server/src/db/**"],
+      "includes": ["apps/server/**", "!apps/server/src/db/**", "!apps/server/src/llm/**"],
       "linter": {
         "rules": {
           "style": {
@@ -19,12 +22,18 @@
                 "paths": {
                   "@prisma/client": "DB 접근은 src/db 모듈로만 한다.",
                   "@prisma/adapter-pg": "DB 접근은 src/db 모듈로만 한다.",
-                  "pg": "DB 접근은 src/db 모듈로만 한다."
+                  "pg": "DB 접근은 src/db 모듈로만 한다.",
+                  "openai": "AI 호출은 src/llm 모듈로만 한다.",
+                  "@anthropic-ai/sdk": "AI 호출은 src/llm 모듈로만 한다."
                 },
                 "patterns": [
                   {
                     "group": ["**/generated/prisma/**"],
                     "message": "Prisma Client는 src/db 모듈을 통해서만 쓴다."
+                  },
+                  {
+                    "group": ["openai/**", "@anthropic-ai/sdk/**"],
+                    "message": "AI 호출은 src/llm 모듈로만 한다."
                   }
                 ]
               }
@@ -34,7 +43,7 @@
       }
     },
     {
-      "includes": ["apps/server/src/chat/**"],
+      "includes": ["apps/server/src/db/**"],
       "linter": {
         "rules": {
           "style": {
@@ -42,14 +51,38 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "@prisma/client": "chat은 trips 모듈 함수만 호출한다.",
-                  "@prisma/adapter-pg": "chat은 trips 모듈 함수만 호출한다.",
-                  "pg": "chat은 trips 모듈 함수만 호출한다."
+                  "openai": "AI 호출은 src/llm 모듈로만 한다.",
+                  "@anthropic-ai/sdk": "AI 호출은 src/llm 모듈로만 한다."
+                },
+                "patterns": [
+                  {
+                    "group": ["openai/**", "@anthropic-ai/sdk/**"],
+                    "message": "AI 호출은 src/llm 모듈로만 한다."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/server/src/llm/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@prisma/client": "llm 모듈은 DB에 접근하지 않는다.",
+                  "@prisma/adapter-pg": "llm 모듈은 DB에 접근하지 않는다.",
+                  "pg": "llm 모듈은 DB에 접근하지 않는다."
                 },
                 "patterns": [
                   {
                     "group": ["**/db/**", "**/generated/prisma/**"],
-                    "message": "chat은 일정 테이블에 직접 접근하지 않는다. trips 모듈 함수를 호출한다."
+                    "message": "llm 모듈은 DB에 접근하지 않는다."
                   }
                 ]
               }

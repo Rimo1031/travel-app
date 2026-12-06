@@ -1,7 +1,9 @@
 # 배포용 구성 (Lightsail 인스턴스 한 대). 레포 루트에서:
 #   로컬 확인:  docker compose -f infra/docker-compose.yml up -d --build   → http://localhost
-#   배포:       docker compose -f infra/docker-compose.yml --env-file .env up -d --build
-# 값이 없으면 로컬용 기본값을 쓴다 (HTTP 전용, DOMAIN=localhost).
+#   배포:       prod 브랜치에 push → GitHub Actions(.github/workflows/deploy.yml)가 이미지를 GHCR에
+#               올리고, 서버에서 .env 작성(Secrets) → pull → migrate → up 을 한다.
+# 값이 없으면 로컬용 기본값을 쓴다 (HTTP 전용, DOMAIN=localhost, 로컬에서 빌드한 이미지).
+# IMAGE_REPO / IMAGE_TAG: 배포에서는 ghcr.io/<owner>/travel-app 과 커밋 SHA (워크플로가 .env에 넣는다).
 name: travel-app
 
 x-database-url: &database-url postgresql://travel:${POSTGRES_PASSWORD:-travel}@postgres:5432/travel
@@ -27,11 +29,22 @@ services:
       context: ..
       dockerfile: infra/server.Dockerfile
       target: runtime
-    image: travel-app/server:latest
+    image: ${IMAGE_REPO:-travel-app}/server:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
       DATABASE_URL: *database-url
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      # 아래는 값 없이 이름만 적어 --env-file(.env)의 값을 그대로 넘긴다.
+      # .env에 없으면 컨테이너에도 설정되지 않는다 (빈 문자열이 되지 않아 선택 항목 검증이 깨지지 않는다).
+      PUBLIC_BASE_URL:
+      GOOGLE_CLIENT_ID:
+      GOOGLE_CLIENT_SECRET:
+      SESSION_SECRET:
+      GOOGLE_MAPS_API_KEY:
+      GOOGLE_MAPS_BROWSER_KEY:
+      GOOGLE_MAPS_MAP_ID:
+      OPENAI_API_KEY:
+      ANTHROPIC_API_KEY:
     depends_on:
       postgres:
         condition: service_healthy
@@ -44,7 +57,7 @@ services:
       context: ..
       dockerfile: infra/server.Dockerfile
       target: migrate
-    image: travel-app/migrate:latest
+    image: ${IMAGE_REPO:-travel-app}/migrate:${IMAGE_TAG:-latest}
     environment:
       DATABASE_URL: *database-url
     depends_on:
@@ -55,7 +68,7 @@ services:
     build:
       context: ..
       dockerfile: infra/nginx.Dockerfile
-    image: travel-app/nginx:latest
+    image: ${IMAGE_REPO:-travel-app}/nginx:${IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
       - "80:80"

@@ -8,7 +8,7 @@
     "jsx": "react-jsx",
     "allowImportingTsExtensions": true,
     "noEmit": true,
-    "types": ["vite/client"]
+    "types": ["vite/client", "google.maps", "vite-plugin-pwa/react"]
   },
   "include": ["src", "vite.config.ts"]
 }

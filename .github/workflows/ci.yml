@@ -1,0 +1,40 @@
+# 검사: lint · 타입검사 · 테스트(실제 Postgres) · 빌드.
+# PR과 main push에서 돌고, 배포 워크플로(deploy.yml)가 배포 전에 같은 검사를 불러 쓴다.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # pnpm test 가 띄우는 개발용 Postgres(infra/docker-compose.dev.yml)와 같은 주소. .env.example 참고.
+      DATABASE_URL: postgresql://travel:travel@127.0.0.1:5433/travel
+      TEST_DATABASE_URL: postgresql://travel:travel@127.0.0.1:5433/travel_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # pnpm 버전은 package.json 의 packageManager 를 따른다.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
