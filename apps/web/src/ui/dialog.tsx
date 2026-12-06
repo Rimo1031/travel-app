@@ -33,8 +33,12 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
+      // 안에 열린 다른 dialog(예: 날짜 달력)의 close·cancel은 React에서 위로 전해지므로 자기 것만 받는다
+      onClose={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       onCancel={(e) => {
+        if (e.target !== e.currentTarget) return;
         e.preventDefault();
         onClose();
       }}
