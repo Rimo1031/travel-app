@@ -31,6 +31,7 @@ import {
   LoaderCircle,
   LocateFixed,
   type LucideIcon,
+  Luggage,
   Navigation,
   Plus,
   Sun,
@@ -153,7 +154,7 @@ function TripTitleLink({ tripId, name }: { tripId: string; name: string }) {
  */
 
 function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> }) {
-  const { trip, today, tomorrow, focus, stay, clock, dayCount, spentToday } = view;
+  const { trip, today, tomorrow, focus, stay, clock, dayCount, spentToday, packingReturn } = view;
   const todayIndex = today.dayIndex;
 
   const here = useHere();
@@ -235,6 +236,15 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
           dayIndex={todayIndex}
           spent={spentToday}
           className="mt-3"
+        />
+      )}
+      {/* 마지막 날: 돌아갈 짐 → 준비물 '돌아올 때' */}
+      {packingReturn && (
+        <PackingLink
+          to={`/trips/${trip.id}/packing/return`}
+          label="돌아갈 짐 챙기기"
+          counts={packingReturn}
+          className={mode === "wrapup" ? "mt-3" : undefined}
         />
       )}
     </section>
@@ -513,6 +523,44 @@ function PreviewList({ day }: { day: HomeDay }) {
  * 오늘 쓴 돈 (원화 합계·건수) → 그날 경비 화면.
  * look="row": 카드 아래 줄 / "button": 오늘 마무리에서 숙소 길찾기 아래 보조(secondary) 버튼
  */
+/** 준비물 화면으로 가는 한 줄: 남은 개수(warning) / 모두 챙김(success), 목록이 없으면 '목록 만들기' */
+function PackingLink({
+  to,
+  label,
+  counts,
+  className,
+}: {
+  to: string;
+  label: string;
+  counts: { remaining: number; total: number };
+  className?: string;
+}) {
+  return (
+    <Link
+      to={to}
+      className={cn(
+        "-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-2.5 transition-colors duration-150 hover:bg-subtle",
+        className,
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-2 text-label font-semibold text-ink-2">
+        <Luggage size={18} aria-hidden className="shrink-0 text-ink-3" />
+        {label}
+        {counts.total > 0 &&
+          (counts.remaining > 0 ? (
+            <Badge tone="warning">{counts.remaining}개 남음</Badge>
+          ) : (
+            <Badge tone="success">모두 챙김</Badge>
+          ))}
+      </span>
+      <span className="flex shrink-0 items-center gap-1 text-label">
+        {counts.total === 0 && <span className="text-ink-3">목록 만들기</span>}
+        <ChevronRight size={18} aria-hidden className="text-ink-3" />
+      </span>
+    </Link>
+  );
+}
+
 function SpentTodayLink({
   tripId,
   dayIndex,
@@ -670,7 +718,7 @@ function EmptyDay() {
 /* ── 여행 전 ─────────────────────────────────────────────────────── */
 
 function UpcomingCard({ view }: { view: Extract<HomeView, { state: "upcoming" }> }) {
-  const { trip, dDay, nights, emptyDays, clock, firstDayPreview, prepSpent } = view;
+  const { trip, dDay, nights, emptyDays, clock, firstDayPreview, prepSpent, packing } = view;
   const weather = useTripWeather(trip.id);
   return (
     <section aria-labelledby="home-trip" className="rounded-xl border border-line p-5">
@@ -723,6 +771,10 @@ function UpcomingCard({ view }: { view: Extract<HomeView, { state: "upcoming" }>
         </span>
         <ChevronRight size={18} aria-hidden className="shrink-0 text-ink-3" />
       </Link>
+      {/* 출발 7일 전부터: 남은 준비물 → 준비물 화면 */}
+      {packing && (
+        <PackingLink to={`/trips/${trip.id}/packing/out`} label="준비물 챙기기" counts={packing} />
+      )}
       {/* 떠나기 전에 쓴 돈(항공권·숙소 예약·보험 등) → 준비 경비 화면 */}
       <Link
         to={`/trips/${trip.id}/expenses/prep`}

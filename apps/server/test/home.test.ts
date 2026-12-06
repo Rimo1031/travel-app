@@ -2,7 +2,13 @@ import type { TripInput } from "@travel/shared";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { type FamilyScope, loadScope } from "../src/auth/index.ts";
 import { disconnectDb, prisma } from "../src/db/index.ts";
-import { createItem, createTrip, getHome } from "../src/trips/index.ts";
+import {
+  createItem,
+  createPackingItem,
+  createTrip,
+  getHome,
+  setPackingChecked,
+} from "../src/trips/index.ts";
 
 beforeEach(async () => {
   await prisma.$executeRaw`TRUNCATE TABLE "family" CASCADE`;
@@ -80,6 +86,22 @@ describe("여행 전", () => {
     expect(home.state === "upcoming" && home.prepSpent).toEqual({ krw: 338000, count: 2 });
   });
 
+  test("준비물: 출발 7일 전부터 체크 안 한 항목 수 (수량은 세지 않는다)", async () => {
+    const scope = await makeScope();
+    const trip = await seedJeju(scope);
+    const far = await getHome(scope, kst("2027-02-21T10:00:00")); // D-8
+    expect(far.state === "upcoming" && far.packing).toBeNull();
+    const empty = await getHome(scope, kst("2027-02-22T10:00:00")); // D-7
+    expect(empty.state === "upcoming" && empty.packing).toEqual({ remaining: 0, total: 0 });
+
+    const passport = await createPackingItem(scope, trip.id, { title: "여권" });
+    await createPackingItem(scope, trip.id, { title: "양말", quantity: 4 });
+    if (!passport) throw new Error("no item");
+    await setPackingChecked(scope, passport.id, true);
+    const home = await getHome(scope, kst("2027-02-22T10:00:00"));
+    expect(home.state === "upcoming" && home.packing).toEqual({ remaining: 1, total: 2 });
+  });
+
   test("출발 전날 20시 이후에는 첫날 미리보기", async () => {
     const scope = await makeScope();
     await seedJeju(scope);
@@ -111,6 +133,27 @@ describe("여행 중: 현지 시각으로 맨 위가 바뀐다", () => {
     expect(home.today.dayIndex).toBe(2);
     expect(home.tomorrow?.dayIndex).toBe(3);
     expect(home).toMatchObject({ dayCount: 4, clock: { time, diffMinutes: 0 } });
+  });
+
+  test("마지막 날에만 돌아갈 짐: 할 일은 빼고 돌아올 때 체크 안 한 수", async () => {
+    const scope = await makeScope();
+    const trip = await seedJeju(scope);
+    const none = await getHome(scope, kst("2027-03-04T09:00:00"));
+    expect(none.state === "in_trip" && none.packingReturn).toBeNull(); // 준비물이 없으면 null
+
+    await createPackingItem(scope, trip.id, { title: "항공권 예약", category: "todo" });
+    const charger = await createPackingItem(scope, trip.id, {
+      title: "충전기",
+      category: "electronics",
+    });
+    await createPackingItem(scope, trip.id, { title: "우산" }); // 기타(null)도 센다
+    if (!charger) throw new Error("no item");
+    await setPackingChecked(scope, charger.id, true, "return");
+
+    const before = await getHome(scope, kst("2027-03-03T09:00:00"));
+    expect(before.state === "in_trip" && before.packingReturn).toBeNull();
+    const last = await getHome(scope, kst("2027-03-04T09:00:00"));
+    expect(last.state === "in_trip" && last.packingReturn).toEqual({ remaining: 1, total: 2 });
   });
 
   test("마지막 날 20시 이후에는 오늘 일정 그대로, 내일은 없다", async () => {

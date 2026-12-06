@@ -278,7 +278,11 @@ export type LocalClock = z.infer<typeof localClockSchema>;
  *   시각만으로 정한 값이다. 화면은 현재 위치로 오늘 일정을 다 돌았으면 20시 전에도 마무리(내일 미리보기)를,
  *   아직 남았으면 20시 뒤에도 오늘 일정을 보여 준다 (그래서 오늘·내일을 둘 다 준다)
  * - upcoming.firstDayPreview: 출발 전날 20시 이후에만
+ * - upcoming.packing: 출발 PACKING_REMINDER_DAYS일 전부터만
  */
+/** 출발 며칠 전부터 홈에 준비물 남은 개수를 보여 줄지 (docs/packing.md) */
+export const PACKING_REMINDER_DAYS = 7;
+
 export const homeViewSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("none") }),
   z.object({
@@ -291,6 +295,11 @@ export const homeViewSchema = z.discriminatedUnion("state", [
     firstDayPreview: homeDaySchema.nullable(),
     /** 여행 준비 경비(날짜 없는 경비: 항공권·숙소 예약 등)의 원화 합계와 건수 */
     prepSpent: z.object({ krw: z.int().min(0), count: z.int().min(0) }),
+    /**
+     * 준비물: 체크 안 한 항목 수(수량이 아니라 항목)와 전체 항목 수.
+     * 출발 PACKING_REMINDER_DAYS일 전부터만 주고, 그 전에는 null
+     */
+    packing: z.object({ remaining: z.int().min(0), total: z.int().min(0) }).nullable(),
   }),
   z.object({
     state: z.literal("in_trip"),
@@ -306,6 +315,11 @@ export const homeViewSchema = z.discriminatedUnion("state", [
     stay: tripItemSchema.nullable(),
     /** 오늘(여행지 날짜) 쓴 돈: 원화 합계와 건수 */
     spentToday: z.object({ krw: z.int().min(0), count: z.int().min(0) }),
+    /**
+     * 돌아갈 짐: 돌아올 때 체크 안 한 항목 수와 전체 항목 수 ('할 일' 제외).
+     * 마지막 날에만, 준비물이 없으면 null
+     */
+    packingReturn: z.object({ remaining: z.int().min(0), total: z.int().min(0) }).nullable(),
   }),
 ]);
 export type HomeView = z.infer<typeof homeViewSchema>;

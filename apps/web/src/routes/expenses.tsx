@@ -40,6 +40,7 @@ import { Link as RouterLink } from "react-router";
 import { ApiError, apiGet, apiSend } from "../api.ts";
 import { Button } from "../ui/button.tsx";
 import { localToday } from "../ui/calendar.tsx";
+import { ChoiceChip } from "../ui/choice-chip.tsx";
 import { cn } from "../ui/cn.ts";
 import { DateField } from "../ui/date-field.tsx";
 import { EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
@@ -959,35 +960,5 @@ function ExpenseForm({
           ))}
       </div>
     </form>
-  );
-}
-
-/** 라디오 칩 (일정 편집의 분류 칩과 같은 모양) */
-function ChoiceChip({
-  name,
-  checked,
-  onChange,
-  label,
-  icon: Icon,
-}: {
-  name: string;
-  checked: boolean;
-  onChange: () => void;
-  label: string;
-  icon?: LucideIcon;
-}) {
-  return (
-    <label
-      className={cn(
-        "flex h-10 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-label font-semibold transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary",
-        checked
-          ? "border-primary bg-primary-soft text-primary-ink"
-          : "border-line-control text-ink-2 hover:border-ink-3 hover:text-ink",
-      )}
-    >
-      <input type="radio" name={name} className="sr-only" checked={checked} onChange={onChange} />
-      {Icon && <Icon size={16} aria-hidden />}
-      {label}
-    </label>
   );
 }
