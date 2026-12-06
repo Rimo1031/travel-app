@@ -1,5 +1,14 @@
 import { DESCRIBED_CATEGORIES, type ItemCategory, type TripItem } from "@travel/shared";
-import { BedDouble, Landmark, type LucideIcon, MapPin, TramFront, Utensils } from "lucide-react";
+import {
+  BedDouble,
+  Landmark,
+  type LucideIcon,
+  MapIcon,
+  MapPin,
+  Navigation,
+  TramFront,
+  Utensils,
+} from "lucide-react";
 
 /* 일정 항목 표시에 함께 쓰는 조각: 분류 아이콘·이름, 장소 문구, 지도 링크, 날짜 형식 */
 
@@ -83,6 +92,69 @@ export function mapHref(item: TripItem): string | null {
   return query
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
     : null;
+}
+
+/**
+ * 구글 지도 대중교통 길찾기: 현위치 → 이 장소. origin을 비우면 구글 지도가 현위치에서 출발한다.
+ * 구글 장소 ID가 있으면 그것으로(이름을 함께 넣어야 한다), 없으면 좌표 → 주소·이름으로 찾는다.
+ * https://developers.google.com/maps/documentation/urls/get-started#directions-action
+ */
+export function directionsHref(
+  item: Pick<TripItem, "title" | "placeName" | "placeId" | "placeLat" | "placeLng" | "address">,
+): string | null {
+  const name = item.placeName?.trim() || item.title;
+  const destination = item.placeId
+    ? name
+    : item.placeLat != null && item.placeLng != null
+      ? `${item.placeLat},${item.placeLng}`
+      : item.address?.trim() || item.placeName?.trim() || null;
+  if (!destination) return null;
+  const params = new URLSearchParams({
+    api: "1",
+    destination,
+    ...(item.placeId ? { destination_place_id: item.placeId } : {}),
+    travelmode: "transit",
+  });
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+/** 아이콘만 있는 링크: 40px 누름 영역, 18px 아이콘 */
+const linkClass =
+  "flex size-10 shrink-0 items-center justify-center rounded-md text-primary-ink transition-colors duration-150 hover:bg-primary-soft";
+
+/** 일정 줄 오른쪽: 지도에서 보기 + 현위치에서 길찾기 아이콘 (장소가 있을 때만) */
+export function PlaceLinks({ item }: { item: TripItem }) {
+  const map = mapHref(item);
+  const directions = directionsHref(item);
+  if (!map && !directions) return null;
+  return (
+    <span className="flex shrink-0 items-center">
+      {map && (
+        <a
+          href={map}
+          target="_blank"
+          rel="noreferrer"
+          title="지도"
+          aria-label={`${item.title} 지도에서 보기 (새 창)`}
+          className={linkClass}
+        >
+          <MapIcon size={18} aria-hidden />
+        </a>
+      )}
+      {directions && (
+        <a
+          href={directions}
+          target="_blank"
+          rel="noreferrer"
+          title="길찾기"
+          aria-label={`${item.title} 길찾기: 현위치에서 대중교통 (구글 지도, 새 창)`}
+          className={linkClass}
+        >
+          <Navigation size={18} aria-hidden />
+        </a>
+      )}
+    </span>
+  );
 }
 
 /** "2027-03-02" → "3월 2일 화요일" (withWeekday=false면 "3월 2일") */

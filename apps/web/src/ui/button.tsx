@@ -30,6 +30,19 @@ const sizes: Record<ButtonSize, string> = {
 
 const iconSizes: Record<ButtonSize, number> = { sm: 16, md: 18, lg: 20 };
 
+/** 버튼 모양 클래스 (링크를 버튼처럼 보일 때) */
+export function buttonClass({
+  variant = "primary",
+  size = "md",
+  block = false,
+}: {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  block?: boolean;
+} = {}): string {
+  return cn(base, variants[variant], sizes[size], block && "w-full");
+}
+
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
@@ -55,7 +68,7 @@ export function Button({
     <button
       type={type}
       aria-busy={loading || undefined}
-      className={cn(base, variants[variant], sizes[size], block && "w-full", className)}
+      className={cn(buttonClass({ variant, size, block }), className)}
       {...rest}
     >
       {loading ? (

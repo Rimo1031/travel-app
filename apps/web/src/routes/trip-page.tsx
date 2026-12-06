@@ -36,7 +36,6 @@ import {
   ChevronLeft,
   EllipsisVertical,
   GripVertical,
-  Navigation,
   Pencil,
   Plus,
   Trash2,
@@ -64,7 +63,7 @@ import {
   formatDate,
   formatShortDate,
   ItemPlaceLine,
-  mapHref,
+  PlaceLinks,
   tripDates,
 } from "../ui/trip-item.tsx";
 import { type MapStop, TripMap } from "../ui/trip-map.tsx";
@@ -675,7 +674,6 @@ function SortableRow({
     transition,
     isDragging,
   } = useSortable({ id: item.id, disabled: !reordering });
-  const map = mapHref(item);
 
   return (
     <li
@@ -738,18 +736,7 @@ function SortableRow({
           )}
         </span>
       </button>
-      {map && !reordering && (
-        <a
-          href={map}
-          target="_blank"
-          rel="noreferrer"
-          className="flex shrink-0 items-center gap-1 rounded-sm px-2 py-1.5 text-label font-semibold text-primary-ink transition-colors duration-150 hover:bg-primary-soft"
-        >
-          <Navigation size={14} aria-hidden />
-          지도
-          <span className="sr-only">에서 {item.title} 보기 (새 창)</span>
-        </a>
-      )}
+      {!reordering && <PlaceLinks item={item} />}
     </li>
   );
 }
