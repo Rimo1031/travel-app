@@ -408,6 +408,14 @@ AI 비서가 만든 변화는 청록 계열 하나로 구분한다. 포인트 �
 - **빈 날:** EmptyState(행동 버튼 없이, 위의 '일정 추가'를 가리킨다).
 - **일정 추가:** 그날 제목 옆 '일정 추가'(primary) 하나. 누르면 여러 개를 한 번에 넣는 '일정 추가' 시트가 열린다. 좁은 화면에서는 버튼이 제목 아래 줄로 내려가 오른쪽 정렬된다.
 
+### Expenses (여행 경비, `/trips/:tripId/expenses/day/:n`, 설계는 `docs/expenses.md`)
+- 여행 화면 헤더 아래 '일정 | 경비' 전환: segmented(`subtle` 바탕 p-1, 고른 쪽 `bg` + raised, 36px, 아이콘 CalendarDays/WalletCards), 모바일 전체 폭·sm 이상 288px. 링크(`aria-current="page"`), 날짜 탭은 같은 n일차를 유지한다. 경비 쪽에는 지도가 없고 한 칼럼.
+- 그날 합계 카드: `subtle` lg 모서리, "이날 쓴 돈"(label SemiBold `ink-2`) → 원화 합계(headline Bold tabular) → 외화가 있으면 통화별 합계(label `ink-3`) → hairline 아래 "여행 전체 n원 · m건".
+- 경비 행: 32px 분류 타일(식비 Utensils · 교통 TramFront · 숙박 BedDouble · 관광·입장 Ticket · 쇼핑 ShoppingBag · 기타 Receipt) + 내용(body SemiBold) + "분류 · 현금/카드 (· 청구 금액)"(caption) + 오른쪽 금액(body SemiBold tabular), 외화면 아래 "≈ n원"(caption). 행 전체가 버튼(편집 시트).
+- 추가·편집 시트: 금액 줄 = 통화 SelectMenu(lg 56px) + 큰 금액 입력(56px, title Bold, 오른쪽 정렬, 앞에 통화 기호 `ink-3`, 숫자 키패드). 바로 아래 "≈ n원"(SemiBold `ink-2`) + "1엔 = 9.12원 (오늘 환율|내 환율|기록할 때 환율|직접 입력)"(caption) + '환율 바꾸기' 텍스트 버튼, 자동 환율이면 출처 링크 "Rates By Exchange Rate API". 환율을 못 받으면 환율 입력칸을 바로 보인다. 분류·결제는 일정 편집의 분류 칩과 같은 라디오 칩, 결제는 지난번 고른 것을 기억(localStorage). 편집에서 외화면 `subtle` 상자에 '청구 금액 입력'(카드 실제 청구 원화) ↔ '환율로 다시 계산하기'.
+- 여행 폼: 기간 아래 '현지 통화'(SelectMenu block, 시간대로 추정, 직접 고르면 고정) + 원화가 아니면 '내 환율 (선택)'.
+- 여행 수정에서 없어지는 일차의 경비도 확인 대화상자에 "일정 n개 · 경비 m건"으로 함께 보인다.
+
 ### Stays (숙소 프리셋)
 - 여행마다 저장하는 숙소. 일정의 장소로 바로 쓰는 프리셋이다(여행마다 최대 20곳).
 - 일정 화면 헤더: 케밥(⋮) 왼쪽에 ghost 버튼 `BedDouble` + "숙소" + 개수(`ink-3`, tabular). 누르면 '숙소' 시트(저장한 숙소 목록 + 추가).

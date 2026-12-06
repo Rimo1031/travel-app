@@ -1,5 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { MAX_STAYS, type StayInput, type TripInput, timeZoneLookupSchema } from "@travel/shared";
+import {
+  type CurrencyCode,
+  currencies,
+  currencyInfo,
+  guessCurrency,
+  MAX_STAYS,
+  type StayInput,
+  type TripInput,
+  timeZoneLookupSchema,
+} from "@travel/shared";
 import { Clock, MapPin, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { apiGet } from "../api.ts";
@@ -12,6 +21,7 @@ import {
   type SearchUnavailable,
   unavailableText,
 } from "../ui/place-field.tsx";
+import { SelectMenu } from "../ui/select-menu.tsx";
 import { StayAddForm, StayList } from "../ui/stays.tsx";
 import { tripDates } from "../ui/trip-item.tsx";
 
@@ -37,6 +47,8 @@ export type TripFormInitial = {
   startDate: string;
   endDate: string;
   timeZone: string;
+  currency: CurrencyCode;
+  fxRate: number | null;
 };
 
 export function TripForm({
@@ -83,6 +95,11 @@ export function TripForm({
   });
   const detectedZone = zone.data?.timeZone ?? null;
   const timeZone = zoneOverride ?? detectedZone ?? browserZone;
+  // 현지 통화: 직접 고르기 전에는 시간대로 추정
+  const [currencyPick, setCurrencyPick] = useState<CurrencyCode | null>(initial?.currency ?? null);
+  const currency = currencyPick ?? guessCurrency(timeZone);
+  const [rateText, setRateText] = useState(initial?.fxRate != null ? String(initial.fxRate) : "");
+  const rateValue = Number(rateText.replace(/,/g, ""));
   const zoneUnknown = destination !== null && zone.isSuccess && !detectedZone;
 
   const destName = searchOff ? manualDest.trim() : (destination?.name ?? "");
@@ -100,6 +117,10 @@ export function TripForm({
           : days > MAX_DAYS
             ? `여행 기간은 ${MAX_DAYS}일까지예요.`
             : null,
+    rate:
+      currency === "KRW" || !rateText.trim() || (rateValue > 0 && rateValue <= 1_000_000)
+        ? null
+        : "환율은 0보다 큰 숫자로 적어 주세요.",
   };
   const valid = Object.values(errors).every((e) => e === null);
 
@@ -122,6 +143,8 @@ export function TripForm({
       destinationLat: searchOff ? null : (destination?.lat ?? null),
       destinationLng: searchOff ? null : (destination?.lng ?? null),
       timeZone,
+      currency,
+      fxRate: currency !== "KRW" && rateText.trim() ? rateValue : null,
       ...(withStays && stays.length > 0 ? { stays: stays.map(({ key: _key, ...s }) => s) } : {}),
     });
   }
@@ -220,6 +243,34 @@ export function TripForm({
         maxDays={MAX_DAYS}
         error={err("dates")}
       />
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-label font-medium text-ink-2">현지 통화</span>
+        <SelectMenu
+          block
+          label="현지 통화"
+          value={currency}
+          onChange={(c) => {
+            setCurrencyPick(c);
+            if (c !== currency) setRateText("");
+          }}
+          options={currencies.map((c) => ({ value: c.code, label: `${c.code} · ${c.name}` }))}
+        />
+        <p className="text-caption text-ink-3">경비를 기록할 때 기본 통화예요.</p>
+      </div>
+
+      {currency !== "KRW" && (
+        <TextField
+          label={`내 환율: 1${currencyInfo(currency).name}는 몇 원?`}
+          optional
+          inputMode="decimal"
+          value={rateText}
+          onChange={(e) => setRateText(e.target.value)}
+          placeholder="예: 9.12"
+          error={err("rate")}
+          hint="환전한 실제 환율을 넣으면 앞으로 기록하는 경비를 그 환율로 계산해요(이미 적은 경비는 그대로). 비워 두면 매일 자동 환율을 써요."
+        />
+      )}
 
       {withStays && (
         <section aria-labelledby="trip-stays-title" className="flex flex-col gap-3">

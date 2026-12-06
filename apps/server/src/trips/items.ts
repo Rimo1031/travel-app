@@ -207,7 +207,7 @@ async function findTrip(scope: FamilyScope, tripId: string) {
   });
 }
 
-function assertInTrip(trip: { startDate: Date; endDate: Date }, date: string) {
+export function assertInTrip(trip: { startDate: Date; endDate: Date }, date: string) {
   if (date < fromDbDate(trip.startDate) || date > fromDbDate(trip.endDate)) {
     throw new TripsRuleError(
       "date_out_of_range",

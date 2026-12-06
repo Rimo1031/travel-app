@@ -25,23 +25,25 @@ model Family {
 }
 
 model AppUser {
-  id           String        @id @default(uuid()) @db.Uuid
-  familyId     String        @map("family_id") @db.Uuid
+  id              String        @id @default(uuid()) @db.Uuid
+  familyId        String        @map("family_id") @db.Uuid
   /// Google 계정 고유 ID (ID 토큰의 sub). 이메일이 바뀌어도 그대로다.
-  googleSub    String        @unique @map("google_sub")
+  googleSub       String        @unique @map("google_sub")
   // Google 계정 이메일. 한 계정은 한 가족에만 속한다.
-  email        String        @unique
-  displayName  String        @map("display_name")
+  email           String        @unique
+  displayName     String        @map("display_name")
   /// Google 프로필 사진 주소. 로그인할 때마다 최신 값으로 갱신한다.
-  avatarUrl    String?       @map("avatar_url")
-  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  family       Family        @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  createdTrips Trip[]        @relation("TripCreatedBy")
-  createdItems TripItem[]    @relation("TripItemCreatedBy")
-  updatedItems TripItem[]    @relation("TripItemUpdatedBy")
-  invitesSent  Invite[]      @relation("InviteCreatedBy")
-  invitesUsed  Invite[]      @relation("InviteUsedBy")
-  messages     ChatMessage[]
+  avatarUrl       String?       @map("avatar_url")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  family          Family        @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  createdTrips    Trip[]        @relation("TripCreatedBy")
+  createdItems    TripItem[]    @relation("TripItemCreatedBy")
+  updatedItems    TripItem[]    @relation("TripItemUpdatedBy")
+  createdExpenses Expense[]     @relation("ExpenseCreatedBy")
+  updatedExpenses Expense[]     @relation("ExpenseUpdatedBy")
+  invitesSent     Invite[]      @relation("InviteCreatedBy")
+  invitesUsed     Invite[]      @relation("InviteUsedBy")
+  messages        ChatMessage[]
 
   @@index([familyId])
   @@map("app_user")
@@ -62,6 +64,10 @@ model Trip {
   destinationLng  Float?        @map("destination_lng")
   /// IANA 시간대 ("Asia/Seoul"). '오늘'을 여행지 기준으로 계산할 때 쓴다.
   timeZone        String        @map("time_zone")
+  /// 현지 통화 (ISO 4217, "JPY"). 경비의 기본 통화.
+  currency        String        @default("KRW") @db.Char(3)
+  /// 내 환율: 현지 통화 1단위 = n원. 있으면 현지 통화 경비에 자동 환율 대신 쓴다.
+  fxRate          Float?        @map("fx_rate")
   createdById     String?       @map("created_by_id") @db.Uuid
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -69,6 +75,7 @@ model Trip {
   createdBy       AppUser?      @relation("TripCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   items           TripItem[]
   stays           Stay[]
+  expenses        Expense[]
   messages        ChatMessage[]
 
   @@index([familyId, startDate])
@@ -126,6 +133,7 @@ model TripItem {
   trip        Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
   createdBy   AppUser?      @relation("TripItemCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   updatedBy   AppUser?      @relation("TripItemUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  expenses    Expense[]
 
   @@index([tripId, date, position])
   @@map("trip_item")
@@ -170,4 +178,55 @@ model ChatMessage {
 
   @@index([tripId, userId, createdAt])
   @@map("chat_message")
+}
+
+enum ExpenseCategory {
+  meal // 식비
+  transport // 교통
+  stay // 숙박
+  sight // 관광·입장
+  shopping // 쇼핑
+
+  @@map("expense_category")
+}
+
+enum PaymentMethod {
+  cash
+  card
+
+  @@map("payment_method")
+}
+
+/// 여행 경비. 금액은 통화의 최소 단위 정수, 원화 금액은 기록할 때의 환율로 계산해 저장한다 (docs/expenses.md).
+model Expense {
+  id          String           @id @default(uuid()) @db.Uuid
+  tripId      String           @map("trip_id")
+  /// 여행 기간 안의 날짜 (trips 모듈에서 검증)
+  date        DateTime         @db.Date
+  /// 통화의 최소 단위 (¥1,200 → 1200, $12.50 → 1250)
+  amount      Int
+  currency    String           @db.Char(3)
+  /// 원화 금액 (원)
+  krwAmount   Int              @map("krw_amount")
+  /// 적용한 환율: 1단위 = n원
+  fxRate      Float            @map("fx_rate")
+  /// 원화 금액을 직접 고쳤는지 (카드 실제 청구액)
+  krwManual   Boolean          @default(false) @map("krw_manual")
+  /// 없으면 기타
+  category    ExpenseCategory?
+  title       String
+  payment     PaymentMethod
+  tripItemId  String?          @map("trip_item_id") @db.Uuid
+  createdById String?          @map("created_by_id") @db.Uuid
+  updatedById String?          @map("updated_by_id") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  trip        Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  tripItem    TripItem?        @relation(fields: [tripItemId], references: [id], onDelete: SetNull)
+  createdBy   AppUser?         @relation("ExpenseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy   AppUser?         @relation("ExpenseUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([tripId, date, createdAt])
+  @@index([tripItemId])
+  @@map("expense")
 }

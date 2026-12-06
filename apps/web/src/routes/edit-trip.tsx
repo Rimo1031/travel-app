@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type TripInput,
-  type TripItem,
   tripItemListSchema,
   tripSchema,
   tripUpdateResultSchema,
@@ -14,6 +13,7 @@ import { Button } from "../ui/button.tsx";
 import { Dialog } from "../ui/dialog.tsx";
 import { Notice, Skeleton } from "../ui/feedback.tsx";
 import { formatDate, tripDates } from "../ui/trip-item.tsx";
+import { expensesQuery } from "./expenses.tsx";
 import { TripForm } from "./trip-form.tsx";
 
 /*
@@ -22,7 +22,7 @@ import { TripForm } from "./trip-form.tsx";
  * 기간이 짧아져 없어지는 일차의 일정은 지워진다. 지워질 일정이 있으면 저장 전에 일차별로 보여 주고 확인받는다.
  */
 
-type Loss = { dayIndex: number; date: string; count: number };
+type Loss = { dayIndex: number; date: string; count: number; expenseCount: number };
 
 export function EditTripPage() {
   const { tripId = "" } = useParams();
@@ -40,13 +40,23 @@ export function EditTripPage() {
     queryFn: async () => (await apiGet(`/api/trips/${tripId}/items`, tripItemListSchema)).items,
     enabled: trip.isSuccess,
   });
+  const expenses = useQuery({
+    ...expensesQuery(tripId),
+    enabled: trip.isSuccess,
+  });
 
   const save = useMutation({
     mutationFn: (input: TripInput) =>
       apiSend("PUT", `/api/trips/${tripId}`, input, tripUpdateResultSchema),
     onSuccess: (res) => {
       queryClient.setQueryData(["trip", tripId], res.trip);
-      for (const key of [["trip-items", tripId], ["trip-weather", tripId], ["home"], ["trips"]]) {
+      for (const key of [
+        ["trip-items", tripId],
+        ["trip-expenses", tripId],
+        ["trip-weather", tripId],
+        ["home"],
+        ["trips"],
+      ]) {
         void queryClient.invalidateQueries({ queryKey: key });
       }
       navigate(`/trips/${tripId}`, { replace: true });
@@ -59,6 +69,7 @@ export function EditTripPage() {
     const lost = lostDays(
       t.startDate,
       items.data ?? [],
+      expenses.data ?? [],
       tripDates(input.startDate, input.endDate).length,
     );
     if (lost.length > 0) {
@@ -70,6 +81,13 @@ export function EditTripPage() {
   }
 
   const lostCount = losses.reduce((n, l) => n + l.count, 0);
+  const lostExpenses = losses.reduce((n, l) => n + l.expenseCount, 0);
+  const lostText = [
+    lostCount > 0 && `일정 ${lostCount}개`,
+    lostExpenses > 0 && `경비 ${lostExpenses}건`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <main className="mx-auto max-w-xl px-5 pt-4 pb-10 md:px-8 md:pt-8">
@@ -90,7 +108,7 @@ export function EditTripPage() {
               : "인터넷 연결을 확인한 뒤 다시 시도해 주세요."}
           </Notice>
         </div>
-      ) : !trip.data || items.isPending ? (
+      ) : !trip.data || items.isPending || expenses.isPending ? (
         <div className="mt-6 flex flex-col gap-6" role="status" aria-label="여행을 불러오는 중">
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-12 w-full rounded-md" />
@@ -109,6 +127,8 @@ export function EditTripPage() {
             startDate: trip.data.startDate,
             endDate: trip.data.endDate,
             timeZone: trip.data.timeZone,
+            currency: trip.data.currency,
+            fxRate: trip.data.fxRate,
           }}
           submitLabel="저장"
           pending={save.isPending && !pendingInput}
@@ -137,10 +157,10 @@ export function EditTripPage() {
       >
         {pendingInput && (
           <div className="pt-2">
-            <p className="pr-8 text-title font-bold text-ink">일정 {lostCount}개가 지워져요</p>
+            <p className="pr-8 text-title font-bold text-ink">{lostText}이(가) 지워져요</p>
             <p className="mt-2 text-body text-ink-2">
               기간이 {tripDates(pendingInput.startDate, pendingInput.endDate).length}일로 짧아져서,
-              없어지는 일차의 일정이 함께 지워져요. 되돌릴 수 없어요.
+              없어지는 일차의 일정과 경비가 함께 지워져요. 되돌릴 수 없어요.
             </p>
             <ul className="mt-4 flex flex-col rounded-md bg-subtle px-4 py-1">
               {losses.map((l) => (
@@ -151,7 +171,14 @@ export function EditTripPage() {
                   <span className="text-ink">
                     {l.dayIndex}일차 <span className="text-ink-3">· {formatDate(l.date)}</span>
                   </span>
-                  <span className="font-semibold text-ink">{l.count}개</span>
+                  <span className="font-semibold text-ink">
+                    {[
+                      l.count > 0 && `일정 ${l.count}개`,
+                      l.expenseCount > 0 && `경비 ${l.expenseCount}건`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -184,20 +211,27 @@ export function EditTripPage() {
 }
 
 /**
- * 새 기간(newDayCount일)이 되면 없어지는 일차와 그 일차의 일정 수.
- * 일정은 n일차를 따라 옮겨지므로, 지금 기준 n일차가 newDayCount보다 크면 지워진다.
+ * 새 기간(newDayCount일)이 되면 없어지는 일차와 그 일차의 일정·경비 수.
+ * 일정·경비는 n일차를 따라 옮겨지므로, 지금 기준 n일차가 newDayCount보다 크면 지워진다.
  */
-function lostDays(oldStart: string, items: TripItem[], newDayCount: number): Loss[] {
+function lostDays(
+  oldStart: string,
+  items: Array<{ date: string }>,
+  expenses: Array<{ date: string }>,
+  newDayCount: number,
+): Loss[] {
   const byDay = new Map<number, Loss>();
-  for (const item of items) {
+  const add = (date: string, key: "count" | "expenseCount") => {
     const dayIndex =
       Math.round(
-        (Date.parse(`${item.date}T00:00:00Z`) - Date.parse(`${oldStart}T00:00:00Z`)) / 86_400_000,
+        (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${oldStart}T00:00:00Z`)) / 86_400_000,
       ) + 1;
-    if (dayIndex <= newDayCount) continue;
-    const l = byDay.get(dayIndex) ?? { dayIndex, date: item.date, count: 0 };
-    l.count += 1;
+    if (dayIndex <= newDayCount) return;
+    const l = byDay.get(dayIndex) ?? { dayIndex, date, count: 0, expenseCount: 0 };
+    l[key] += 1;
     byDay.set(dayIndex, l);
-  }
+  };
+  for (const item of items) add(item.date, "count");
+  for (const e of expenses) add(e.date, "expenseCount");
   return [...byDay.values()].sort((a, b) => a.dayIndex - b.dayIndex);
 }

@@ -22,6 +22,7 @@ export async function disconnectDb(): Promise<void> {
 
 export type {
   AppUser,
+  Expense as ExpenseRecord,
   Family,
   Stay as StayRecord,
   Trip as TripRecord,

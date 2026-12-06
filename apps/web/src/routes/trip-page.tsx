@@ -28,6 +28,7 @@ import {
 import {
   ArrowUpDown,
   BedDouble,
+  CalendarDays,
   CalendarPlus,
   Check,
   ChevronLeft,
@@ -37,6 +38,7 @@ import {
   Pencil,
   Plus,
   Trash2,
+  WalletCards,
 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -64,15 +66,16 @@ import {
 } from "../ui/trip-item.tsx";
 import { type MapStop, TripMap } from "../ui/trip-map.tsx";
 import { BulkAddSheet } from "./bulk-add.tsx";
+import { ExpensesDay } from "./expenses.tsx";
 
 /*
- * 여행 일정 화면: /trips/:tripId(/day/:n)
+ * 여행 화면: /trips/:tripId(/day/:n) 일정, /trips/:tripId/expenses(/day/:n) 경비.
  * 날짜 탭 + 그날 일정(시각 없이 순서). 손잡이를 끌어 순서를 바꾸고, 누르면 시트에서 편집한다.
  */
 
 const itemsKey = (tripId: string) => ["trip-items", tripId] as const;
 
-export function TripPage() {
+export function TripPage({ view = "plan" }: { view?: "plan" | "expenses" }) {
   const { tripId = "", day } = useParams();
   const navigate = useNavigate();
   const [editing, setEditing] = useState<TripItem | null>(null);
@@ -84,7 +87,7 @@ export function TripPage() {
   // 지도와 목록이 함께 강조하는 일정
   const [activeId, setActiveId] = useState<string | null>(null);
   const { libs: mapLibs, error: mapError } = useGoogleMaps();
-  const mapOn = mapLibs !== null || mapError;
+  const mapOn = view === "plan" && (mapLibs !== null || mapError);
 
   const trip = useQuery({
     queryKey: ["trip", tripId],
@@ -159,6 +162,8 @@ export function TripPage() {
       ? { lat: t.destinationLat, lng: t.destinationLng }
       : null;
 
+  const base = view === "expenses" ? `/trips/${t.id}/expenses` : `/trips/${t.id}`;
+
   function selectFromMap(id: string) {
     setActiveId(id);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -201,14 +206,38 @@ export function TripPage() {
         </div>
       </header>
 
-      <div className="mt-5">
+      <nav aria-label="보기" className="mt-5 flex w-full gap-1 rounded-md bg-subtle p-1 sm:w-72">
+        {(
+          [
+            ["plan", "일정", CalendarDays, `/trips/${t.id}/day/${dayIndex}`],
+            ["expenses", "경비", WalletCards, `/trips/${t.id}/expenses/day/${dayIndex}`],
+          ] as const
+        ).map(([v, label, Icon, to]) => (
+          <Link
+            key={v}
+            to={to}
+            replace
+            aria-current={view === v ? "page" : undefined}
+            onClick={() => setReordering(false)}
+            className={cn(
+              "inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-sm text-label font-semibold transition-colors duration-150",
+              view === v ? "bg-bg text-ink shadow-raised" : "text-ink-3 hover:text-ink",
+            )}
+          >
+            <Icon size={16} aria-hidden />
+            {label}
+          </Link>
+        ))}
+      </nav>
+
+      <div className="mt-4">
         <DayTabs
           idPrefix="trip"
           label="여행 날짜"
           value={String(dayIndex)}
           onChange={(id) => {
             setReordering(false);
-            navigate(`/trips/${t.id}/day/${id}`, { replace: true });
+            navigate(`${base}/day/${id}`, { replace: true });
           }}
           tabs={dates.map((d, i) => ({
             id: String(i + 1),
@@ -245,72 +274,80 @@ export function TripPage() {
             )}
           </div>
         )}
-        <div>
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <h2 className="text-subtitle font-semibold whitespace-nowrap text-ink">
-              {formatDate(date)}
-              {dayItems.length > 0 && (
-                <span className="tabular ml-1.5 text-label font-normal text-ink-3">
-                  · {dayItems.length}개
-                </span>
-              )}
-            </h2>
-            <div className="flex items-center gap-1">
-              {reorderable && reordering ? (
-                <Button icon={Check} onClick={() => setReordering(false)}>
-                  완료
-                </Button>
-              ) : (
-                <>
-                  {reorderable && (
-                    <Button variant="ghost" icon={ArrowUpDown} onClick={() => setReordering(true)}>
-                      순서 바꾸기
-                    </Button>
-                  )}
-                  <Button icon={Plus} onClick={() => setAdding(true)}>
-                    일정 추가
+        {view === "expenses" ? (
+          <ExpensesDay trip={t} dates={dates} date={date} />
+        ) : (
+          <div>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <h2 className="text-subtitle font-semibold whitespace-nowrap text-ink">
+                {formatDate(date)}
+                {dayItems.length > 0 && (
+                  <span className="tabular ml-1.5 text-label font-normal text-ink-3">
+                    · {dayItems.length}개
+                  </span>
+                )}
+              </h2>
+              <div className="flex items-center gap-1">
+                {reorderable && reordering ? (
+                  <Button icon={Check} onClick={() => setReordering(false)}>
+                    완료
                   </Button>
-                </>
-              )}
+                ) : (
+                  <>
+                    {reorderable && (
+                      <Button
+                        variant="ghost"
+                        icon={ArrowUpDown}
+                        onClick={() => setReordering(true)}
+                      >
+                        순서 바꾸기
+                      </Button>
+                    )}
+                    <Button icon={Plus} onClick={() => setAdding(true)}>
+                      일정 추가
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-          {reorderable && reordering && (
-            <p className="mb-2 text-caption text-ink-3" role="status">
-              손잡이를 끌어 순서를 바꿔요. 키보드는 손잡이에서 스페이스 → 위·아래 → 스페이스.
-            </p>
-          )}
+            {reorderable && reordering && (
+              <p className="mb-2 text-caption text-ink-3" role="status">
+                손잡이를 끌어 순서를 바꿔요. 키보드는 손잡이에서 스페이스 → 위·아래 → 스페이스.
+              </p>
+            )}
 
-          {items.isPending ? (
-            <ListSkeleton />
-          ) : items.isError ? (
-            <Notice
-              tone="danger"
-              title="일정을 불러오지 못했어요"
-              action={
-                <Button size="sm" variant="ghost" onClick={() => items.refetch()}>
-                  다시 시도
-                </Button>
-              }
-            />
-          ) : dayItems.length === 0 ? (
-            <EmptyState
-              icon={<CalendarPlus size={24} aria-hidden />}
-              title="이 날은 아직 일정이 없어요"
-              description="위의 '일정 추가'에서 가고 싶은 곳을 여러 개 골라 한 번에 넣을 수 있어요. 순서는 나중에 끌어서 바꿀 수 있어요."
-            />
-          ) : (
-            <SortableDay
-              key={date}
-              tripId={t.id}
-              date={date}
-              items={dayItems}
-              onOpen={setEditing}
-              activeId={activeId}
-              onActive={setActiveId}
-              reordering={reorderable && reordering}
-            />
-          )}
-        </div>
+            {items.isPending ? (
+              <ListSkeleton />
+            ) : items.isError ? (
+              <Notice
+                tone="danger"
+                title="일정을 불러오지 못했어요"
+                action={
+                  <Button size="sm" variant="ghost" onClick={() => items.refetch()}>
+                    다시 시도
+                  </Button>
+                }
+              />
+            ) : dayItems.length === 0 ? (
+              <EmptyState
+                icon={<CalendarPlus size={24} aria-hidden />}
+                title="이 날은 아직 일정이 없어요"
+                description="위의 '일정 추가'에서 가고 싶은 곳을 여러 개 골라 한 번에 넣을 수 있어요. 순서는 나중에 끌어서 바꿀 수 있어요."
+              />
+            ) : (
+              <SortableDay
+                key={date}
+                tripId={t.id}
+                date={date}
+                items={dayItems}
+                onOpen={setEditing}
+                activeId={activeId}
+                onActive={setActiveId}
+                reordering={reorderable && reordering}
+              />
+            )}
+          </div>
+        )}
       </section>
 
       <StaysSheet trip={t} open={staysOpen} onClose={() => setStaysOpen(false)} />

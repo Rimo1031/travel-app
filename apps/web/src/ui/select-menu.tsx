@@ -27,7 +27,8 @@ export function SelectMenu<T extends string>({
   onChange: (v: T) => void;
   /** 스크린리더용 이름 (예: "한림공원 분류") */
   label: string;
-  size?: "sm" | "md";
+  /** lg는 56px (큰 금액 입력 옆) */
+  size?: "sm" | "md" | "lg";
   className?: string;
 }) {
   const id = useId();
@@ -112,7 +113,11 @@ export function SelectMenu<T extends string>({
             ? "h-12 w-full px-3.5 text-body text-ink"
             : cn(
                 "font-semibold text-ink-2 hover:text-ink",
-                size === "sm" ? "h-8 pr-2 pl-2.5 text-caption" : "h-10 pr-2.5 pl-3 text-label",
+                size === "sm"
+                  ? "h-8 pr-2 pl-2.5 text-caption"
+                  : size === "lg"
+                    ? "h-14 pr-3 pl-3.5 text-body"
+                    : "h-10 pr-2.5 pl-3 text-label",
               ),
           className,
         )}

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { currencySchema } from "./money.ts";
 
 /*
  * 여행·일정 API의 공용 스키마. 서버 DB 스키마(apps/server/src/db/schema.prisma)와 짝을 이룬다.
@@ -28,6 +29,10 @@ export const tripSchema = z.object({
   destinationLng: longitude.nullable(),
   /** IANA 시간대, 예: "Asia/Seoul" */
   timeZone: z.string().min(1),
+  /** 현지 통화 (경비의 기본 통화) */
+  currency: currencySchema,
+  /** 내 환율: 현지 통화 1단위 = n원. null이면 자동 환율 */
+  fxRate: z.number().positive().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -51,6 +56,10 @@ export const tripInputSchema = tripSchema
   .extend({
     destinationLat: latitude.nullish(),
     destinationLng: longitude.nullish(),
+    /** 현지 통화. 만들 때 빠지면 시간대로 추정, 수정 때 빠지면 그대로 */
+    currency: currencySchema.optional(),
+    /** 내 환율. 수정 때 빠지면 그대로, null이면 지우기 */
+    fxRate: z.number().positive().max(1_000_000).nullish(),
     /** 만들 때 함께 저장할 숙소. 수정(PUT)에서는 무시한다 (숙소는 /stays로 따로 관리) */
     stays: z.lazy(() => z.array(stayInputSchema).max(MAX_STAYS)).optional(),
   })
@@ -217,6 +226,8 @@ export const tripUpdateResultSchema = z.object({
   trip: tripSchema,
   /** 기간이 줄어 함께 지워진 일정 수 */
   removedItemCount: z.int().min(0),
+  /** 기간이 줄어 함께 지워진 경비 수 */
+  removedExpenseCount: z.int().min(0),
 });
 export type TripUpdateResult = z.infer<typeof tripUpdateResultSchema>;
 export const tripItemListSchema = z.object({ items: z.array(tripItemSchema) });
