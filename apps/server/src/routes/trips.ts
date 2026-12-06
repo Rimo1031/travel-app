@@ -9,6 +9,15 @@ import {
   fxQuoteSchema,
   homeViewSchema,
   meSchema,
+  packingImportResultSchema,
+  packingImportSchema,
+  packingItemInputSchema,
+  packingItemPatchSchema,
+  packingItemSchema,
+  packingListSchema,
+  packingOrderSchema,
+  packingTemplateInputSchema,
+  packingTemplateSchema,
   stayInputSchema,
   stayListSchema,
   stayPatchSchema,
@@ -39,25 +48,35 @@ import {
   createExpense,
   createItem,
   createItems,
+  createPackingItem,
   createStay,
   createTrip,
   deleteExpense,
   deleteItem,
+  deletePackingItem,
   deleteStay,
   deleteTrip,
   getFxQuote,
   getHome,
+  getPackingTemplate,
   getTrip,
+  importPacking,
   listExpenses,
   listItems,
+  listPacking,
   listStays,
   listTrips,
   type MarketRate,
   moveItem,
+  reorderPacking,
+  savePackingAsTemplate,
   setItemVisited,
+  setPackingChecked,
+  setPackingTemplate,
   TripsRuleError,
   updateExpense,
   updateItem,
+  updatePackingItem,
   updateStay,
   updateTrip,
 } from "../trips/index.ts";
@@ -69,6 +88,7 @@ const tripParams = z.object({ tripId: tripIdSchema });
 const itemParams = z.object({ itemId: z.uuid() });
 const stayParams = z.object({ stayId: z.uuid() });
 const expenseParams = z.object({ expenseId: z.uuid() });
+const packingParams = z.object({ itemId: z.uuid() });
 const notFound = { error: "not_found", message: "찾을 수 없어요" } as const;
 const errors = { 400: apiErrorSchema, 401: apiErrorSchema, 404: apiErrorSchema };
 
@@ -276,6 +296,127 @@ export function tripRoutes({
         (await deleteStay(scopeOf(req), req.params.stayId))
           ? reply.code(204).send(null)
           : reply.code(404).send(notFound),
+    );
+
+    /* ── 준비물 (docs/packing.md) ── */
+
+    app.get(
+      "/trips/:tripId/packing",
+      { schema: { params: tripParams, response: { 200: packingListSchema, ...errors } } },
+      async (req, reply) => {
+        const items = await listPacking(scopeOf(req), req.params.tripId);
+        return items ? { items } : reply.code(404).send(notFound);
+      },
+    );
+
+    app.post(
+      "/trips/:tripId/packing",
+      {
+        schema: {
+          params: tripParams,
+          body: packingItemInputSchema,
+          response: { 201: packingItemSchema, ...errors },
+        },
+      },
+      async (req, reply) => {
+        const item = await createPackingItem(scopeOf(req), req.params.tripId, req.body);
+        return item ? reply.code(201).send(item) : reply.code(404).send(notFound);
+      },
+    );
+
+    app.put(
+      "/trips/:tripId/packing/order",
+      {
+        schema: {
+          params: tripParams,
+          body: packingOrderSchema,
+          response: { 200: packingListSchema, ...errors },
+        },
+      },
+      async (req, reply) => {
+        const items = await reorderPacking(scopeOf(req), req.params.tripId, req.body.ids);
+        return items ? { items } : reply.code(404).send(notFound);
+      },
+    );
+
+    app.post(
+      "/trips/:tripId/packing/import",
+      {
+        schema: {
+          params: tripParams,
+          body: packingImportSchema,
+          response: { 200: packingImportResultSchema, ...errors },
+        },
+      },
+      async (req, reply) =>
+        (await importPacking(scopeOf(req), req.params.tripId, req.body)) ??
+        reply.code(404).send(notFound),
+    );
+
+    app.post(
+      "/trips/:tripId/packing/save-as-template",
+      { schema: { params: tripParams, response: { 200: packingTemplateSchema, ...errors } } },
+      async (req, reply) => {
+        const items = await savePackingAsTemplate(scopeOf(req), req.params.tripId);
+        return items ? { items } : reply.code(404).send(notFound);
+      },
+    );
+
+    app.patch(
+      "/packing/:itemId",
+      {
+        schema: {
+          params: packingParams,
+          body: packingItemPatchSchema,
+          response: { 200: packingItemSchema, ...errors },
+        },
+      },
+      async (req, reply) =>
+        (await updatePackingItem(scopeOf(req), req.params.itemId, req.body)) ??
+        reply.code(404).send(notFound),
+    );
+
+    app.delete(
+      "/packing/:itemId",
+      { schema: { params: packingParams, response: { 204: z.null(), ...errors } } },
+      async (req, reply) =>
+        (await deletePackingItem(scopeOf(req), req.params.itemId))
+          ? reply.code(204).send(null)
+          : reply.code(404).send(notFound),
+    );
+
+    // 챙김 체크·해제. 각각 멱등이다: 이미 그 상태면 바꾸지 않고 현재 항목을 준다.
+    app.put(
+      "/packing/:itemId/check",
+      { schema: { params: packingParams, response: { 200: packingItemSchema, ...errors } } },
+      async (req, reply) =>
+        (await setPackingChecked(scopeOf(req), req.params.itemId, true)) ??
+        reply.code(404).send(notFound),
+    );
+
+    app.delete(
+      "/packing/:itemId/check",
+      { schema: { params: packingParams, response: { 200: packingItemSchema, ...errors } } },
+      async (req, reply) =>
+        (await setPackingChecked(scopeOf(req), req.params.itemId, false)) ??
+        reply.code(404).send(notFound),
+    );
+
+    app.get(
+      "/family/packing-template",
+      { schema: { response: { 200: packingTemplateSchema, ...errors } } },
+      async (req) => ({ items: await getPackingTemplate(scopeOf(req)) }),
+    );
+
+    app.put(
+      "/family/packing-template",
+      {
+        schema: {
+          body: packingTemplateInputSchema,
+          response: { 200: packingTemplateSchema, ...errors },
+        },
+      },
+      async (req) => ({ items: await setPackingTemplate(scopeOf(req), req.body) }),
     );
 
     /* ── 경비 ── */

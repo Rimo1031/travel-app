@@ -23,6 +23,18 @@ export {
   updateItem,
 } from "./items.ts";
 export {
+  createPackingItem,
+  deletePackingItem,
+  getPackingTemplate,
+  importPacking,
+  listPacking,
+  reorderPacking,
+  savePackingAsTemplate,
+  setPackingChecked,
+  setPackingTemplate,
+  updatePackingItem,
+} from "./packing.ts";
+export {
   addPlaceDescriptionIfMissing,
   deletePlaceDescription,
   getPlaceDescription,
