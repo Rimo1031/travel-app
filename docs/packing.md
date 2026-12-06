@@ -9,8 +9,11 @@
 - **채우기:** 직접 입력 + 가족 기본 목록(템플릿) + 지난 여행에서 가져오기 + 앱의 추천 목록(`recommendedPacking`,
   할 일 7 · 필수품 7 · 의류 5 · 위생용품 6 · 전자기기 2 · 있으면 좋은 것 4, 모두 수량 1). AI 추천은 이번에 없다.
 - **위치:** 여행 화면 안 ('일정 | 경비 | 준비물' 전환). 날짜와 무관하므로 날짜 탭은 숨긴다.
+- **출발할 때 / 돌아올 때 (2026-12-06 더함):** 항목마다 체크가 둘이다. 출발할 때는 떠나기 전에 할 일과 물건을 챙기고,
+  돌아올 때는 숙소를 떠날 때·귀국할 때 빠뜨린 게 없는지 다시 체크한다('할 일'은 빼고). 숙소를 옮길 때는 '체크 모두 풀기'로
+  다시 시작한다. `/trips/:id/packing`으로 들어오면 여행지 오늘이 첫날 전이면 출발할 때, 아니면 돌아올 때를 연다.
 - **홈:** 출발 7일 전(여행지 기준 '오늘')부터 출발 전까지 다가오는 여행 카드에 '준비물 n개 남음'.
-  n은 수량이 아니라 체크 안 한 항목 수다.
+  n은 수량이 아니라 체크 안 한 항목 수다. 여행 마지막 날에는 '돌아갈 짐 n개 남음'(돌아올 때 체크, 할 일 제외).
 
 - **분류 (2026-12-06 바꿈):** 할 일 · 필수품 · 의류 · 위생용품 · 전자기기 · 있으면 좋은 것 · 기타. 처음의 서류·약은 필수품으로,
   아이는 기타로 옮겼다 (마이그레이션 `packing_categories`).
@@ -27,7 +30,8 @@
 | `memo` | 선택 |
 | `position` | 목록 안의 순서. 화면은 분류별로 묶고 그 안에서 이 순서로 보인다. |
 | `assignee_id` | 챙길 사람 (선택, 같은 가족만). null이면 공용. 사람이 가족에서 빠지면 공용이 된다 (`ON DELETE SET NULL`). |
-| `checked_at` · `checked_by_id` | 챙김 표시. 체크·체크 해제 API는 멱등이다 (이미 체크된 걸 다시 체크해도 처음 시각·사람 그대로). |
+| `checked_at` · `checked_by_id` | 출발할 때 챙김 표시. 체크·체크 해제 API는 멱등이다 (이미 체크된 걸 다시 체크해도 처음 시각·사람 그대로). |
+| `return_checked_at` · `return_checked_by_id` | 돌아올 때 다시 챙김 표시. 출발할 때 체크와 따로이고 똑같이 멱등이다. |
 | 기록·수정한 사람, 시각 | |
 
 ### 가족 기본 목록 (`packing_template_item`)
@@ -50,7 +54,8 @@
 - `PUT /api/trips/:tripId/packing/order` — 순서: 모든 항목 id를 원하는 순서대로. 그사이 가족이 추가·삭제해 어긋나면 400 `packing_order_mismatch` → 화면이 다시 불러온다.
 - `DELETE /api/packing/:itemId`
 - `DELETE /api/trips/:tripId/packing` — 비우기: 여행의 준비물을 모두 지운다 (`{ deleted }`). 기본 목록은 그대로.
-- `PUT /api/packing/:itemId/check` · `DELETE /api/packing/:itemId/check` — 체크·체크 해제 (멱등)
+- `PUT /api/packing/:itemId/check?leg=out|return` · `DELETE …` — 체크·체크 해제 (멱등, leg 기본 out)
+- `DELETE /api/trips/:tripId/packing/checks?leg=out|return` — 그 단계 체크 모두 풀기 (`{ unchecked }`)
 - `POST /api/trips/:tripId/packing/import` — `{ from: "template" }`, `{ from: "recommended" }`, `{ from: "trip", tripId }`. 추가·건너뛴 개수를 돌려준다.
 - `GET /api/family/packing-template` · `PUT /api/family/packing-template` — 기본 목록 조회·통째로 바꾸기
 - `POST /api/trips/:tripId/packing/save-as-template` — 지금 목록을 기본 목록으로

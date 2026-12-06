@@ -135,6 +135,27 @@ describe("여행 중: 현지 시각으로 맨 위가 바뀐다", () => {
     expect(home).toMatchObject({ dayCount: 4, clock: { time, diffMinutes: 0 } });
   });
 
+  test("마지막 날에만 돌아갈 짐: 할 일은 빼고 돌아올 때 체크 안 한 수", async () => {
+    const scope = await makeScope();
+    const trip = await seedJeju(scope);
+    const none = await getHome(scope, kst("2027-03-04T09:00:00"));
+    expect(none.state === "in_trip" && none.packingReturn).toBeNull(); // 준비물이 없으면 null
+
+    await createPackingItem(scope, trip.id, { title: "항공권 예약", category: "todo" });
+    const charger = await createPackingItem(scope, trip.id, {
+      title: "충전기",
+      category: "electronics",
+    });
+    await createPackingItem(scope, trip.id, { title: "우산" }); // 기타(null)도 센다
+    if (!charger) throw new Error("no item");
+    await setPackingChecked(scope, charger.id, true, "return");
+
+    const before = await getHome(scope, kst("2027-03-03T09:00:00"));
+    expect(before.state === "in_trip" && before.packingReturn).toBeNull();
+    const last = await getHome(scope, kst("2027-03-04T09:00:00"));
+    expect(last.state === "in_trip" && last.packingReturn).toEqual({ remaining: 1, total: 2 });
+  });
+
   test("마지막 날 20시 이후에는 오늘 일정 그대로, 내일은 없다", async () => {
     const scope = await makeScope();
     await seedJeju(scope);

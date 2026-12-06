@@ -6,13 +6,16 @@ import {
   type PackingItem,
   type PackingItemInput,
   type PackingItemPatch,
+  type PackingLeg,
   type PackingTemplateItem,
   packingClearResultSchema,
   packingImportResultSchema,
   packingItemSchema,
   packingListSchema,
+  packingOnReturn,
   packingTemplateSchema,
   packingTitleKey,
+  packingUncheckResultSchema,
   recommendedPacking,
   type Trip,
   tripListSchema,
@@ -28,11 +31,12 @@ import {
   ListPlus,
   Luggage,
   Plus,
+  RotateCcw,
   Trash2,
   Users,
 } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 import { ApiError, apiGet, apiSend } from "../api.ts";
 import { Avatar } from "../ui/avatar.tsx";
 import { Button, IconButton } from "../ui/button.tsx";
@@ -94,7 +98,15 @@ const filterLabels: Record<Filter, string> = { all: "전체", mine: "내 것", s
 
 type ImportNotice = { tone: "success" | "info"; text: string };
 
-export function PackingView({ trip }: { trip: Trip }) {
+/** 단계별 이름: 출발할 때 챙기기 / 돌아올 때 다시 챙기기 */
+const legLabels: Record<PackingLeg, string> = { out: "출발할 때", return: "돌아올 때" };
+
+/** 이 단계에서 체크했는지 */
+function checkedIn(item: PackingItem, leg: PackingLeg): boolean {
+  return (leg === "out" ? item.checkedAt : item.returnCheckedAt) !== null;
+}
+
+export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
   const queryClient = useQueryClient();
   const packing = usePacking(trip.id);
   const template = usePackingTemplate();
@@ -107,6 +119,7 @@ export function PackingView({ trip }: { trip: Trip }) {
   const [confirmClear, setConfirmClear] = useState(false);
   const [notice, setNotice] = useState<ImportNotice | null>(null);
   const [checkFailed, setCheckFailed] = useState(false);
+  const [confirmUncheck, setConfirmUncheck] = useState(false);
 
   const key = packingKey(trip.id);
   const refreshHome = () => void queryClient.invalidateQueries({ queryKey: ["home"] });
@@ -116,7 +129,7 @@ export function PackingView({ trip }: { trip: Trip }) {
     mutationFn: (v: { id: string; checked: boolean }) =>
       apiSend(
         v.checked ? "PUT" : "DELETE",
-        `/api/packing/${v.id}/check`,
+        `/api/packing/${v.id}/check?leg=${leg}`,
         undefined,
         packingItemSchema,
       ),
@@ -129,8 +142,12 @@ export function PackingView({ trip }: { trip: Trip }) {
           i.id === v.id
             ? {
                 ...i,
-                checkedAt: v.checked ? new Date().toISOString() : null,
-                checkedById: v.checked ? (me?.userId ?? null) : null,
+                [leg === "out" ? "checkedAt" : "returnCheckedAt"]: v.checked
+                  ? new Date().toISOString()
+                  : null,
+                [leg === "out" ? "checkedById" : "returnCheckedById"]: v.checked
+                  ? (me?.userId ?? null)
+                  : null,
               }
             : i,
         ),
@@ -199,9 +216,28 @@ export function PackingView({ trip }: { trip: Trip }) {
     },
   });
 
+  // 이 단계의 체크를 모두 푼다 (숙소를 옮길 때 돌아올 때 체크를 다시 하려고 등)
+  const uncheckAll = useMutation({
+    mutationFn: () =>
+      apiSend(
+        "DELETE",
+        `/api/trips/${trip.id}/packing/checks?leg=${leg}`,
+        undefined,
+        packingUncheckResultSchema,
+      ),
+    onSuccess: (r) => {
+      void queryClient.invalidateQueries({ queryKey: key });
+      refreshHome();
+      setConfirmUncheck(false);
+      setNotice({ tone: "success", text: `${legLabels[leg]} 체크 ${r.unchecked}개를 풀었어요.` });
+    },
+  });
+
   const all = packing.data ?? [];
-  const checked = all.filter((i) => i.checkedAt !== null).length;
-  const shown = all.filter((i) =>
+  // 돌아올 때는 '할 일'을 빼고 물건만
+  const inLeg = leg === "return" ? all.filter(packingOnReturn) : all;
+  const checked = inLeg.filter((i) => checkedIn(i, leg)).length;
+  const shown = inLeg.filter((i) =>
     filter === "all"
       ? true
       : filter === "mine"
@@ -250,6 +286,16 @@ export function PackingView({ trip }: { trip: Trip }) {
               onSelect: () => setConfirmSave(true),
             },
             { label: "기본 목록 고치기", icon: ListChecks, to: "/family#packing-template" },
+            ...(checked > 0
+              ? [
+                  {
+                    label: "체크 모두 풀기",
+                    icon: RotateCcw,
+                    hint: legLabels[leg],
+                    onSelect: () => setConfirmUncheck(true),
+                  },
+                ]
+              : []),
             ...(all.length > 0
               ? [
                   {
@@ -263,6 +309,29 @@ export function PackingView({ trip }: { trip: Trip }) {
           ]}
         />
       </div>
+
+      <nav aria-label="챙길 때" className="mb-2 flex w-full gap-1 rounded-md bg-subtle p-1 sm:w-72">
+        {(["out", "return"] as const).map((l) => (
+          <Link
+            key={l}
+            to={`/trips/${trip.id}/packing/${l}`}
+            replace
+            aria-current={leg === l ? "page" : undefined}
+            onClick={() => setNotice(null)}
+            className={cn(
+              "inline-flex h-9 flex-1 items-center justify-center rounded-sm text-label font-semibold transition-colors duration-150",
+              leg === l ? "bg-bg text-ink shadow-raised" : "text-ink-3 hover:text-ink",
+            )}
+          >
+            {legLabels[l]}
+          </Link>
+        ))}
+      </nav>
+      <p className="mb-4 text-caption text-ink-3">
+        {leg === "out"
+          ? "떠나기 전에 할 일과 챙길 물건을 체크해요."
+          : "숙소를 떠날 때·돌아올 때 빠뜨린 게 없는지 다시 체크해요. 숙소를 옮기면 메뉴의 '체크 모두 풀기'로 다시 시작해요."}
+      </p>
 
       {notice && (
         <div className="mb-3">
@@ -342,7 +411,11 @@ export function PackingView({ trip }: { trip: Trip }) {
         />
       ) : (
         <>
-          <PackingProgress checked={checked} total={all.length} />
+          <PackingProgress
+            label={leg === "out" ? "준비 완료" : "다시 챙긴 짐"}
+            checked={checked}
+            total={inLeg.length}
+          />
 
           {members.length > 1 && (
             <div
@@ -377,7 +450,11 @@ export function PackingView({ trip }: { trip: Trip }) {
             </p>
           )}
 
-          {shown.length === 0 ? (
+          {inLeg.length === 0 ? (
+            <p className="mt-6 rounded-md bg-subtle px-4 py-3 text-label text-ink-2">
+              돌아올 때 다시 챙길 물건이 없어요. '할 일'은 출발할 때만 보여요.
+            </p>
+          ) : shown.length === 0 ? (
             <p className="mt-6 rounded-md bg-subtle px-4 py-3 text-label text-ink-2">
               {filter === "mine"
                 ? "나에게 맡겨진 준비물이 없어요. 준비물을 눌러 챙길 사람을 정할 수 있어요."
@@ -387,7 +464,7 @@ export function PackingView({ trip }: { trip: Trip }) {
             packingCategories.map((c) => {
               const group = shown.filter((i) => i.category === c.value);
               if (group.length === 0) return null;
-              const done = group.filter((i) => i.checkedAt !== null).length;
+              const done = group.filter((i) => checkedIn(i, leg)).length;
               return (
                 <section key={c.label} aria-label={c.label} className="mt-6">
                   <h3 className="flex items-center gap-2 text-label font-semibold text-ink-2">
@@ -403,6 +480,14 @@ export function PackingView({ trip }: { trip: Trip }) {
                         key={item.id}
                         item={item}
                         assignee={memberOf(item.assigneeId)}
+                        checked={checkedIn(item, leg)}
+                        checkWord={
+                          leg === "return"
+                            ? "다시 챙김"
+                            : item.category === "todo"
+                              ? "완료"
+                              : "챙김"
+                        }
                         onToggle={(v) => toggle.mutate({ id: item.id, checked: v })}
                         onOpen={() => setEditing(item)}
                       />
@@ -499,15 +584,58 @@ export function PackingView({ trip }: { trip: Trip }) {
           </div>
         </div>
       </Dialog>
+
+      <Dialog
+        open={confirmUncheck}
+        onClose={() => setConfirmUncheck(false)}
+        label="체크 모두 풀기 확인"
+      >
+        <div className="pt-2">
+          <p className="pr-8 text-title font-bold text-ink">{legLabels[leg]} 체크를 모두 풀까요?</p>
+          <p className="mt-2 text-body text-ink-2">
+            체크한 {checked}개를 다시 안 챙긴 것으로 돌려요.{" "}
+            {leg === "return" ? "출발할 때" : "돌아올 때"} 체크와 준비물 목록은 그대로예요.
+          </p>
+          {uncheckAll.isError && (
+            <div className="mt-4">
+              <Notice tone="danger" title="체크를 풀지 못했어요">
+                잠시 후 다시 시도해 주세요.
+              </Notice>
+            </div>
+          )}
+          <div className="mt-6 flex flex-col gap-2">
+            <Button
+              block
+              size="lg"
+              icon={RotateCcw}
+              loading={uncheckAll.isPending}
+              onClick={() => uncheckAll.mutate()}
+            >
+              체크 모두 풀기
+            </Button>
+            <Button variant="ghost" block onClick={() => setConfirmUncheck(false)}>
+              취소
+            </Button>
+          </div>
+        </div>
+      </Dialog>
     </div>
   );
 }
 
-function PackingProgress({ checked, total }: { checked: number; total: number }) {
+function PackingProgress({
+  label,
+  checked,
+  total,
+}: {
+  label: string;
+  checked: number;
+  total: number;
+}) {
   const ratio = total === 0 ? 0 : checked / total;
   return (
-    <section aria-label="준비 완료" className="rounded-lg bg-subtle px-5 py-4">
-      <p className="text-label font-semibold text-ink-2">준비 완료</p>
+    <section aria-label={label} className="rounded-lg bg-subtle px-5 py-4">
+      <p className="text-label font-semibold text-ink-2">{label}</p>
       <p className="tabular mt-1 text-headline font-bold text-ink">
         {checked}
         <span className="text-title font-semibold text-ink-3"> / {total}</span>
@@ -537,15 +665,20 @@ function PackingProgress({ checked, total }: { checked: number; total: number })
 function PackingRow({
   item,
   assignee,
+  checked,
+  checkWord,
   onToggle,
   onOpen,
 }: {
   item: PackingItem;
   assignee: FamilyMember | undefined;
+  /** 지금 단계(출발할 때·돌아올 때)에서 체크했는지 */
+  checked: boolean;
+  /** 화면 읽기용 체크 이름 (챙김·완료·다시 챙김) */
+  checkWord: string;
   onToggle: (checked: boolean) => void;
   onOpen: () => void;
 }) {
-  const checked = item.checkedAt !== null;
   return (
     <li className="flex items-center gap-1 border-b border-line last:border-b-0">
       <label className="flex size-12 shrink-0 items-center justify-center rounded-md transition-colors duration-150 hover:bg-subtle has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary">
@@ -554,7 +687,7 @@ function PackingRow({
           className="sr-only"
           checked={checked}
           onChange={(e) => onToggle(e.target.checked)}
-          aria-label={`${item.title}${item.quantity > 1 ? ` ${item.quantity}개` : ""} ${item.category === "todo" ? "완료" : "챙김"}`}
+          aria-label={`${item.title}${item.quantity > 1 ? ` ${item.quantity}개` : ""} ${checkWord}`}
         />
         <span
           aria-hidden

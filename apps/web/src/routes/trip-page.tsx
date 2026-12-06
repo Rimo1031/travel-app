@@ -23,6 +23,7 @@ import {
   expenseCategoryOfItem,
   formatMoney,
   type ItemCategory,
+  type PackingLeg,
   type StayPlace,
   type Trip,
   type TripItem,
@@ -118,12 +119,15 @@ export function TripPage({
   view = "plan",
   summary = false,
   prep = false,
+  packingLeg,
 }: {
   view?: "plan" | "expenses" | "packing";
   /** 경비의 '전체' 요약 탭 */
   summary?: boolean;
   /** 경비의 '준비' 탭 (여행 전에 쓴 돈) */
   prep?: boolean;
+  /** 준비물 단계. 없으면 여행지 날짜로: 출발 전엔 출발할 때, 그 뒤엔 돌아올 때 */
+  packingLeg?: PackingLeg;
 }) {
   const { tripId = "", day } = useParams();
   const navigate = useNavigate();
@@ -346,7 +350,7 @@ export function TripPage({
 
       {view === "packing" ? (
         <section aria-label="준비물" className="mt-6">
-          <PackingView trip={t} />
+          <PackingView trip={t} leg={packingLeg ?? defaultPackingLeg(t)} />
         </section>
       ) : (
         <>
@@ -1359,14 +1363,23 @@ function EditForm({
 /* ── 보조 ────────────────────────────────────────────────────────── */
 
 /** 오늘(여행지 시간대)이 여행 기간 안이면 그날, 아니면 1일차 */
-function defaultDay(trip: Trip, dates: string[]): number {
-  const today = new Intl.DateTimeFormat("en-CA", {
+/** 준비물 기본 단계: 여행지 오늘이 첫날 전이면 출발할 때, 아니면 돌아올 때 */
+function defaultPackingLeg(trip: Trip): PackingLeg {
+  return tripToday(trip) < trip.startDate ? "out" : "return";
+}
+
+/** 여행지 시간대의 오늘 (YYYY-MM-DD) */
+function tripToday(trip: Trip): string {
+  return new Intl.DateTimeFormat("en-CA", {
     timeZone: trip.timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
-  const i = dates.indexOf(today);
+}
+
+function defaultDay(trip: Trip, dates: string[]): number {
+  const i = dates.indexOf(tripToday(trip));
   return i >= 0 ? i + 1 : 1;
 }
 

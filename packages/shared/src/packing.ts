@@ -51,6 +51,9 @@ export const packingItemSchema = z.object({
   /** 챙김 표시 시각. null이면 아직 */
   checkedAt: z.iso.datetime().nullable(),
   checkedById: z.uuid().nullable(),
+  /** 돌아올 때 다시 챙김 표시 (출발할 때 체크와 따로). null이면 아직 */
+  returnCheckedAt: z.iso.datetime().nullable(),
+  returnCheckedById: z.uuid().nullable(),
   updatedAt: z.iso.datetime(),
 });
 export type PackingItem = z.infer<typeof packingItemSchema>;
@@ -78,6 +81,22 @@ export const packingItemPatchSchema = z
   })
   .partial();
 export type PackingItemPatch = z.infer<typeof packingItemPatchSchema>;
+
+/**
+ * 체크 단계: out = 출발할 때 챙기기, return = 돌아올 때 다시 챙기기 (숙소를 떠날 때·귀국할 때).
+ * 돌아올 때 목록에는 '할 일'이 없다 (packingOnReturn)
+ */
+export const packingLegSchema = z.enum(["out", "return"]);
+export type PackingLeg = z.infer<typeof packingLegSchema>;
+export const packingLegQuerySchema = z.object({ leg: packingLegSchema.default("out") });
+
+/** 돌아올 때 다시 챙길 항목인지: 할 일이 아닌 것 (분류 없음 포함) */
+export function packingOnReturn(item: { category: PackingCategory | null }): boolean {
+  return item.category !== "todo";
+}
+
+/** 체크 모두 풀기 결과: 푼 개수 */
+export const packingUncheckResultSchema = z.object({ unchecked: z.int().min(0) });
 
 /** 비우기 결과: 지운 개수 */
 export const packingClearResultSchema = z.object({ deleted: z.int().min(0) });

@@ -52,6 +52,7 @@ async function inTrip(
     tomorrow: isLastDay ? null : await loadDay(trip, addDays(local.date, 1)),
     stay: await stayFor(trip, local.date),
     spentToday: await spentOn(trip, local.date),
+    packingReturn: isLastDay ? await packingReturnLeft(trip) : null,
   };
 }
 
@@ -115,6 +116,20 @@ async function packingLeft(trip: Trip) {
     prisma.packingItem.count({ where: { tripId: trip.id, checkedAt: null } }),
   ]);
   return { remaining, total };
+}
+
+/** 돌아갈 짐: '할 일'이 아닌 준비물 중 돌아올 때 체크 안 한 수. 준비물이 없으면 null */
+async function packingReturnLeft(trip: Trip) {
+  // category가 NULL(기타)인 것도 넣어야 하므로 not 대신 OR로 쓴다
+  const onReturn = {
+    tripId: trip.id,
+    OR: [{ category: null }, { category: { not: "todo" as const } }],
+  };
+  const [total, remaining] = await Promise.all([
+    prisma.packingItem.count({ where: onReturn }),
+    prisma.packingItem.count({ where: { ...onReturn, returnCheckedAt: null } }),
+  ]);
+  return total > 0 ? { remaining, total } : null;
 }
 
 /** 그날의 숙소, 없으면 그 전 날들 중 가장 가까운 숙소 */

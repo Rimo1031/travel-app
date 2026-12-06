@@ -47,6 +47,7 @@ model AppUser {
   invitesUsed     Invite[]      @relation("InviteUsedBy")
   assignedPacking PackingItem[] @relation("PackingItemAssignee")
   checkedPacking  PackingItem[] @relation("PackingItemCheckedBy")
+  returnPacking   PackingItem[] @relation("PackingItemReturnCheckedBy")
   createdPacking  PackingItem[] @relation("PackingItemCreatedBy")
   updatedPacking  PackingItem[] @relation("PackingItemUpdatedBy")
 
@@ -271,30 +272,34 @@ enum PackingCategory {
 
 /// 여행 준비물 (docs/packing.md). 가족 공용 목록이고, 챙길 사람(assignee)은 선택이다.
 model PackingItem {
-  id          String           @id @default(uuid()) @db.Uuid
-  tripId      String           @map("trip_id")
-  title       String
+  id                String           @id @default(uuid()) @db.Uuid
+  tripId            String           @map("trip_id")
+  title             String
   /// 챙길 개수 (1–99, DB CHECK). 1이면 화면에 따로 표시하지 않는다
-  quantity    Int              @default(1)
+  quantity          Int              @default(1)
   /// 없으면 기타
-  category    PackingCategory?
-  memo        String?
+  category          PackingCategory?
+  memo              String?
   /// 목록 안의 순서. 작을수록 먼저 (화면은 분류별로 묶고 그 안에서 이 순서)
-  position    Int
+  position          Int
   /// 챙길 사람 (같은 가족, trips 모듈에서 검증). null이면 공용
-  assigneeId  String?          @map("assignee_id") @db.Uuid
-  /// 챙김 표시 시각. null이면 아직. 체크·체크 해제 API는 멱등이다
-  checkedAt   DateTime?        @map("checked_at") @db.Timestamptz(3)
-  checkedById String?          @map("checked_by_id") @db.Uuid
-  createdById String?          @map("created_by_id") @db.Uuid
-  updatedById String?          @map("updated_by_id") @db.Uuid
-  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
-  trip        Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  assignee    AppUser?         @relation("PackingItemAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
-  checkedBy   AppUser?         @relation("PackingItemCheckedBy", fields: [checkedById], references: [id], onDelete: SetNull)
-  createdBy   AppUser?         @relation("PackingItemCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  updatedBy   AppUser?         @relation("PackingItemUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  assigneeId        String?          @map("assignee_id") @db.Uuid
+  /// 출발할 때 챙김 표시 시각. null이면 아직. 체크·체크 해제 API는 멱등이다
+  checkedAt         DateTime?        @map("checked_at") @db.Timestamptz(3)
+  checkedById       String?          @map("checked_by_id") @db.Uuid
+  /// 돌아올 때 다시 챙김 표시 (숙소를 떠날 때·귀국할 때). 출발할 때 체크와 따로다. 멱등
+  returnCheckedAt   DateTime?        @map("return_checked_at") @db.Timestamptz(3)
+  returnCheckedById String?          @map("return_checked_by_id") @db.Uuid
+  createdById       String?          @map("created_by_id") @db.Uuid
+  updatedById       String?          @map("updated_by_id") @db.Uuid
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  trip              Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  assignee          AppUser?         @relation("PackingItemAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  checkedBy         AppUser?         @relation("PackingItemCheckedBy", fields: [checkedById], references: [id], onDelete: SetNull)
+  returnCheckedBy   AppUser?         @relation("PackingItemReturnCheckedBy", fields: [returnCheckedById], references: [id], onDelete: SetNull)
+  createdBy         AppUser?         @relation("PackingItemCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy         AppUser?         @relation("PackingItemUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
 
   @@index([tripId, position])
   @@map("packing_item")

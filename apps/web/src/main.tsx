@@ -37,6 +37,11 @@ const router = createBrowserRouter([
       { path: "/trips/:tripId/expenses/all", element: <TripPage view="expenses" summary /> },
       { path: "/trips/:tripId/expenses/prep", element: <TripPage view="expenses" prep /> },
       { path: "/trips/:tripId/packing", element: <TripPage view="packing" /> },
+      { path: "/trips/:tripId/packing/out", element: <TripPage view="packing" packingLeg="out" /> },
+      {
+        path: "/trips/:tripId/packing/return",
+        element: <TripPage view="packing" packingLeg="return" />,
+      },
       { path: "/trips/:tripId/edit", element: <EditTripPage /> },
       { path: "/design", element: <DesignPage /> },
       { path: "/family", element: <FamilyPage /> },

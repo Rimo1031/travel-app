@@ -15,10 +15,12 @@ import {
   packingItemInputSchema,
   packingItemPatchSchema,
   packingItemSchema,
+  packingLegQuerySchema,
   packingListSchema,
   packingOrderSchema,
   packingTemplateInputSchema,
   packingTemplateSchema,
+  packingUncheckResultSchema,
   stayInputSchema,
   stayListSchema,
   stayPatchSchema,
@@ -76,6 +78,7 @@ import {
   setPackingChecked,
   setPackingTemplate,
   TripsRuleError,
+  uncheckAllPacking,
   updateExpense,
   updateItem,
   updatePackingItem,
@@ -397,21 +400,50 @@ export function tripRoutes({
           : reply.code(404).send(notFound),
     );
 
-    // 챙김 체크·해제. 각각 멱등이다: 이미 그 상태면 바꾸지 않고 현재 항목을 준다.
+    // 챙김 체크·해제 (?leg=out 출발할 때(기본) / return 돌아올 때). 각각 멱등이다:
+    // 이미 그 상태면 바꾸지 않고 현재 항목을 준다.
     app.put(
       "/packing/:itemId/check",
-      { schema: { params: packingParams, response: { 200: packingItemSchema, ...errors } } },
+      {
+        schema: {
+          params: packingParams,
+          querystring: packingLegQuerySchema,
+          response: { 200: packingItemSchema, ...errors },
+        },
+      },
       async (req, reply) =>
-        (await setPackingChecked(scopeOf(req), req.params.itemId, true)) ??
+        (await setPackingChecked(scopeOf(req), req.params.itemId, true, req.query.leg)) ??
         reply.code(404).send(notFound),
     );
 
     app.delete(
       "/packing/:itemId/check",
-      { schema: { params: packingParams, response: { 200: packingItemSchema, ...errors } } },
+      {
+        schema: {
+          params: packingParams,
+          querystring: packingLegQuerySchema,
+          response: { 200: packingItemSchema, ...errors },
+        },
+      },
       async (req, reply) =>
-        (await setPackingChecked(scopeOf(req), req.params.itemId, false)) ??
+        (await setPackingChecked(scopeOf(req), req.params.itemId, false, req.query.leg)) ??
         reply.code(404).send(notFound),
+    );
+
+    // 한 단계 체크 모두 풀기 (숙소를 옮길 때 돌아올 때 체크를 다시 하려고 등)
+    app.delete(
+      "/trips/:tripId/packing/checks",
+      {
+        schema: {
+          params: tripParams,
+          querystring: packingLegQuerySchema,
+          response: { 200: packingUncheckResultSchema, ...errors },
+        },
+      },
+      async (req, reply) => {
+        const unchecked = await uncheckAllPacking(scopeOf(req), req.params.tripId, req.query.leg);
+        return unchecked === null ? reply.code(404).send(notFound) : { unchecked };
+      },
     );
 
     app.get(

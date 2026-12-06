@@ -33,6 +33,7 @@ export {
   savePackingAsTemplate,
   setPackingChecked,
   setPackingTemplate,
+  uncheckAllPacking,
   updatePackingItem,
 } from "./packing.ts";
 export {

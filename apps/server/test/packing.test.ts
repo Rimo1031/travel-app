@@ -132,6 +132,39 @@ describe("준비물 API", () => {
     expect((await check(lee.h, "DELETE")).json()).toMatchObject({ checkedAt: null });
   });
 
+  test("돌아올 때 체크는 출발할 때 체크와 따로이고, 단계별로 모두 풀 수 있다", async () => {
+    const { kim, lee, park, trip, add, list } = await setup();
+    const item = (await add({ title: "충전기" })).json();
+    const other = (await add({ title: "여권" })).json();
+    const check = (id: string, leg: string, h = kim.h, method: "PUT" | "DELETE" = "PUT") =>
+      app.inject({ method, url: `/api/packing/${id}/check?leg=${leg}`, headers: h });
+
+    expect((await check(item.id, "out")).json()).toMatchObject({ returnCheckedAt: null });
+    const back = (await check(item.id, "return", lee.h)).json();
+    expect(back.checkedById).toBe(kim.id);
+    expect(back.returnCheckedById).toBe(lee.id);
+    expect(back.returnCheckedAt).not.toBeNull();
+    expect(back.updatedAt).toBe(item.updatedAt);
+    // 멱등: 다시 체크해도 처음 사람 그대로
+    expect((await check(item.id, "return")).json().returnCheckedById).toBe(lee.id);
+    expect((await check(item.id, "sideways")).statusCode).toBe(400);
+    await check(other.id, "return");
+
+    const uncheck = (leg: string, h = kim.h) =>
+      app.inject({
+        method: "DELETE",
+        url: `/api/trips/${trip.id}/packing/checks?leg=${leg}`,
+        headers: h,
+      });
+    expect((await uncheck("return", park.h)).statusCode).toBe(404);
+    expect((await uncheck("return")).json()).toEqual({ unchecked: 2 });
+    const items = (await list()).json().items;
+    expect(items.every((i: { returnCheckedAt: null }) => i.returnCheckedAt === null)).toBe(true);
+    // 출발할 때 체크는 그대로, 편집 시각도 그대로
+    expect(items[0]).toMatchObject({ checkedById: kim.id, updatedAt: item.updatedAt });
+    expect((await uncheck("out")).json()).toEqual({ unchecked: 1 });
+  });
+
   test("다른 가족의 준비물은 보이지도 바뀌지도 않는다", async () => {
     const { park, trip, add, list } = await setup();
     const item = (await add({ title: "여권" })).json();

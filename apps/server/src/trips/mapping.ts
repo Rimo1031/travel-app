@@ -113,6 +113,8 @@ export function toPackingItem(r: PackingItemRecord): PackingItem {
     assigneeId: r.assigneeId,
     checkedAt: r.checkedAt ? r.checkedAt.toISOString() : null,
     checkedById: r.checkedById,
+    returnCheckedAt: r.returnCheckedAt ? r.returnCheckedAt.toISOString() : null,
+    returnCheckedById: r.returnCheckedById,
     updatedAt: r.updatedAt.toISOString(),
   };
 }

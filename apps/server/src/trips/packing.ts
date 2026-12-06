@@ -5,6 +5,7 @@ import {
   type PackingItem,
   type PackingItemInput,
   type PackingItemPatch,
+  type PackingLeg,
   type PackingTemplateInput,
   type PackingTemplateItem,
   packingTitleKey,
@@ -143,28 +144,57 @@ export async function clearPacking(scope: FamilyScope, tripId: string): Promise<
   return count;
 }
 
+/** 단계별 체크 칸 */
+function legFields(leg: PackingLeg) {
+  return leg === "out"
+    ? ({ at: "checkedAt", by: "checkedById" } as const)
+    : ({ at: "returnCheckedAt", by: "returnCheckedById" } as const);
+}
+
 /**
- * 챙김 표시(checked=true)·해제(false). 멱등: 이미 그 상태면 바꾸지 않아서, 가족이 동시에 체크해도
- * 처음 체크한 시각·사람이 남는다. 체크는 편집이 아니므로 updatedAt·updatedBy는 그대로 둔다. 없으면 null.
+ * 챙김 표시(checked=true)·해제(false). leg는 출발할 때(out)·돌아올 때(return) 중 어느 체크인지.
+ * 멱등: 이미 그 상태면 바꾸지 않아서, 가족이 동시에 체크해도 처음 체크한 시각·사람이 남는다.
+ * 체크는 편집이 아니므로 updatedAt·updatedBy는 그대로 둔다. 없으면 null.
  */
 export async function setPackingChecked(
   scope: FamilyScope,
   itemId: string,
   checked: boolean,
+  leg: PackingLeg = "out",
 ): Promise<PackingItem | null> {
   const found = await prisma.packingItem.findFirst({
     where: { id: itemId, trip: { familyId: scope.familyId } },
     select: { id: true, updatedAt: true },
   });
   if (!found) return null;
+  const { at, by } = legFields(leg);
   await prisma.packingItem.updateMany({
-    where: checked ? { id: found.id, checkedAt: null } : { id: found.id, checkedAt: { not: null } },
+    where: { id: found.id, [at]: checked ? null : { not: null } },
     data: checked
-      ? { checkedAt: new Date(), checkedById: scope.userId, updatedAt: found.updatedAt }
-      : { checkedAt: null, checkedById: null, updatedAt: found.updatedAt },
+      ? { [at]: new Date(), [by]: scope.userId, updatedAt: found.updatedAt }
+      : { [at]: null, [by]: null, updatedAt: found.updatedAt },
   });
   const row = await prisma.packingItem.findUnique({ where: { id: found.id } });
   return row ? toPackingItem(row) : null;
+}
+
+/**
+ * 여행 준비물의 한 단계 체크를 모두 푼다 (예: 숙소를 옮길 때 돌아올 때 체크를 다시 하려고).
+ * 푼 개수, 여행이 없으면 null. 편집 기록(updatedAt)은 그대로 둔다.
+ */
+export async function uncheckAllPacking(
+  scope: FamilyScope,
+  tripId: string,
+  leg: PackingLeg,
+): Promise<number | null> {
+  const trip = await findTrip(prisma, scope, tripId);
+  if (!trip) return null;
+  // updateMany는 @updatedAt을 새로 찍으므로 SQL로 바꿔 updated_at을 그대로 둔다
+  const count =
+    leg === "out"
+      ? await prisma.$executeRaw`UPDATE "packing_item" SET "checked_at" = NULL, "checked_by_id" = NULL WHERE "trip_id" = ${trip.id} AND "checked_at" IS NOT NULL`
+      : await prisma.$executeRaw`UPDATE "packing_item" SET "return_checked_at" = NULL, "return_checked_by_id" = NULL WHERE "trip_id" = ${trip.id} AND "return_checked_at" IS NOT NULL`;
+  return count;
 }
 
 /**
