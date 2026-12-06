@@ -57,7 +57,7 @@ import {
 /*
  * 메인 화면. 서버(/api/home)가 여행지 현지 시각으로 상황과 시간대를 정해 준다.
  * - 여행 중: 첫 일정 방문 전까지 오늘 미리보기(오늘 날씨·AI 요약), 그 뒤로는 진행 중·다음 일정(현재 위치),
- *   오늘 일정을 다 돌면(위치가 없으면 20시부터) 오늘 마무리: 숙소로 길찾기 버튼 + 내일 날씨(3시간 단위) + 내일 AI 요약
+ *   오늘 일정을 다 돌면(위치가 없으면 20시부터) 오늘 마무리: 숙소로 길찾기 버튼 + 내일 미리보기
  * - 여행 전: D-day, 일정 없는 날, 출발 전날 20시 이후에는 첫날 미리보기
  * - 여행 없음: 첫 여행 만들기
  */
@@ -150,7 +150,7 @@ function TripTitleLink({ tripId, name }: { tripId: string; name: string }) {
  * 여행 중 화면의 아래쪽 내용 (고르는 규칙은 shared의 pickHomeMode).
  * - preview: 첫 일정 방문 전까지 — 오늘 날씨(1시간 단위) + AI 요약 + 첫 일정 길찾기 + 접어 둔 오늘 일정
  * - today: 오늘 날씨(1시간 단위) + 현재 위치로 진행 중·다음 일정 (위치가 없으면 오늘 일정 전체)
- * - wrapup: 오늘 마무리 — 숙소로 길찾기 버튼 + 내일 날씨(3시간 단위) + 내일 미리보기(AI 요약만)
+ * - wrapup: 오늘 마무리 — 숙소로 길찾기 버튼 + 오늘 쓴 돈 + 내일 미리보기(오늘 미리보기와 같은 화면, 첫 일정 길찾기 없이)
  */
 
 function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> }) {
@@ -185,22 +185,7 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
       </header>
 
       <div className="mt-5 border-t border-line pt-4">
-        {mode === "preview" && (
-          <>
-            <h2 className="text-subtitle font-semibold text-ink">오늘 미리보기</h2>
-            <HourlyWeatherStrip
-              tripId={trip.id}
-              date={today.date}
-              step={1}
-              label="오늘 여행지 날씨"
-            />
-            {/* 요약은 관광 일정으로만 만든다 (서버의 day-summaries) */}
-            {today.items.some((i) => i.category === "sight") && (
-              <DaySummaryCard tripId={trip.id} date={today.date} />
-            )}
-            <TodayPreview day={today} />
-          </>
-        )}
+        {mode === "preview" && <DayPreviewSection tripId={trip.id} day={today} dayWord="오늘" />}
         {mode === "today" && (
           <>
             <h2 className="text-subtitle font-semibold text-ink">오늘 일정</h2>
@@ -217,63 +202,42 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
           <>
             <h2 className="text-subtitle font-semibold text-ink">오늘 마무리</h2>
             {stay && <GoToStayButton stay={stay} />}
-            {tomorrow && (
-              <HourlyWeatherStrip
-                tripId={trip.id}
-                date={tomorrow.date}
-                label={`내일 여행지 날씨 (${tomorrow.dayIndex}일차)`}
-              />
-            )}
+            <SpentTodayLink
+              tripId={trip.id}
+              dayIndex={todayIndex}
+              spent={spentToday}
+              look="button"
+              className="mt-2"
+            />
             {tomorrow ? (
-              // 내일 미리보기는 AI 요약만 (관광 일정이 없거나 요약을 못 만들면 아무것도 없다)
-              tomorrow.items.some((i) => i.category === "sight") && (
-                <DaySummaryCard
+              // 오늘 미리보기와 같은 화면에 내일 데이터 (첫 일정 길찾기는 빼고)
+              <div className="mt-3 border-t border-line pt-4">
+                <DayPreviewSection
                   tripId={trip.id}
-                  date={tomorrow.date}
-                  label={`AI 요약 · 내일 미리보기 (${tomorrow.dayIndex}일차)`}
-                  loadingText="AI가 내일 일정을 요약하는 중이에요"
+                  day={tomorrow}
+                  dayWord="내일"
+                  as="h3"
+                  showFirst={false}
                 />
-              )
+              </div>
             ) : (
               <p className="mt-3 text-label text-ink-3">
                 여행 마지막 날이에요. 오늘 일정을 모두 마쳤어요.
               </p>
             )}
-            <ShowTodayToggle day={today} highlight={picked?.current?.id ?? null} />
           </>
         )}
       </div>
 
-      <Link
-        to={`/trips/${trip.id}/expenses/day/${todayIndex}`}
-        className="-mx-2 mt-3 flex items-center justify-between rounded-md px-2 py-2.5 text-label font-semibold text-ink-2 transition-colors duration-150 hover:bg-subtle hover:text-ink"
-      >
-        <span className="flex items-center gap-2">
-          <WalletCards size={18} aria-hidden className="text-ink-3" />
-          오늘 쓴 돈
-        </span>
-        <span className="tabular flex items-center gap-1 text-ink">
-          {spentToday.count > 0 ? (
-            <>
-              {formatMoney(spentToday.krw, "KRW")}
-              <span className="font-normal text-ink-3">· {spentToday.count}건</span>
-            </>
-          ) : (
-            <span className="font-normal text-ink-3">기록하기</span>
-          )}
-          <ChevronRight size={18} aria-hidden className="text-ink-3" />
-        </span>
-      </Link>
-      <Link
-        to={`/trips/${trip.id}`}
-        className="-mx-2 flex items-center justify-between rounded-md px-2 py-2.5 text-label font-semibold text-ink-2 transition-colors duration-150 hover:bg-subtle hover:text-ink"
-      >
-        <span className="flex items-center gap-2">
-          <CalendarDays size={18} aria-hidden className="text-ink-3" />
-          전체 일정 보기
-        </span>
-        <ChevronRight size={18} aria-hidden className="text-ink-3" />
-      </Link>
+      {/* 오늘 마무리에서는 위로 올라간다. 전체 일정은 여행 제목을 눌러 본다 */}
+      {mode !== "wrapup" && (
+        <SpentTodayLink
+          tripId={trip.id}
+          dayIndex={todayIndex}
+          spent={spentToday}
+          className="mt-3"
+        />
+      )}
     </section>
   );
 }
@@ -524,12 +488,10 @@ function DayList({ day, highlight = null }: { day: HomeDay; highlight?: string |
 function DaySummaryCard({
   tripId,
   date,
-  label = "AI 요약",
   loadingText = "AI가 오늘 일정을 요약하는 중이에요",
 }: {
   tripId: string;
   date: string;
-  label?: string;
   loadingText?: string;
 }) {
   const q = useQuery({
@@ -557,7 +519,7 @@ function DaySummaryCard({
     <div className="mt-3 rounded-md bg-ai-soft px-4 py-3">
       <p className="flex items-center gap-1.5 text-caption font-semibold text-ai">
         <Sparkles size={14} aria-hidden />
-        {label}
+        AI 요약
       </p>
       <p className="mt-1 text-body text-pretty text-ink">{summary}</p>
     </div>
@@ -592,17 +554,129 @@ function PreviewList({ day }: { day: HomeDay }) {
 }
 
 /**
- * 오늘 미리보기 (첫 일정 방문 전): 첫 일정으로 가는 길찾기 + 접어 둔 전체 일정 목록.
+ * 오늘 쓴 돈 (원화 합계·건수) → 그날 경비 화면.
+ * look="row": 카드 아래 줄 / "button": 오늘 마무리에서 숙소 길찾기 아래 보조(secondary) 버튼
+ */
+function SpentTodayLink({
+  tripId,
+  dayIndex,
+  spent,
+  look = "row",
+  className,
+}: {
+  tripId: string;
+  dayIndex: number;
+  spent: { krw: number; count: number };
+  look?: "row" | "button";
+  className?: string;
+}) {
+  if (look === "button") {
+    return (
+      <Link
+        to={`/trips/${tripId}/expenses/day/${dayIndex}`}
+        className={cn(buttonClass({ variant: "secondary", size: "md", block: true }), className)}
+      >
+        <WalletCards size={18} aria-hidden />
+        {spent.count > 0 ? (
+          <>
+            오늘 쓴 돈
+            <span className="tabular font-normal">
+              {formatMoney(spent.krw, "KRW")} · {spent.count}건
+            </span>
+          </>
+        ) : (
+          "오늘 쓴 돈 기록하기"
+        )}
+      </Link>
+    );
+  }
+  return (
+    <Link
+      to={`/trips/${tripId}/expenses/day/${dayIndex}`}
+      className={cn(
+        "-mx-2 flex items-center justify-between rounded-md px-2 py-2.5 text-label font-semibold text-ink-2 transition-colors duration-150 hover:bg-subtle hover:text-ink",
+        className,
+      )}
+    >
+      <span className="flex items-center gap-2">
+        <WalletCards size={18} aria-hidden className="text-ink-3" />
+        오늘 쓴 돈
+      </span>
+      <span className="tabular flex items-center gap-1 text-ink">
+        {spent.count > 0 ? (
+          <>
+            {formatMoney(spent.krw, "KRW")}
+            <span className="font-normal text-ink-3">· {spent.count}건</span>
+          </>
+        ) : (
+          <span className="font-normal text-ink-3">기록하기</span>
+        )}
+        <ChevronRight size={18} aria-hidden className="text-ink-3" />
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * 하루 미리보기: 제목 + 여행지 날씨(1시간 단위) + AI 요약(관광 일정이 있을 때) + 첫 일정 길찾기 + 접어 둔 일정.
+ * '오늘 미리보기'(첫 일정 방문 전)와 '오늘 마무리'의 '내일 미리보기'가 같이 쓴다 (문구·데이터만 다르다).
+ * 내일 미리보기는 첫 일정 길찾기를 빼고 쓴다 (showFirst=false).
+ */
+function DayPreviewSection({
+  tripId,
+  day,
+  dayWord,
+  as: Heading = "h2",
+  showFirst = true,
+}: {
+  tripId: string;
+  day: HomeDay;
+  dayWord: "오늘" | "내일";
+  as?: "h2" | "h3";
+  showFirst?: boolean;
+}) {
+  return (
+    <>
+      <Heading className="text-subtitle font-semibold text-ink">{dayWord} 미리보기</Heading>
+      <HourlyWeatherStrip
+        tripId={tripId}
+        date={day.date}
+        step={1}
+        label={`${dayWord} 여행지 날씨`}
+      />
+      {/* 요약은 관광 일정으로만 만든다 (서버의 day-summaries) */}
+      {day.items.some((i) => i.category === "sight") && (
+        <DaySummaryCard
+          tripId={tripId}
+          date={day.date}
+          loadingText={`AI가 ${dayWord} 일정을 요약하는 중이에요`}
+        />
+      )}
+      <DayPreviewBody day={day} dayWord={dayWord} showFirst={showFirst} />
+    </>
+  );
+}
+
+/**
+ * 미리보기 본문: 첫 일정으로 가는 길찾기 + 접어 둔 전체 일정 목록.
  * 첫 일정은 숙소가 아닌 첫 항목 (숙소는 보통 그날 목록 끝이나 처음에 있어 출발지가 된다).
  */
-function TodayPreview({ day }: { day: HomeDay }) {
+function DayPreviewBody({
+  day,
+  dayWord,
+  showFirst,
+}: {
+  day: HomeDay;
+  dayWord: "오늘" | "내일";
+  showFirst: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const listId = useId();
   if (day.items.length === 0) return <EmptyDay />;
   const first = day.items.find((i) => i.category !== "stay") ?? day.items[0];
   return (
     <>
-      {first && (
+      {showFirst && first && (
         <div className="mt-3">
           <NowCard kind="first" item={first} />
         </div>
@@ -619,7 +693,7 @@ function TodayPreview({ day }: { day: HomeDay }) {
           aria-hidden
           className={cn("transition-transform duration-150", open && "rotate-180")}
         />
-        오늘 일정 모두 보기
+        {dayWord} 일정 모두 보기
         <span className="tabular font-normal">({day.items.length})</span>
       </button>
       <div id={listId} hidden={!open}>
