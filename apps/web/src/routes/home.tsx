@@ -36,7 +36,7 @@ import {
   CategoryIcon,
   formatDate,
   formatShortDate,
-  ItemPlaceLines,
+  ItemPlaceLine,
   mapHref,
 } from "../ui/trip-item.tsx";
 
@@ -228,7 +228,7 @@ function DayList({ day }: { day: HomeDay }) {
             <CategoryIcon category={item.category} />
             <div className="min-w-0 flex-1">
               <p className="text-body font-semibold text-ink">{item.title}</p>
-              <ItemPlaceLines item={item} />
+              <ItemPlaceLine item={item} />
             </div>
             {map && (
               <a

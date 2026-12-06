@@ -63,7 +63,7 @@ import {
   categories,
   formatDate,
   formatShortDate,
-  ItemPlaceLines,
+  ItemPlaceLine,
   mapHref,
   tripDates,
 } from "../ui/trip-item.tsx";
@@ -725,7 +725,7 @@ function SortableRow({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-body font-semibold text-ink">{item.title}</span>
-          <ItemPlaceLines item={item} />
+          <ItemPlaceLine item={item} />
           {item.memo && (
             <span className="mt-1 line-clamp-2 block text-label text-ink-2">{item.memo}</span>
           )}

@@ -34,32 +34,31 @@ export function CategoryIcon({ category }: { category: ItemCategory | null }) {
   );
 }
 
-/** 일정 목록에 보일 장소: 장소 이름만 (주소는 보이지 않는다). 제목과 같으면 null */
-export function placeText(item: Pick<TripItem, "title" | "placeName">): string | null {
+/** 장소 이름: 제목과 같으면 null (제목이 이미 보여 준다) */
+function placeText(item: Pick<TripItem, "title" | "placeName">): string | null {
   const name = item.placeName?.trim();
   return name && name !== item.title.trim() ? name : null;
 }
 
 /**
- * 제목 아래 장소 줄: 장소 이름(제목과 다를 때)과 그 아래 장소 설명.
- * 버튼 안에서도 쓰도록 span(block)으로 그린다.
+ * 제목 아래 한 줄: 장소 설명 → 장소 이름(제목과 다를 때) → 주소 중 앞에서부터 있는 하나만.
+ * 설명은 두 줄까지, 이름·주소는 한 줄. 버튼 안에서도 쓰도록 span(block)으로 그린다.
  */
-export function ItemPlaceLines({
+export function ItemPlaceLine({
   item,
 }: {
-  item: Pick<TripItem, "title" | "placeName" | "placeDescription">;
+  item: Pick<TripItem, "title" | "placeName" | "address" | "placeDescription">;
 }) {
-  const place = placeText(item);
-  return (
-    <>
-      {place && <span className="mt-0.5 block truncate text-label text-ink-3">{place}</span>}
-      {item.placeDescription && (
-        <span className="mt-0.5 line-clamp-2 block text-caption text-pretty text-ink-3">
-          {item.placeDescription}
-        </span>
-      )}
-    </>
-  );
+  const description = item.placeDescription?.trim();
+  if (description) {
+    return (
+      <span className="mt-0.5 line-clamp-2 block text-label text-pretty text-ink-3">
+        {description}
+      </span>
+    );
+  }
+  const text = placeText(item) ?? (item.address?.trim() || null);
+  return text ? <span className="mt-0.5 block truncate text-label text-ink-3">{text}</span> : null;
 }
 
 /** 설명을 서버가 만들고 있을 법한 항목이 있는지: 식사·관광 장소인데 설명이 없고 방금 저장됐다 */
