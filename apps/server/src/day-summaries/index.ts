@@ -74,8 +74,12 @@ export function createDaySummarizer(deps: {
 }): DaySummarizer {
   const model = deps.model ?? DAY_SUMMARY_MODEL;
   const now = deps.now ?? Date.now;
-  /** 같은 날·같은 일정의 요약을 동시에 두 번 만들지 않는다 */
-  const inFlight = new Map<string, Promise<string | null>>();
+  /**
+   * 같은 가족·여행·날의 요청은 (조회부터 생성까지) 한 번만 돌린다. 저장된 요약을 확인한 뒤에 합치면,
+   * 늦게 온 요청이 앞의 생성이 끝난 사이에 확인을 지나 한 번 더 만들 수 있다.
+   * 가족을 키에 넣어 다른 가족의 요청이 남의 결과를 받지 않게 한다.
+   */
+  const inFlight = new Map<string, Promise<{ summary: string | null } | null>>();
   const failedAt = new Map<string, number>();
 
   async function generate(
@@ -120,27 +124,35 @@ export function createDaySummarizer(deps: {
     }
   }
 
+  async function run(
+    scope: FamilyScope,
+    tripId: string,
+    date: string,
+  ): Promise<{ summary: string | null } | null> {
+    const all = await listItems(scope, tripId, date);
+    if (!all) return null;
+    const items = all.filter((i) => i.category === SUMMARY_CATEGORY);
+    if (items.length === 0) return { summary: null };
+
+    const hash = itemsHash(items);
+    const stored = await getDaySummary(scope, tripId, date);
+    if (stored?.itemsHash === hash) return { summary: stored.summary };
+
+    const key = `${tripId}|${date}|${hash}`;
+    const failed = failedAt.get(key);
+    if (failed !== undefined && now() - failed < RETRY_AFTER_MS) return { summary: null };
+
+    return { summary: await generate(scope, tripId, date, items, hash) };
+  }
+
   return {
-    async summarize(scope, tripId, date) {
-      const all = await listItems(scope, tripId, date);
-      if (!all) return null;
-      const items = all.filter((i) => i.category === SUMMARY_CATEGORY);
-      if (items.length === 0) return { summary: null };
-
-      const hash = itemsHash(items);
-      const stored = await getDaySummary(scope, tripId, date);
-      if (stored?.itemsHash === hash) return { summary: stored.summary };
-
-      const key = `${tripId}|${date}|${hash}`;
-      const failed = failedAt.get(key);
-      if (failed !== undefined && now() - failed < RETRY_AFTER_MS) return { summary: null };
-
-      let job = inFlight.get(key);
-      if (!job) {
-        job = generate(scope, tripId, date, items, hash).finally(() => inFlight.delete(key));
-        inFlight.set(key, job);
-      }
-      return { summary: await job };
+    summarize(scope, tripId, date) {
+      const key = `${scope.familyId}|${tripId}|${date}`;
+      const running = inFlight.get(key);
+      if (running) return running;
+      const job = run(scope, tripId, date).finally(() => inFlight.delete(key));
+      inFlight.set(key, job);
+      return job;
     },
   };
 }

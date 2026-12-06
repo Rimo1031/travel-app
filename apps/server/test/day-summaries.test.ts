@@ -166,6 +166,23 @@ describe("하루 일정 AI 요약", () => {
     expect(f.calls).toHaveLength(1);
   });
 
+  test("다른 가족이 같은 때에 요청해도 남의 결과를 받지 않는다", async () => {
+    const kim = await makeScope("kim");
+    const lee = await makeScope("lee");
+    const { trip } = await seedDay(kim);
+    const f = fakeLlm(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      return { summary: SUMMARY };
+    });
+    const s = createDaySummarizer({ llm: f.llm });
+    const [mine, theirs] = await Promise.all([
+      s.summarize(kim, trip.id, "2027-03-02"),
+      s.summarize(lee, trip.id, "2027-03-02"),
+    ]);
+    expect(mine).toEqual({ summary: SUMMARY });
+    expect(theirs).toBeNull();
+  });
+
   test("실패하거나 한국어가 아니면 저장하지 않고, 10분 동안 다시 시도하지 않는다", async () => {
     const scope = await makeScope("kim");
     const { trip } = await seedDay(scope);
