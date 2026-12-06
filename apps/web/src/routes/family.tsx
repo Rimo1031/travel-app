@@ -7,6 +7,7 @@ import { Avatar } from "../ui/avatar.tsx";
 import { Button } from "../ui/button.tsx";
 import { Badge, Notice, Skeleton } from "../ui/feedback.tsx";
 import { TextField } from "../ui/field.tsx";
+import { PackingTemplateEditor } from "./packing.tsx";
 
 /*
  * 가족 정보: /family
@@ -40,6 +41,7 @@ export function FamilyPage() {
           <NameSection family={family.data} />
           <MembersSection family={family.data} />
           <InviteSection />
+          <PackingTemplateEditor />
         </>
       )}
     </main>

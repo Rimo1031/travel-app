@@ -31,6 +31,7 @@ import {
   LoaderCircle,
   LocateFixed,
   type LucideIcon,
+  Luggage,
   Navigation,
   Plus,
   Sun,
@@ -670,7 +671,7 @@ function EmptyDay() {
 /* ── 여행 전 ─────────────────────────────────────────────────────── */
 
 function UpcomingCard({ view }: { view: Extract<HomeView, { state: "upcoming" }> }) {
-  const { trip, dDay, nights, emptyDays, clock, firstDayPreview, prepSpent } = view;
+  const { trip, dDay, nights, emptyDays, clock, firstDayPreview, prepSpent, packing } = view;
   const weather = useTripWeather(trip.id);
   return (
     <section aria-labelledby="home-trip" className="rounded-xl border border-line p-5">
@@ -723,6 +724,28 @@ function UpcomingCard({ view }: { view: Extract<HomeView, { state: "upcoming" }>
         </span>
         <ChevronRight size={18} aria-hidden className="shrink-0 text-ink-3" />
       </Link>
+      {/* 출발 7일 전부터: 남은 준비물 → 준비물 화면 */}
+      {packing && (
+        <Link
+          to={`/trips/${trip.id}/packing`}
+          className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-2.5 transition-colors duration-150 hover:bg-subtle"
+        >
+          <span className="flex min-w-0 items-center gap-2 text-label font-semibold text-ink-2">
+            <Luggage size={18} aria-hidden className="shrink-0 text-ink-3" />
+            준비물 챙기기
+            {packing.total > 0 &&
+              (packing.remaining > 0 ? (
+                <Badge tone="warning">{packing.remaining}개 남음</Badge>
+              ) : (
+                <Badge tone="success">모두 챙김</Badge>
+              ))}
+          </span>
+          <span className="flex shrink-0 items-center gap-1 text-label">
+            {packing.total === 0 && <span className="text-ink-3">목록 만들기</span>}
+            <ChevronRight size={18} aria-hidden className="text-ink-3" />
+          </span>
+        </Link>
+      )}
       {/* 떠나기 전에 쓴 돈(항공권·숙소 예약·보험 등) → 준비 경비 화면 */}
       <Link
         to={`/trips/${trip.id}/expenses/prep`}

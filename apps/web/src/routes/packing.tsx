@@ -1,0 +1,1128 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type FamilyMember,
+  familySchema,
+  type PackingImport,
+  type PackingItem,
+  type PackingItemInput,
+  type PackingItemPatch,
+  type PackingTemplateItem,
+  packingImportResultSchema,
+  packingItemSchema,
+  packingListSchema,
+  packingTemplateSchema,
+  packingTitleKey,
+  type Trip,
+  tripListSchema,
+} from "@travel/shared";
+import {
+  BookmarkPlus,
+  Check,
+  ChevronRight,
+  Download,
+  EllipsisVertical,
+  History,
+  ListChecks,
+  Luggage,
+  Plus,
+  Trash2,
+  Users,
+} from "lucide-react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { useLocation } from "react-router";
+import { ApiError, apiGet, apiSend } from "../api.ts";
+import { Avatar } from "../ui/avatar.tsx";
+import { Button, IconButton } from "../ui/button.tsx";
+import { ChoiceChip } from "../ui/choice-chip.tsx";
+import { cn } from "../ui/cn.ts";
+import { Dialog } from "../ui/dialog.tsx";
+import { EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
+import { TextArea, TextField } from "../ui/field.tsx";
+import { Menu } from "../ui/menu.tsx";
+import {
+  fromCategoryValue,
+  type PackingCategoryValue,
+  packingCategories,
+  packingCategoryOf,
+  packingCategorySelectOptions,
+  QuantityMark,
+  QuantityStepper,
+} from "../ui/packing.tsx";
+import { SelectMenu } from "../ui/select-menu.tsx";
+import { Sheet } from "../ui/sheet.tsx";
+import { formatDate } from "../ui/trip-item.tsx";
+
+/*
+ * 여행 준비물 (/trips/:tripId/packing, 설계는 docs/packing.md).
+ * 가족 공용 목록을 분류별로 묶어 보여 주고, 체크는 누르는 즉시 저장한다. 챙길 사람은 항목마다 선택.
+ * 가족 기본 목록(템플릿)은 가족 화면에서 고치고, 여기서는 가져오기·지금 목록으로 바꾸기만 한다.
+ */
+
+export const packingKey = (tripId: string) => ["trip-packing", tripId] as const;
+export const packingTemplateKey = ["packing-template"] as const;
+
+export function usePacking(tripId: string) {
+  return useQuery({
+    queryKey: packingKey(tripId),
+    queryFn: async () => (await apiGet(`/api/trips/${tripId}/packing`, packingListSchema)).items,
+  });
+}
+
+function usePackingTemplate() {
+  return useQuery({
+    queryKey: packingTemplateKey,
+    queryFn: async () =>
+      (await apiGet("/api/family/packing-template", packingTemplateSchema)).items,
+  });
+}
+
+/** 가족 구성원 (챙길 사람 고르기·표시). 가족 화면과 같은 쿼리 */
+function useFamilyMembers(): FamilyMember[] {
+  const family = useQuery({
+    queryKey: ["family"],
+    queryFn: () => apiGet("/api/family", familySchema),
+    staleTime: 5 * 60_000,
+  });
+  return family.data?.members ?? [];
+}
+
+type Filter = "all" | "mine" | "shared";
+const filterLabels: Record<Filter, string> = { all: "전체", mine: "내 것", shared: "공용" };
+
+type ImportNotice = { tone: "success" | "info"; text: string };
+
+export function PackingView({ trip }: { trip: Trip }) {
+  const queryClient = useQueryClient();
+  const packing = usePacking(trip.id);
+  const template = usePackingTemplate();
+  const members = useFamilyMembers();
+  const me = members.find((m) => m.isMe);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [editing, setEditing] = useState<PackingItem | null>(null);
+  const [pickingTrip, setPickingTrip] = useState(false);
+  const [confirmSave, setConfirmSave] = useState(false);
+  const [notice, setNotice] = useState<ImportNotice | null>(null);
+  const [checkFailed, setCheckFailed] = useState(false);
+
+  const key = packingKey(trip.id);
+  const refreshHome = () => void queryClient.invalidateQueries({ queryKey: ["home"] });
+
+  // 체크는 화면에 먼저 반영하고, 실패하면 되돌린다
+  const toggle = useMutation({
+    mutationFn: (v: { id: string; checked: boolean }) =>
+      apiSend(
+        v.checked ? "PUT" : "DELETE",
+        `/api/packing/${v.id}/check`,
+        undefined,
+        packingItemSchema,
+      ),
+    onMutate: async (v) => {
+      setCheckFailed(false);
+      await queryClient.cancelQueries({ queryKey: key });
+      const prev = queryClient.getQueryData<PackingItem[]>(key);
+      queryClient.setQueryData<PackingItem[]>(key, (items) =>
+        items?.map((i) =>
+          i.id === v.id
+            ? {
+                ...i,
+                checkedAt: v.checked ? new Date().toISOString() : null,
+                checkedById: v.checked ? (me?.userId ?? null) : null,
+              }
+            : i,
+        ),
+      );
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(key, ctx.prev);
+      setCheckFailed(true);
+    },
+    onSuccess: (item) =>
+      queryClient.setQueryData<PackingItem[]>(key, (items) =>
+        items?.map((i) => (i.id === item.id ? item : i)),
+      ),
+    onSettled: refreshHome,
+  });
+
+  const importFrom = useMutation({
+    mutationFn: (source: PackingImport) =>
+      apiSend("POST", `/api/trips/${trip.id}/packing/import`, source, packingImportResultSchema),
+    onSuccess: (r) => {
+      queryClient.setQueryData(key, r.items);
+      refreshHome();
+      setPickingTrip(false);
+      setNotice(
+        r.added === 0
+          ? {
+              tone: "info",
+              text: `가져올 새 준비물이 없어요. ${r.skipped}개는 이미 목록에 있어요.`,
+            }
+          : {
+              tone: "success",
+              text: `준비물 ${r.added}개를 가져왔어요.${r.skipped > 0 ? ` 이미 있는 ${r.skipped}개는 건너뛰었어요.` : ""}`,
+            },
+      );
+    },
+  });
+
+  const saveTemplate = useMutation({
+    mutationFn: () =>
+      apiSend(
+        "POST",
+        `/api/trips/${trip.id}/packing/save-as-template`,
+        undefined,
+        packingTemplateSchema,
+      ),
+    onSuccess: (r) => {
+      queryClient.setQueryData(packingTemplateKey, r.items);
+      setConfirmSave(false);
+      setNotice({
+        tone: "success",
+        text: `가족 기본 목록을 준비물 ${r.items.length}개로 바꿨어요.`,
+      });
+    },
+  });
+
+  const all = packing.data ?? [];
+  const checked = all.filter((i) => i.checkedAt !== null).length;
+  const shown = all.filter((i) =>
+    filter === "all"
+      ? true
+      : filter === "mine"
+        ? i.assigneeId === me?.userId
+        : i.assigneeId === null,
+  );
+  const memberOf = (id: string | null) => (id ? members.find((m) => m.userId === id) : undefined);
+  const templateCount = template.data?.length ?? 0;
+
+  return (
+    <div>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-subtitle font-semibold whitespace-nowrap text-ink">
+          준비물
+          {all.length > 0 && (
+            <span className="tabular ml-1.5 text-label font-normal text-ink-3">
+              · {all.length}개
+            </span>
+          )}
+        </h2>
+        <Menu
+          label="준비물 관리"
+          icon={EllipsisVertical}
+          items={[
+            {
+              label: "기본 목록에서 가져오기",
+              icon: Download,
+              hint: templateCount > 0 ? `${templateCount}개` : "비어 있음",
+              onSelect: () => importFrom.mutate({ from: "template" }),
+            },
+            {
+              label: "지난 여행에서 가져오기",
+              icon: History,
+              onSelect: () => setPickingTrip(true),
+            },
+            {
+              label: "기본 목록으로 저장",
+              icon: BookmarkPlus,
+              hint: "지금 목록으로 바꾸기",
+              onSelect: () => setConfirmSave(true),
+            },
+            { label: "기본 목록 고치기", icon: ListChecks, to: "/family#packing-template" },
+          ]}
+        />
+      </div>
+
+      {notice && (
+        <div className="mb-3">
+          <Notice
+            tone={notice.tone}
+            title={notice.text}
+            action={
+              <Button size="sm" variant="ghost" onClick={() => setNotice(null)}>
+                닫기
+              </Button>
+            }
+          />
+        </div>
+      )}
+      {importFrom.isError && (
+        <div className="mb-3">
+          <Notice tone="danger" title="준비물을 가져오지 못했어요">
+            {importFrom.error instanceof ApiError &&
+            importFrom.error.code === "too_many_packing_items"
+              ? importFrom.error.message
+              : "잠시 후 다시 시도해 주세요."}
+          </Notice>
+        </div>
+      )}
+
+      {packing.isPending ? (
+        <div className="flex flex-col gap-3" role="status" aria-label="준비물을 불러오는 중">
+          <Skeleton className="h-24 w-full rounded-lg" />
+          <Skeleton className="h-12 w-full rounded-md" />
+          <Skeleton className="h-12 w-full rounded-md" />
+        </div>
+      ) : packing.isError ? (
+        <Notice
+          tone="danger"
+          title="준비물을 불러오지 못했어요"
+          action={
+            <Button size="sm" variant="ghost" onClick={() => packing.refetch()}>
+              다시 시도
+            </Button>
+          }
+        />
+      ) : all.length === 0 ? (
+        <EmptyState
+          icon={<Luggage size={24} aria-hidden />}
+          title="아직 준비물이 없어요"
+          description={
+            templateCount > 0
+              ? "가족 기본 목록이나 지난 여행 목록으로 시작하고, 아래에서 하나씩 더해요."
+              : "지난 여행 목록으로 시작하거나 아래에서 하나씩 더해요. 다 만든 목록은 기본 목록으로 저장해 두면 다음 여행에 써요."
+          }
+          action={
+            <div className="flex flex-col items-center gap-2">
+              {templateCount > 0 && (
+                <Button
+                  variant="secondary"
+                  icon={Download}
+                  loading={importFrom.isPending && importFrom.variables?.from === "template"}
+                  onClick={() => importFrom.mutate({ from: "template" })}
+                >
+                  기본 목록으로 시작 ({templateCount}개)
+                </Button>
+              )}
+              <Button variant="ghost" icon={History} onClick={() => setPickingTrip(true)}>
+                지난 여행에서 가져오기
+              </Button>
+            </div>
+          }
+        />
+      ) : (
+        <>
+          <PackingProgress checked={checked} total={all.length} />
+
+          {members.length > 1 && (
+            <div
+              role="radiogroup"
+              aria-label="누구 것을 볼까요"
+              className="mt-4 flex w-full gap-1 rounded-md bg-subtle p-1 sm:w-72"
+            >
+              {(Object.keys(filterLabels) as Filter[]).map((f) => (
+                <label
+                  key={f}
+                  className={cn(
+                    "inline-flex h-9 flex-1 items-center justify-center rounded-sm text-label font-semibold transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary",
+                    filter === f ? "bg-bg text-ink shadow-raised" : "text-ink-3 hover:text-ink",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="packing-filter"
+                    className="sr-only"
+                    checked={filter === f}
+                    onChange={() => setFilter(f)}
+                  />
+                  {filterLabels[f]}
+                </label>
+              ))}
+            </div>
+          )}
+
+          {checkFailed && (
+            <p role="alert" className="mt-3 text-caption text-danger-ink">
+              체크를 저장하지 못했어요. 잠시 후 다시 눌러 주세요.
+            </p>
+          )}
+
+          {shown.length === 0 ? (
+            <p className="mt-6 rounded-md bg-subtle px-4 py-3 text-label text-ink-2">
+              {filter === "mine"
+                ? "나에게 맡겨진 준비물이 없어요. 준비물을 눌러 챙길 사람을 정할 수 있어요."
+                : "모든 준비물에 챙길 사람이 정해져 있어요."}
+            </p>
+          ) : (
+            packingCategories.map((c) => {
+              const group = shown.filter((i) => i.category === c.value);
+              if (group.length === 0) return null;
+              const done = group.filter((i) => i.checkedAt !== null).length;
+              return (
+                <section key={c.label} aria-label={c.label} className="mt-6">
+                  <h3 className="flex items-center gap-2 text-label font-semibold text-ink-2">
+                    <c.Icon size={16} aria-hidden className="text-ink-3" />
+                    {c.label}
+                    <span className="tabular font-normal text-ink-3">
+                      {done}/{group.length}
+                    </span>
+                  </h3>
+                  <ul className="mt-1 flex flex-col">
+                    {group.map((item) => (
+                      <PackingRow
+                        key={item.id}
+                        item={item}
+                        assignee={memberOf(item.assigneeId)}
+                        onToggle={(v) => toggle.mutate({ id: item.id, checked: v })}
+                        onOpen={() => setEditing(item)}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              );
+            })
+          )}
+        </>
+      )}
+
+      {!packing.isError && (
+        <QuickAdd tripId={trip.id} assigneeId={filter === "mine" ? (me?.userId ?? null) : null} />
+      )}
+
+      <PackingItemSheet
+        tripId={trip.id}
+        item={editing}
+        members={members}
+        onClose={() => setEditing(null)}
+      />
+
+      <TripPickSheet
+        open={pickingTrip}
+        currentTripId={trip.id}
+        pending={importFrom.isPending}
+        onClose={() => setPickingTrip(false)}
+        onPick={(tripId) => importFrom.mutate({ from: "trip", tripId })}
+      />
+
+      <Dialog open={confirmSave} onClose={() => setConfirmSave(false)} label="기본 목록 저장 확인">
+        <div className="pt-2">
+          <p className="pr-8 text-title font-bold text-ink">기본 목록을 바꿀까요?</p>
+          <p className="mt-2 text-body text-ink-2">
+            지금 준비물 {all.length}개로 가족 기본 목록을 바꿔요.
+            {templateCount > 0 && ` 지금 기본 목록(${templateCount}개)은 지워져요.`} 챙길 사람과
+            체크는 저장하지 않아요.
+          </p>
+          {saveTemplate.isError && (
+            <div className="mt-4">
+              <Notice tone="danger" title="기본 목록을 저장하지 못했어요">
+                잠시 후 다시 시도해 주세요.
+              </Notice>
+            </div>
+          )}
+          <div className="mt-6 flex flex-col gap-2">
+            <Button
+              block
+              size="lg"
+              icon={BookmarkPlus}
+              disabled={all.length === 0}
+              loading={saveTemplate.isPending}
+              onClick={() => saveTemplate.mutate()}
+            >
+              기본 목록으로 저장
+            </Button>
+            <Button variant="ghost" block onClick={() => setConfirmSave(false)}>
+              취소
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    </div>
+  );
+}
+
+function PackingProgress({ checked, total }: { checked: number; total: number }) {
+  const ratio = total === 0 ? 0 : checked / total;
+  return (
+    <section aria-label="챙긴 준비물" className="rounded-lg bg-subtle px-5 py-4">
+      <p className="text-label font-semibold text-ink-2">챙긴 준비물</p>
+      <p className="tabular mt-1 text-headline font-bold text-ink">
+        {checked}
+        <span className="text-title font-semibold text-ink-3"> / {total}</span>
+      </p>
+      <div
+        role="progressbar"
+        aria-label="챙긴 비율"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={checked}
+        className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
+      >
+        <div
+          className="h-full rounded-full bg-primary transition-[width] duration-300"
+          style={{ width: `${ratio * 100}%` }}
+        />
+      </div>
+      {checked === total && total > 0 && (
+        <p className="mt-3 flex items-center gap-1.5 text-label font-semibold text-success">
+          <Check size={16} aria-hidden />다 챙겼어요
+        </p>
+      )}
+    </section>
+  );
+}
+
+function PackingRow({
+  item,
+  assignee,
+  onToggle,
+  onOpen,
+}: {
+  item: PackingItem;
+  assignee: FamilyMember | undefined;
+  onToggle: (checked: boolean) => void;
+  onOpen: () => void;
+}) {
+  const checked = item.checkedAt !== null;
+  return (
+    <li className="flex items-center gap-1 border-b border-line last:border-b-0">
+      <label className="flex size-12 shrink-0 items-center justify-center rounded-md transition-colors duration-150 hover:bg-subtle has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary">
+        <input
+          type="checkbox"
+          className="sr-only"
+          checked={checked}
+          onChange={(e) => onToggle(e.target.checked)}
+          aria-label={`${item.title}${item.quantity > 1 ? ` ${item.quantity}개` : ""} 챙김`}
+        />
+        <span
+          aria-hidden
+          className={cn(
+            "flex size-5 items-center justify-center rounded-sm border-2 transition-colors duration-150",
+            checked ? "border-primary bg-primary text-white" : "border-ink-3 bg-bg",
+          )}
+        >
+          {checked && <Check size={14} strokeWidth={3} />}
+        </span>
+      </label>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-md py-3 pr-2 pl-1 text-left transition-colors duration-150 hover:bg-subtle"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-1.5">
+            <span
+              className={cn(
+                "min-w-0 truncate text-body font-semibold",
+                checked ? "text-ink-3 line-through" : "text-ink",
+              )}
+            >
+              {item.title}
+            </span>
+            <QuantityMark quantity={item.quantity} />
+          </span>
+          {item.memo && (
+            <span className="mt-0.5 line-clamp-2 block text-label text-ink-3">{item.memo}</span>
+          )}
+        </span>
+        {assignee && (
+          <span className="flex shrink-0 items-center">
+            <Avatar name={assignee.displayName} url={assignee.avatarUrl} size={24} />
+            <span className="sr-only">챙길 사람 {assignee.displayName}</span>
+          </span>
+        )}
+      </button>
+    </li>
+  );
+}
+
+/** 목록 아래 빠른 추가: 이름 + 분류, 수량은 1 (고치려면 항목을 눌러 시트에서) */
+function QuickAdd({ tripId, assigneeId }: { tripId: string; assigneeId: string | null }) {
+  const queryClient = useQueryClient();
+  const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState<PackingCategoryValue>("none");
+  const add = useMutation({
+    mutationFn: (input: PackingItemInput) =>
+      apiSend("POST", `/api/trips/${tripId}/packing`, input, packingItemSchema),
+    onSuccess: (item) => {
+      queryClient.setQueryData<PackingItem[]>(packingKey(tripId), (items) => [
+        ...(items ?? []),
+        item,
+      ]);
+      void queryClient.invalidateQueries({ queryKey: ["home"] });
+      setTitle("");
+      inputRef.current?.focus();
+    },
+  });
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const t = title.trim();
+    if (!t) return;
+    add.mutate({ title: t, category: fromCategoryValue(category), assigneeId });
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-6 border-t border-line pt-4">
+      <label htmlFor={inputId} className="text-label font-medium text-ink-2">
+        준비물 추가
+      </label>
+      <div className="mt-1.5 flex items-center gap-2">
+        <SelectMenu
+          label="새 준비물 분류"
+          size="field"
+          value={category}
+          options={packingCategorySelectOptions}
+          onChange={setCategory}
+        />
+        <input
+          ref={inputRef}
+          id={inputId}
+          value={title}
+          maxLength={100}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="예: 여권, 충전기"
+          enterKeyHint="done"
+          className="h-12 min-w-0 flex-1 rounded-md border border-line-control bg-bg px-3.5 text-body text-ink transition-colors duration-150 placeholder:text-ink-3 hover:border-ink-3 focus:border-primary focus:ring-3 focus:ring-primary-soft-hover focus:outline-none"
+        />
+        <Button
+          type="submit"
+          size="lg"
+          icon={Plus}
+          loading={add.isPending}
+          disabled={!title.trim()}
+        >
+          추가
+        </Button>
+      </div>
+      {add.isError && (
+        <p role="alert" className="mt-1.5 text-caption text-danger-ink">
+          {add.error instanceof ApiError && add.error.status === 400
+            ? add.error.message
+            : "추가하지 못했어요. 잠시 후 다시 시도해 주세요."}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** 준비물 고치기 시트: 이름·수량·분류·챙길 사람·메모, 지우기 */
+function PackingItemSheet({
+  tripId,
+  item,
+  members,
+  onClose,
+}: {
+  tripId: string;
+  item: PackingItem | null;
+  members: FamilyMember[];
+  onClose: () => void;
+}) {
+  return (
+    <Sheet open={item !== null} onClose={onClose} title="준비물 고치기">
+      {item && (
+        <PackingItemForm
+          key={item.id}
+          tripId={tripId}
+          item={item}
+          members={members}
+          onDone={onClose}
+        />
+      )}
+    </Sheet>
+  );
+}
+
+function PackingItemForm({
+  tripId,
+  item,
+  members,
+  onDone,
+}: {
+  tripId: string;
+  item: PackingItem;
+  members: FamilyMember[];
+  onDone: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [title, setTitle] = useState(item.title);
+  const [quantity, setQuantity] = useState(item.quantity);
+  const [category, setCategory] = useState(item.category);
+  const [assigneeId, setAssigneeId] = useState(item.assigneeId);
+  const [memo, setMemo] = useState(item.memo ?? "");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [tried, setTried] = useState(false);
+  const key = packingKey(tripId);
+
+  const save = useMutation({
+    mutationFn: (patch: PackingItemPatch) =>
+      apiSend("PATCH", `/api/packing/${item.id}`, patch, packingItemSchema),
+    onSuccess: (saved) => {
+      queryClient.setQueryData<PackingItem[]>(key, (items) =>
+        items?.map((i) => (i.id === saved.id ? saved : i)),
+      );
+      onDone();
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => apiSend("DELETE", `/api/packing/${item.id}`),
+    onSuccess: () => {
+      queryClient.setQueryData<PackingItem[]>(key, (items) =>
+        items?.filter((i) => i.id !== item.id),
+      );
+      void queryClient.invalidateQueries({ queryKey: ["home"] });
+      onDone();
+    },
+  });
+
+  const titleError = tried && !title.trim() ? "준비물 이름을 입력해 주세요" : undefined;
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    setTried(true);
+    if (!title.trim()) return;
+    save.mutate({ title: title.trim(), quantity, category, assigneeId, memo: memo.trim() || null });
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-5">
+      <TextField
+        label="준비물 이름"
+        value={title}
+        maxLength={100}
+        onChange={(e) => setTitle(e.target.value)}
+        error={titleError}
+      />
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-label font-medium text-ink-2">수량</span>
+        <QuantityStepper value={quantity} onChange={setQuantity} name={title.trim() || undefined} />
+      </div>
+
+      <fieldset>
+        <legend className="mb-1.5 text-label font-medium text-ink-2">분류</legend>
+        <div className="flex flex-wrap gap-2">
+          {packingCategories.map((c) => (
+            <ChoiceChip
+              key={c.label}
+              name="packing-category"
+              checked={category === c.value}
+              onChange={() => setCategory(c.value)}
+              icon={c.Icon}
+              label={c.label}
+            />
+          ))}
+        </div>
+      </fieldset>
+
+      {members.length > 0 && (
+        <fieldset>
+          <legend className="mb-1.5 text-label font-medium text-ink-2">챙길 사람</legend>
+          <div className="flex flex-wrap gap-2">
+            <ChoiceChip
+              name="packing-assignee"
+              checked={assigneeId === null}
+              onChange={() => setAssigneeId(null)}
+              icon={Users}
+              label="공용"
+            />
+            {members.map((m) => (
+              <ChoiceChip
+                key={m.userId}
+                name="packing-assignee"
+                checked={assigneeId === m.userId}
+                onChange={() => setAssigneeId(m.userId)}
+                label={m.isMe ? `${m.displayName} (나)` : m.displayName}
+              />
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      <TextArea
+        label="메모"
+        optional
+        rows={2}
+        maxLength={500}
+        value={memo}
+        onChange={(e) => setMemo(e.target.value)}
+        placeholder="예: 유효기간 6개월 이상 남았는지 확인"
+      />
+
+      {save.isError && (
+        <Notice tone="danger" title="저장하지 못했어요">
+          {save.error instanceof ApiError && save.error.status === 400
+            ? save.error.message
+            : "잠시 후 다시 시도해 주세요."}
+        </Notice>
+      )}
+
+      <div className="flex flex-col gap-2">
+        <Button type="submit" size="lg" block loading={save.isPending}>
+          저장
+        </Button>
+        {confirmDelete ? (
+          <div className="flex gap-2">
+            <Button
+              variant="danger"
+              icon={Trash2}
+              block
+              loading={remove.isPending}
+              onClick={() => remove.mutate()}
+            >
+              정말 지우기
+            </Button>
+            <Button variant="ghost" block onClick={() => setConfirmDelete(false)}>
+              취소
+            </Button>
+          </div>
+        ) : (
+          <Button variant="ghost" icon={Trash2} block onClick={() => setConfirmDelete(true)}>
+            준비물 지우기
+          </Button>
+        )}
+        {remove.isError && (
+          <p role="alert" className="text-caption text-danger-ink">
+            지우지 못했어요. 잠시 후 다시 시도해 주세요.
+          </p>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/** 준비물을 가져올 다른 여행 고르기 (같은 가족의 여행, 최근 순) */
+function TripPickSheet({
+  open,
+  currentTripId,
+  pending,
+  onClose,
+  onPick,
+}: {
+  open: boolean;
+  currentTripId: string;
+  pending: boolean;
+  onClose: () => void;
+  onPick: (tripId: string) => void;
+}) {
+  const trips = useQuery({
+    queryKey: ["trips"],
+    queryFn: async () => (await apiGet("/api/trips", tripListSchema)).trips,
+    enabled: open,
+  });
+  const others = (trips.data ?? [])
+    .filter((t) => t.id !== currentTripId)
+    .sort((a, b) => b.startDate.localeCompare(a.startDate));
+
+  return (
+    <Sheet open={open} onClose={onClose} title="지난 여행에서 가져오기">
+      <p className="text-label text-ink-2">
+        고른 여행의 준비물을 이 여행에 더해요. 이미 있는 이름은 건너뛰고, 챙길 사람과 체크는 비워요.
+      </p>
+      <div className="mt-4">
+        {trips.isPending ? (
+          <div className="flex flex-col gap-2" role="status" aria-label="여행을 불러오는 중">
+            <Skeleton className="h-14 w-full rounded-md" />
+            <Skeleton className="h-14 w-full rounded-md" />
+          </div>
+        ) : trips.isError ? (
+          <Notice
+            tone="danger"
+            title="여행 목록을 불러오지 못했어요"
+            action={
+              <Button size="sm" variant="ghost" onClick={() => trips.refetch()}>
+                다시 시도
+              </Button>
+            }
+          />
+        ) : others.length === 0 ? (
+          <p className="rounded-md bg-subtle px-4 py-3 text-label text-ink-2">
+            가져올 다른 여행이 없어요.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {others.map((t) => (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => onPick(t.id)}
+                  className="flex min-h-14 w-full items-center justify-between gap-3 rounded-md border border-line px-4 py-2.5 text-left transition-colors duration-150 hover:bg-subtle disabled:opacity-60"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-body font-semibold text-ink">
+                      {t.name}
+                    </span>
+                    <span className="tabular block text-caption text-ink-3">
+                      {formatDate(t.startDate, false)} – {formatDate(t.endDate, false)} ·{" "}
+                      {t.destinationName}
+                    </span>
+                  </span>
+                  <ChevronRight size={18} aria-hidden className="shrink-0 text-ink-3" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+/* ── 가족 기본 목록 고치기 (가족 화면) ─────────────────────────────── */
+
+type Draft = Pick<PackingTemplateItem, "title" | "quantity" | "category" | "memo"> & {
+  key: string;
+};
+
+const toDraft = (items: PackingTemplateItem[]): Draft[] =>
+  items.map((i) => ({
+    key: i.id,
+    title: i.title,
+    quantity: i.quantity,
+    category: i.category,
+    memo: i.memo,
+  }));
+
+const sameDraft = (a: Draft[], b: Draft[]) =>
+  a.length === b.length &&
+  a.every(
+    (d, i) =>
+      d.title === b[i]?.title && d.quantity === b[i]?.quantity && d.category === b[i]?.category,
+  );
+
+/**
+ * 가족 기본 준비물: 새 여행의 준비물을 채울 때 복사하는 목록. 고친 뒤 '기본 목록 저장'으로 통째로 저장한다.
+ * 담당자·체크는 여행마다 정하므로 여기에는 없다.
+ */
+export function PackingTemplateEditor() {
+  const queryClient = useQueryClient();
+  const template = usePackingTemplate();
+  const [draft, setDraft] = useState<Draft[] | null>(null);
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState<PackingCategoryValue>("none");
+  const [dupe, setDupe] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const inputId = useId();
+  const sectionRef = useRef<HTMLElement>(null);
+  const { hash } = useLocation();
+  const loaded = template.isSuccess;
+
+  // 준비물 화면의 '기본 목록 고치기'(/family#packing-template)로 오면 이 칸으로 스크롤
+  useEffect(() => {
+    if (loaded && hash === "#packing-template")
+      sectionRef.current?.scrollIntoView({ block: "start" });
+  }, [loaded, hash]);
+
+  // 서버 값이 바뀌면(처음 불러옴·저장) 고치던 것이 없을 때만 따라간다
+  useEffect(() => {
+    if (template.data && draft === null) setDraft(toDraft(template.data));
+  }, [template.data, draft]);
+
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => setSaved(false), 2500);
+    return () => clearTimeout(t);
+  }, [saved]);
+
+  const save = useMutation({
+    mutationFn: (items: Draft[]) =>
+      apiSend(
+        "PUT",
+        "/api/family/packing-template",
+        {
+          items: items.map(({ title, quantity, category, memo }) => ({
+            title,
+            quantity,
+            category,
+            memo,
+          })),
+        },
+        packingTemplateSchema,
+      ),
+    onSuccess: (r) => {
+      queryClient.setQueryData(packingTemplateKey, r.items);
+      setDraft(toDraft(r.items));
+      setSaved(true);
+    },
+  });
+
+  const items = draft ?? [];
+  const dirty = template.data ? !sameDraft(items, toDraft(template.data)) : false;
+
+  function add(e: FormEvent) {
+    e.preventDefault();
+    const t = title.trim();
+    if (!t) return;
+    if (items.some((d) => packingTitleKey(d.title) === packingTitleKey(t))) {
+      setDupe(true);
+      return;
+    }
+    setDraft([
+      ...items,
+      {
+        key: crypto.randomUUID(),
+        title: t,
+        quantity: 1,
+        category: fromCategoryValue(category),
+        memo: null,
+      },
+    ]);
+    setTitle("");
+    setDupe(false);
+  }
+
+  const update = (key: string, patch: Partial<Draft>) =>
+    setDraft(items.map((d) => (d.key === key ? { ...d, ...patch } : d)));
+
+  return (
+    <section
+      ref={sectionRef}
+      id="packing-template"
+      aria-labelledby="packing-template-title"
+      className="scroll-mt-20"
+    >
+      <h2 id="packing-template-title" className="text-subtitle font-semibold text-ink">
+        기본 준비물
+        {items.length > 0 && (
+          <span className="tabular ml-1.5 text-label font-normal text-ink-3">
+            · {items.length}개
+          </span>
+        )}
+      </h2>
+      <p className="mt-1 text-label text-ink-2">
+        여행마다 늘 챙기는 것을 적어 두면, 여행의 준비물 화면에서 한 번에 가져올 수 있어요.
+      </p>
+
+      {template.isPending ? (
+        <div
+          className="mt-4 flex flex-col gap-2"
+          role="status"
+          aria-label="기본 준비물을 불러오는 중"
+        >
+          <Skeleton className="h-12 w-full rounded-md" />
+          <Skeleton className="h-12 w-full rounded-md" />
+        </div>
+      ) : template.isError ? (
+        <div className="mt-4">
+          <Notice
+            tone="danger"
+            title="기본 준비물을 불러오지 못했어요"
+            action={
+              <Button size="sm" variant="ghost" onClick={() => template.refetch()}>
+                다시 시도
+              </Button>
+            }
+          />
+        </div>
+      ) : (
+        <>
+          {items.length === 0 ? (
+            <p className="mt-4 rounded-md bg-subtle px-4 py-3 text-label text-ink-2">
+              아직 없어요. 아래에서 더하거나, 여행의 준비물 화면에서 '기본 목록으로 저장'을 골라요.
+            </p>
+          ) : (
+            <ul className="mt-3 flex flex-col">
+              {items.map((d) => {
+                const c = packingCategoryOf(d.category);
+                return (
+                  <li
+                    key={d.key}
+                    className="flex items-center gap-3 border-b border-line py-2 last:border-b-0"
+                  >
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-subtle text-ink-2">
+                      <c.Icon size={16} aria-hidden />
+                      <span className="sr-only">{c.label}</span>
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink">
+                      {d.title}
+                    </span>
+                    <QuantityStepper
+                      size="sm"
+                      name={d.title}
+                      value={d.quantity}
+                      onChange={(quantity) => update(d.key, { quantity })}
+                    />
+                    <IconButton
+                      label={`${d.title} 빼기`}
+                      icon={Trash2}
+                      size="sm"
+                      onClick={() => setDraft(items.filter((x) => x.key !== d.key))}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          <form onSubmit={add} className="mt-4">
+            <label htmlFor={inputId} className="text-label font-medium text-ink-2">
+              기본 준비물 더하기
+            </label>
+            <div className="mt-1.5 flex items-center gap-2">
+              <SelectMenu
+                label="더할 준비물 분류"
+                size="field"
+                value={category}
+                options={packingCategorySelectOptions}
+                onChange={setCategory}
+              />
+              <input
+                id={inputId}
+                value={title}
+                maxLength={100}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  setDupe(false);
+                }}
+                placeholder="예: 여권"
+                aria-invalid={dupe || undefined}
+                className={cn(
+                  "h-12 min-w-0 flex-1 rounded-md border bg-bg px-3.5 text-body text-ink transition-colors duration-150 placeholder:text-ink-3 focus:border-primary focus:ring-3 focus:ring-primary-soft-hover focus:outline-none",
+                  dupe ? "border-danger" : "border-line-control hover:border-ink-3",
+                )}
+              />
+              <Button
+                type="submit"
+                variant="secondary"
+                size="lg"
+                icon={Plus}
+                disabled={!title.trim()}
+              >
+                더하기
+              </Button>
+            </div>
+            {dupe && (
+              <p role="alert" className="mt-1.5 text-caption text-danger-ink">
+                이미 있는 준비물이에요. 수량을 늘리려면 목록의 + 를 눌러요.
+              </p>
+            )}
+          </form>
+
+          {save.isError && (
+            <div className="mt-4">
+              <Notice tone="danger" title="기본 준비물을 저장하지 못했어요">
+                {save.error instanceof ApiError && save.error.status === 400
+                  ? save.error.message
+                  : "잠시 후 다시 시도해 주세요."}
+              </Notice>
+            </div>
+          )}
+          <div className="mt-4 flex items-center gap-3">
+            <Button
+              size="lg"
+              disabled={!dirty}
+              loading={save.isPending}
+              onClick={() => save.mutate(items)}
+            >
+              기본 목록 저장
+            </Button>
+            {dirty && (
+              <Button
+                variant="ghost"
+                onClick={() => template.data && setDraft(toDraft(template.data))}
+              >
+                되돌리기
+              </Button>
+            )}
+            {saved && !dirty && (
+              <span role="status" className="text-label font-semibold text-success">
+                저장했어요
+              </span>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

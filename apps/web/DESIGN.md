@@ -413,6 +413,18 @@ AI가 만든 내용(장소 설명, 하루 요약)은 청록 계열 하나로 구
 - 여행 폼: 기간 아래 '현지 통화'(SelectMenu block, 시간대로 추정, 직접 고르면 고정) + 원화가 아니면 '내 환율 (선택)'.
 - 여행 수정에서 없어지는 일차의 경비도 확인 대화상자에 "일정 n개 · 경비 m건"으로 함께 보인다.
 
+### Packing (준비물, `/trips/:tripId/packing`, 설계는 `docs/packing.md`)
+- 여행 화면 보기 전환이 `일정 | 경비 | 준비물` 세 칸(sm 이상 384px, 아이콘 Luggage). 준비물은 날짜와 무관해 날짜 탭과 지도가 없다.
+- 머리: subtitle "준비물 · n개" + 오른쪽 케밥 Menu(기본 목록에서 가져오기 · 지난 여행에서 가져오기 · 기본 목록으로 저장 · 기본 목록 고치기 → `/family#packing-template`).
+- 진행 카드: `subtle` lg, "챙긴 준비물"(label SemiBold `ink-2`) → "12 / 30"(headline tabular, 전체는 `ink-3`) → 8px 둥근 막대 `primary`(트랙 `muted`). 다 챙기면 success 글자 "다 챙겼어요".
+- 필터(가족이 둘 이상일 때): segmented `전체 · 내 것 · 공용`.
+- 분류 묶음(서류 FileText · 의류 Shirt · 세면 ShowerHead · 전자기기 Plug · 약 Pill · 아이 Baby · 기타 Package 순): 제목 label SemiBold `ink-2` + 아이콘 + tabular "체크/전체".
+- 행: 48px 체크 영역(20px 상자, 방문함과 같은 모양, 누르는 즉시 저장·실패하면 되돌림) | 제목(body SemiBold, 체크하면 `ink-3` 취소선) + **수량은 2 이상일 때만** `×n`(label SemiBold tabular `ink-2`) + 메모(label `ink-3`, 두 줄) | 오른쪽 챙길 사람 24px 아바타. 행을 누르면 '준비물 고치기' 시트(이름 → 수량 −/+ → 분류 칩 → 챙길 사람 칩(공용·가족) → 메모 → 저장 / 지우기).
+- 맨 아래 빠른 추가: 분류 SelectMenu(field 48px) + 이름 입력 + '추가'(primary lg). 수량은 1.
+- 빈 목록: EmptyState(Luggage) + '기본 목록으로 시작 (n개)'(secondary, 기본 목록이 있을 때) + '지난 여행에서 가져오기'(ghost → 여행 고르기 시트). 가져온 뒤 success/info Notice로 가져온 수·건너뛴 수.
+- 가족 화면 '기본 준비물': 행(32px 분류 타일 + 이름 + 수량 −/+ sm + 빼기) → 더하기 줄(분류 + 이름 + secondary '더하기', 같은 이름이면 오류) → '기본 목록 저장'(primary lg, 바뀌었을 때만) + '되돌리기'.
+- 홈(여행 전, 출발 7일 전부터): '일정 채우기' 아래 링크 행 Luggage "준비물 챙기기" + warning 배지 "n개 남음"(항목 수) / success "모두 챙김", 목록이 없으면 오른쪽 "목록 만들기".
+
 ### Stays (숙소 프리셋)
 - 여행마다 저장하는 숙소. 일정의 장소로 바로 쓰는 프리셋이다(여행마다 최대 20곳).
 - 일정 화면 헤더: 케밥(⋮) 왼쪽에 ghost 버튼 `BedDouble` + "숙소" + 개수(`ink-3`, tabular). 누르면 '숙소' 시트: 저장한 숙소 목록 아래 '숙소 추가'(secondary, Plus, 전체 폭). 이 버튼을 눌렀을 때만 그 자리에 추가 폼이 열리고, 폼의 '숙소 추가'로 저장한다.
