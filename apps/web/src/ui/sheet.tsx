@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { IconButton } from "./button.tsx";
+import { cn } from "./cn.ts";
 
 /**
  * 화면 위에 뜨는 편집 패널. 모바일은 아래에서 올라오는 시트, md 이상은 오른쪽 패널.
@@ -56,7 +57,15 @@ export function Sheet({
             </h2>
             <IconButton label="닫기" icon={X} onClick={onClose} />
           </header>
-          <div className="flex-1 overflow-y-auto px-5 py-5">{children}</div>
+          <div
+            className={cn(
+              "flex-1 overflow-y-auto px-5 pt-5",
+              // 아래 버튼 줄이 없으면 본문이 홈 인디케이터를 비킨다
+              footer ? "pb-5" : "pb-[max(env(safe-area-inset-bottom),1.25rem)]",
+            )}
+          >
+            {children}
+          </div>
           {footer && (
             <footer className="border-t border-line px-5 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
               {footer}

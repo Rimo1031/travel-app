@@ -2,7 +2,8 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: 화면 끝(홈 인디케이터·노치 옆)까지 그리고, 가릴 곳은 env(safe-area-inset-*)로 비킨다 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Tripin</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -10,6 +11,8 @@
     <meta name="apple-mobile-web-app-title" content="Tripin" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <!-- 홈 화면 앱의 상태 표시줄: 흰 배경에 검은 글자 (본문은 상태 표시줄 아래에서 시작) -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <!-- iOS 홈 화면 앱 시작 화면 (세로, 기기별). public/splash/ -->
     <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/splash-1320x2868.png" />
     <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/splash-1290x2796.png" />

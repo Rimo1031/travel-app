@@ -202,7 +202,7 @@ function InviteSection() {
             readOnly
             value={invite.url}
             onFocus={(e) => e.currentTarget.select()}
-            className="mt-1.5 h-11 w-full rounded-md border border-line-control bg-bg px-3 text-label text-ink"
+            className="mt-1.5 h-11 w-full rounded-md border border-line-control bg-bg px-3 text-body text-ink"
           />
           <div className="mt-3 flex flex-wrap gap-2">
             <Button icon={copied ? Check : Copy} onClick={copy}>
