@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider, useParams } from "react-router";
 import "./index.css";
+import { OfflineScreen, UpdatePrompt, useOnline } from "./pwa.tsx";
 import { DesignPage } from "./routes/design.tsx";
 import { EditTripPage } from "./routes/edit-trip.tsx";
 import { FamilyPage } from "./routes/family.tsx";
@@ -42,13 +43,23 @@ const router = createBrowserRouter([
   },
 ]);
 
+function App() {
+  const online = useOnline();
+  return (
+    <>
+      {online ? <RouterProvider router={router} /> : <OfflineScreen />}
+      <UpdatePrompt />
+    </>
+  );
+}
+
 const root = document.getElementById("root");
 if (!root) throw new Error("#root not found");
 
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <App />
     </QueryClientProvider>
   </StrictMode>,
 );
