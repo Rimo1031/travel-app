@@ -42,6 +42,21 @@ export async function setPlaceDescription(placeId: string, description: string):
   return row.description;
 }
 
+/**
+ * 설명이 아직 없을 때만 저장한다 (있으면 그대로 둔다: 사람이 쓴 설명을 덮지 않는다).
+ * 새로 저장했으면 true.
+ */
+export async function addPlaceDescriptionIfMissing(
+  placeId: string,
+  description: string,
+): Promise<boolean> {
+  const { count } = await prisma.placeDescription.createMany({
+    data: [{ placeId, description }],
+    skipDuplicates: true,
+  });
+  return count > 0;
+}
+
 /** 장소 설명을 지운다. 없었으면 false. */
 export async function deletePlaceDescription(placeId: string): Promise<boolean> {
   const { count } = await prisma.placeDescription.deleteMany({ where: { placeId } });

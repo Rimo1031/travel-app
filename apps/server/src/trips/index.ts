@@ -13,6 +13,7 @@ export {
 export { getHome } from "./home.ts";
 export { createItem, createItems, deleteItem, listItems, moveItem, updateItem } from "./items.ts";
 export {
+  addPlaceDescriptionIfMissing,
   deletePlaceDescription,
   getPlaceDescription,
   setPlaceDescription,

@@ -12,6 +12,7 @@ import {
   stayListSchema,
   stayPatchSchema,
   staySchema,
+  type TripItem,
   type TripWeather,
   tripIdSchema,
   tripInputSchema,
@@ -30,6 +31,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { authenticate, getMe, type ResolveUserId, scopeOf } from "../auth/index.ts";
 import type { FxClient } from "../fx/index.ts";
+import type { PlaceDescriber } from "../place-descriptions/index.ts";
 import {
   createExpense,
   createItem,
@@ -72,10 +74,21 @@ export type TripRouteDeps = {
   weather: WeatherClient | null;
   /** 자동 환율 */
   fx: FxClient;
+  /** 장소를 넣으면 장소 설명을 만든다 (null이면 안 만든다) */
+  placeDescriber?: PlaceDescriber | null;
 };
 
-export function tripRoutes({ resolveUserId, weather, fx }: TripRouteDeps): FastifyPluginAsyncZod {
+export function tripRoutes({
+  resolveUserId,
+  weather,
+  fx,
+  placeDescriber,
+}: TripRouteDeps): FastifyPluginAsyncZod {
   const market: MarketRate = (currency) => fx.toKrw(currency);
+  /** 응답을 기다리게 하지 않는다: 설명은 뒤에서 만들고, 다음 조회부터 보인다 */
+  const describeLater = (items: TripItem[]) => {
+    if (placeDescriber) void placeDescriber.describe(items);
+  };
   return async (app) => {
     app.addHook("preHandler", authenticate(resolveUserId));
 
@@ -312,7 +325,9 @@ export function tripRoutes({ resolveUserId, weather, fx }: TripRouteDeps): Fasti
       },
       async (req, reply) => {
         const item = await createItem(scopeOf(req), req.params.tripId, req.body);
-        return item ? reply.code(201).send(item) : reply.code(404).send(notFound);
+        if (!item) return reply.code(404).send(notFound);
+        describeLater([item]);
+        return reply.code(201).send(item);
       },
     );
 
@@ -327,7 +342,9 @@ export function tripRoutes({ resolveUserId, weather, fx }: TripRouteDeps): Fasti
       },
       async (req, reply) => {
         const items = await createItems(scopeOf(req), req.params.tripId, req.body);
-        return items ? reply.code(201).send({ items }) : reply.code(404).send(notFound);
+        if (!items) return reply.code(404).send(notFound);
+        describeLater(items);
+        return reply.code(201).send({ items });
       },
     );
 
@@ -340,9 +357,13 @@ export function tripRoutes({ resolveUserId, weather, fx }: TripRouteDeps): Fasti
           response: { 200: tripItemSchema, ...errors },
         },
       },
-      async (req, reply) =>
-        (await updateItem(scopeOf(req), req.params.itemId, req.body)) ??
-        reply.code(404).send(notFound),
+      async (req, reply) => {
+        const item = await updateItem(scopeOf(req), req.params.itemId, req.body);
+        if (!item) return reply.code(404).send(notFound);
+        // 장소나 분류를 바꿔 식사·이동 장소가 됐을 수 있다
+        describeLater([item]);
+        return item;
+      },
     );
 
     app.delete(

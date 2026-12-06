@@ -14,6 +14,7 @@ import {
 } from "./auth/index.ts";
 import { env } from "./config/env.ts";
 import { defaultFxClient, type FxClient } from "./fx/index.ts";
+import { defaultPlaceDescriber, type PlaceDescriber } from "./place-descriptions/index.ts";
 import { defaultPlacesClient, type PlacesClient } from "./places/index.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
@@ -38,6 +39,11 @@ export type AppDeps = {
   fx?: FxClient;
   /** 구글 지도 짧은 링크를 풀 때 쓰는 fetch (테스트용). 기본은 전역 fetch. */
   linkFetch?: typeof fetch;
+  /**
+   * 일정에 장소를 넣으면 장소 설명을 AI로 만든다. null이면 만들지 않는다.
+   * 기본은 OPENAI_API_KEY로 만든 것 (테스트 환경에서는 실제 API를 부르지 않게 null).
+   */
+  placeDescriber?: PlaceDescriber | null;
 };
 
 export function buildApp(options: FastifyServerOptions = {}, deps: AppDeps = {}) {
@@ -67,11 +73,19 @@ export function buildApp(options: FastifyServerOptions = {}, deps: AppDeps = {})
   app.register(authRoutes({ google, resolveUserId, cookies, publicBaseUrl: env.PUBLIC_BASE_URL }), {
     prefix: "/api",
   });
+  const placeDescriber =
+    deps.placeDescriber !== undefined
+      ? deps.placeDescriber
+      : env.NODE_ENV === "test"
+        ? null
+        : defaultPlaceDescriber(app.log);
+
   app.register(
     tripRoutes({
       resolveUserId,
       weather: deps.weather === undefined ? defaultWeatherClient : deps.weather,
       fx: deps.fx ?? defaultFxClient,
+      placeDescriber,
     }),
     { prefix: "/api" },
   );
