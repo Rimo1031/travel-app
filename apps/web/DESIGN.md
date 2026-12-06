@@ -415,7 +415,7 @@ AI가 만든 내용(장소 설명, 하루 요약)은 청록 계열 하나로 구
 
 ### Packing (준비물, `/trips/:tripId/packing`, 설계는 `docs/packing.md`)
 - 여행 화면 보기 전환이 `일정 | 경비 | 준비물` 세 칸(sm 이상 384px, 아이콘 Luggage). 준비물은 날짜와 무관해 날짜 탭과 지도가 없다.
-- 머리: subtitle "준비물 · n개" + 오른쪽 케밥 Menu('준비물 초기화'(ListRestart, 하위 메뉴: 기본 목록에서 · 추천 목록에서 · 지난 여행에서 → 지금 목록이 있으면 확인 Dialog "준비물을 초기화할까요?" + danger lg '초기화', 지우고 다시 채움) · 기본 목록으로 저장 · 기본 목록 고치기 → `/family#packing-template` · 목록이 있으면 맨 끝에 위험 항목 '준비물 비우기' → 확인 Dialog("준비물을 모두 비울까요?" + 개수·체크한 개수, 기본 목록은 그대로, 되돌릴 수 없음 → danger lg + ghost 취소)).
+- 머리: subtitle "준비물 · n개" + 오른쪽 케밥 Menu('준비물 초기화'(ListRestart, 하위 메뉴: 기본 목록에서 · 추천 목록에서 · 지난 여행에서 → 지금 목록이 있으면 확인 Dialog "준비물을 초기화할까요?" + danger lg '초기화', 지우고 다시 채움) · 기본 목록으로 저장 · 목록이 있으면 맨 끝에 위험 항목 '준비물 비우기' → 확인 Dialog("준비물을 모두 비울까요?" + 개수·체크한 개수, 기본 목록은 그대로, 되돌릴 수 없음 → danger lg + ghost 취소)).
 - 단계 전환: 머리 아래 segmented `출발할 때 | 돌아올 때`(링크 `/packing/out`·`/packing/return`, sm 이상 288px) + 아래 caption 한 줄 안내. `/packing`으로 오면 여행지 오늘이 첫날 전이면 출발할 때, 아니면 돌아올 때. 돌아올 때는 '할 일' 묶음이 없고, 체크·진행 카드·묶음 개수가 모두 그 단계 체크를 쓴다. 체크한 게 있으면 메뉴에 '체크 모두 풀기'(RotateCcw, hint 단계 이름) → 확인 Dialog(primary lg).
 - 진행 카드: `subtle` lg, "준비 완료"(할 일과 물건을 함께 센다) / 돌아올 때는 "다시 챙긴 짐"(label SemiBold `ink-2`) → "12 / 30"(headline tabular, 전체는 `ink-3`) → 8px 둥근 막대 `primary`(트랙 `muted`). 다 챙기면 success 글자 "다 챙겼어요".
 - 필터(가족이 둘 이상일 때): segmented `전체 · 내 것 · 공용`.

@@ -27,7 +27,6 @@ import {
   Download,
   EllipsisVertical,
   History,
-  ListChecks,
   ListPlus,
   ListRestart,
   Luggage,
@@ -37,7 +36,7 @@ import {
   Users,
 } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link } from "react-router";
 import { ApiError, apiGet, apiSend } from "../api.ts";
 import { Avatar } from "../ui/avatar.tsx";
 import { Button, IconButton } from "../ui/button.tsx";
@@ -297,7 +296,7 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
                       ? startReset({ source: { from: "template" }, withName: "가족 기본 목록으로" })
                       : setNotice({
                           tone: "info",
-                          text: "가족 기본 목록이 비어 있어요. 메뉴의 '기본 목록 고치기'에서 먼저 만들어 주세요.",
+                          text: "가족 기본 목록이 비어 있어요. 가족 정보 화면의 '기본 준비물'에서 먼저 만들어 주세요.",
                         }),
                 },
                 {
@@ -320,7 +319,6 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
               hint: "지금 목록으로 바꾸기",
               onSelect: () => setConfirmSave(true),
             },
-            { label: "기본 목록 고치기", icon: ListChecks, to: "/family#packing-template" },
             ...(checked > 0
               ? [
                   {
@@ -1189,15 +1187,6 @@ export function PackingTemplateEditor() {
   const [dupe, setDupe] = useState(false);
   const [saved, setSaved] = useState(false);
   const inputId = useId();
-  const sectionRef = useRef<HTMLElement>(null);
-  const { hash } = useLocation();
-  const loaded = template.isSuccess;
-
-  // 준비물 화면의 '기본 목록 고치기'(/family#packing-template)로 오면 이 칸으로 스크롤
-  useEffect(() => {
-    if (loaded && hash === "#packing-template")
-      sectionRef.current?.scrollIntoView({ block: "start" });
-  }, [loaded, hash]);
 
   // 서버 값이 바뀌면(처음 불러옴·저장) 고치던 것이 없을 때만 따라간다
   useEffect(() => {
@@ -1278,7 +1267,6 @@ export function PackingTemplateEditor() {
 
   return (
     <section
-      ref={sectionRef}
       id="packing-template"
       aria-labelledby="packing-template-title"
       className="scroll-mt-20"
