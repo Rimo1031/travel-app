@@ -38,7 +38,7 @@ import {
   Sun,
   WalletCards,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { ApiError, apiGet, apiSend } from "../api.ts";
 import { Button, buttonClass } from "../ui/button.tsx";
@@ -148,7 +148,7 @@ function TripTitleLink({ tripId, name }: { tripId: string; name: string }) {
 
 /**
  * 여행 중 화면의 아래쪽 내용 (고르는 규칙은 shared의 pickHomeMode).
- * - preview: 첫 일정 방문 전까지 — AI 요약 + 오늘 미리보기 + 오늘 묵는 곳
+ * - preview: 첫 일정 방문 전까지 — AI 요약 + 첫 일정 길찾기 + 접어 둔 오늘 일정
  * - today: 현재 위치로 진행 중·다음 일정 (위치가 없으면 오늘 일정 전체)
  * - wrapup: 오늘 마무리 — 숙소 길찾기 + 내일 미리보기
  */
@@ -211,8 +211,7 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
             {today.items.some((i) => i.category === "sight") && (
               <DaySummaryCard tripId={trip.id} date={today.date} />
             )}
-            <DayPreview day={today} />
-            {stay && <StayLine stay={stay} />}
+            <TodayPreview day={today} />
           </>
         )}
         {mode === "today" && (
@@ -465,8 +464,8 @@ function GoToStayCard({ stay }: { stay: TripItem }) {
  * 진행 중·다음 일정 카드. 진행 중은 DESIGN.md의 itinerary-row-now (primary-soft 바탕 + strong 배지),
  * 다음 일정은 길찾기(현위치 → 그 장소)를 크게.
  */
-function NowCard({ kind, item }: { kind: "now" | "next"; item: TripItem }) {
-  const directions = kind === "next" ? directionsHref(item) : null;
+function NowCard({ kind, item }: { kind: "now" | "next" | "first"; item: TripItem }) {
+  const directions = kind === "now" ? null : directionsHref(item);
   return (
     <div
       aria-current={kind === "now" ? "step" : undefined}
@@ -478,7 +477,9 @@ function NowCard({ kind, item }: { kind: "now" | "next"; item: TripItem }) {
       {kind === "now" ? (
         <Badge tone="strong">진행 중</Badge>
       ) : (
-        <p className="text-caption font-semibold text-ink-3">다음 일정</p>
+        <p className="text-caption font-semibold text-ink-3">
+          {kind === "first" ? "첫 일정" : "다음 일정"}
+        </p>
       )}
       <div className="mt-1.5 flex items-start gap-3">
         <CategoryIcon category={item.category} />
@@ -575,30 +576,62 @@ function DayPreview({ day }: { day: HomeDay }) {
   return (
     <div className="mt-2">
       <p className="tabular text-label text-ink-3">일정 {day.items.length}개</p>
-      <ol className="mt-1.5 flex flex-col gap-1">
-        {day.items.map((item, i) => (
-          <li key={item.id} className="flex items-baseline gap-2.5 text-body text-ink">
-            <span className="tabular w-5 shrink-0 whitespace-nowrap text-right text-label text-ink-3">
-              {i + 1}
-            </span>
-            <span className="font-semibold">{item.title}</span>
-          </li>
-        ))}
-      </ol>
+      <PreviewList day={day} />
     </div>
   );
 }
 
-function StayLine({ stay }: { stay: TripItem }) {
+/** 번호와 제목만 있는 짧은 목록 */
+function PreviewList({ day }: { day: HomeDay }) {
   return (
-    <div className="mt-4 flex items-center gap-3 rounded-lg bg-subtle px-4 py-3">
-      <BedDouble size={20} aria-hidden className="shrink-0 text-ink-3" />
-      <div className="min-w-0 flex-1">
-        <p className="text-caption text-ink-3">오늘 묵는 곳</p>
-        <p className="text-label font-semibold text-ink">{stay.placeName ?? stay.title}</p>
+    <ol className="mt-1.5 flex flex-col gap-1">
+      {day.items.map((item, i) => (
+        <li key={item.id} className="flex items-baseline gap-2.5 text-body text-ink">
+          <span className="tabular w-5 shrink-0 whitespace-nowrap text-right text-label text-ink-3">
+            {i + 1}
+          </span>
+          <span className="font-semibold">{item.title}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/**
+ * 오늘 미리보기 (첫 일정 방문 전): 첫 일정으로 가는 길찾기 + 접어 둔 전체 일정 목록.
+ * 첫 일정은 숙소가 아닌 첫 항목 (숙소는 보통 그날 목록 끝이나 처음에 있어 출발지가 된다).
+ */
+function TodayPreview({ day }: { day: HomeDay }) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  if (day.items.length === 0) return <EmptyDay />;
+  const first = day.items.find((i) => i.category !== "stay") ?? day.items[0];
+  return (
+    <>
+      {first && (
+        <div className="mt-3">
+          <NowCard kind="first" item={first} />
+        </div>
+      )}
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpen((v) => !v)}
+        className="-mx-2 mt-2 flex items-center gap-1 rounded-sm px-2 py-1.5 text-label font-semibold text-ink-3 transition-colors duration-150 hover:bg-subtle hover:text-ink-2"
+      >
+        <ChevronDown
+          size={16}
+          aria-hidden
+          className={cn("transition-transform duration-150", open && "rotate-180")}
+        />
+        오늘 일정 모두 보기
+        <span className="tabular font-normal">({day.items.length})</span>
+      </button>
+      <div id={listId} hidden={!open}>
+        <PreviewList day={day} />
       </div>
-      <PlaceLinks item={stay} />
-    </div>
+    </>
   );
 }
 
