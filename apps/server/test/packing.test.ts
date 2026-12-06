@@ -372,6 +372,40 @@ describe("준비물 API", () => {
     });
   });
 
+  test("초기화(replace): 지금 목록을 지우고 가져온 것으로 다시 채운다", async () => {
+    const { kim, trip, newTrip, add, list } = await setup();
+    await add({ title: "여권", quantity: 2 });
+    await add({ title: "낡은 메모장" });
+    const imp = (payload: object, tripId = trip.id) =>
+      app.inject({
+        method: "POST",
+        url: `/api/trips/${tripId}/packing/import`,
+        headers: kim.h,
+        payload,
+      });
+
+    const r = await imp({ from: "recommended", replace: true });
+    expect(r.json()).toMatchObject({ removed: 2, added: recommendedPacking.length, skipped: 0 });
+    const items = (await list()).json().items;
+    expect(items).toHaveLength(recommendedPacking.length);
+    expect(items.find((i: { title: string }) => i.title === "여권").quantity).toBe(1);
+    expect(items.some((i: { title: string }) => i.title === "낡은 메모장")).toBe(false);
+
+    // 다른 여행으로 초기화: 이 여행 목록이 그대로 복사된다. 덧붙이기는 removed 0
+    const next = await newTrip();
+    await add({ title: "우산" }, next.id);
+    expect(
+      (await imp({ from: "trip", tripId: trip.id, replace: true }, next.id)).json(),
+    ).toMatchObject({
+      removed: 1,
+      added: recommendedPacking.length,
+    });
+    expect((await imp({ from: "recommended" }, next.id)).json()).toMatchObject({
+      removed: 0,
+      added: 0,
+    });
+  });
+
   test("추천 목록은 이름이 겹치지 않고 기본 목록으로 그대로 저장할 수 있다", async () => {
     const { kim } = await setup();
     const keys = new Set(recommendedPacking.map((r) => packingTitleKey(r.title)));

@@ -148,18 +148,23 @@ export const recommendedPacking: ReadonlyArray<{
 ];
 
 /** 가져오기: 가족 기본 목록, 앱의 추천 목록, 또는 같은 가족의 다른 여행에서 */
+/** replace: 지금 준비물을 모두 지우고 가져온 것으로 다시 채운다 (초기화). 기본은 뒤에 덧붙이기 */
+const replace = { replace: z.boolean().default(false) };
 export const packingImportSchema = z.discriminatedUnion("from", [
-  z.object({ from: z.literal("template") }),
-  z.object({ from: z.literal("recommended") }),
-  z.object({ from: z.literal("trip"), tripId: tripIdSchema }),
+  z.object({ from: z.literal("template"), ...replace }),
+  z.object({ from: z.literal("recommended"), ...replace }),
+  z.object({ from: z.literal("trip"), tripId: tripIdSchema, ...replace }),
 ]);
-export type PackingImport = z.infer<typeof packingImportSchema>;
+/** 보낼 때는 replace를 빼도 된다 (기본 false) */
+export type PackingImport = z.input<typeof packingImportSchema>;
 
 export const packingImportResultSchema = z.object({
   /** 새로 넣은 개수 */
   added: z.int(),
   /** 같은 제목이 있어 건너뛴 개수 */
   skipped: z.int(),
+  /** 초기화(replace)로 지운 개수. 덧붙이기면 0 */
+  removed: z.int(),
   items: z.array(packingItemSchema),
 });
 export type PackingImportResult = z.infer<typeof packingImportResultSchema>;

@@ -29,6 +29,7 @@ import {
   History,
   ListChecks,
   ListPlus,
+  ListRestart,
   Luggage,
   Plus,
   RotateCcw,
@@ -98,6 +99,9 @@ const filterLabels: Record<Filter, string> = { all: "전체", mine: "내 것", s
 
 type ImportNotice = { tone: "success" | "info"; text: string };
 
+/** 초기화할 출처와 문장에 넣을 이름 ("가족 기본 목록으로") */
+type ResetTarget = { source: PackingImport; withName: string };
+
 /** 단계별 이름: 출발할 때 챙기기 / 돌아올 때 다시 챙기기 */
 const legLabels: Record<PackingLeg, string> = { out: "출발할 때", return: "돌아올 때" };
 
@@ -114,7 +118,10 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
   const me = members.find((m) => m.isMe);
   const [filter, setFilter] = useState<Filter>("all");
   const [editing, setEditing] = useState<PackingItem | null>(null);
-  const [pickingTrip, setPickingTrip] = useState(false);
+  // 지난 여행 고르기 시트: add = 덧붙이기(빈 목록), reset = 초기화
+  const [pickingTrip, setPickingTrip] = useState<"add" | "reset" | null>(null);
+  // 초기화 확인을 기다리는 출처 (지금 목록이 있을 때만 묻는다)
+  const [resetting, setResetting] = useState<ResetTarget | null>(null);
   const [confirmSave, setConfirmSave] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [notice, setNotice] = useState<ImportNotice | null>(null);
@@ -171,17 +178,23 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
     onSuccess: (r) => {
       queryClient.setQueryData(key, r.items);
       refreshHome();
-      setPickingTrip(false);
+      setPickingTrip(null);
+      setResetting(null);
       setNotice(
-        r.added === 0
+        r.removed > 0
           ? {
-              tone: "info",
-              text: `가져올 새 준비물이 없어요. ${r.skipped}개는 이미 목록에 있어요.`,
-            }
-          : {
               tone: "success",
-              text: `준비물 ${r.added}개를 가져왔어요.${r.skipped > 0 ? ` 이미 있는 ${r.skipped}개는 건너뛰었어요.` : ""}`,
-            },
+              text: `준비물 ${r.removed}개를 지우고 ${r.added}개로 다시 채웠어요.`,
+            }
+          : r.added === 0
+            ? {
+                tone: "info",
+                text: `가져올 새 준비물이 없어요. ${r.skipped}개는 이미 목록에 있어요.`,
+              }
+            : {
+                tone: "success",
+                text: `준비물 ${r.added}개를 가져왔어요.${r.skipped > 0 ? ` 이미 있는 ${r.skipped}개는 건너뛰었어요.` : ""}`,
+              },
       );
     },
   });
@@ -234,6 +247,15 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
   });
 
   const all = packing.data ?? [];
+
+  /** 초기화: 지금 목록이 있으면 확인을 받고, 비어 있으면 바로 채운다 */
+  function startReset(target: ResetTarget) {
+    setNotice(null);
+    importFrom.reset();
+    if (all.length === 0) importFrom.mutate({ ...target.source, replace: true });
+    else setResetting(target);
+  }
+
   // 돌아올 때는 '할 일'을 빼고 물건만
   const inLeg = leg === "return" ? all.filter(packingOnReturn) : all;
   const checked = inLeg.filter((i) => checkedIn(i, leg)).length;
@@ -263,21 +285,34 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
           icon={EllipsisVertical}
           items={[
             {
-              label: "기본 목록에서 가져오기",
-              icon: Download,
-              hint: templateCount > 0 ? `${templateCount}개` : "비어 있음",
-              onSelect: () => importFrom.mutate({ from: "template" }),
-            },
-            {
-              label: "추천 목록에서 가져오기",
-              icon: ListPlus,
-              hint: `${recommendedPacking.length}개`,
-              onSelect: () => importFrom.mutate({ from: "recommended" }),
-            },
-            {
-              label: "지난 여행에서 가져오기",
-              icon: History,
-              onSelect: () => setPickingTrip(true),
+              label: "준비물 초기화",
+              icon: ListRestart,
+              items: [
+                {
+                  label: "기본 목록에서",
+                  icon: Download,
+                  hint: templateCount > 0 ? `${templateCount}개` : "비어 있음",
+                  onSelect: () =>
+                    templateCount > 0
+                      ? startReset({ source: { from: "template" }, withName: "가족 기본 목록으로" })
+                      : setNotice({
+                          tone: "info",
+                          text: "가족 기본 목록이 비어 있어요. 메뉴의 '기본 목록 고치기'에서 먼저 만들어 주세요.",
+                        }),
+                },
+                {
+                  label: "추천 목록에서",
+                  icon: ListPlus,
+                  hint: `${recommendedPacking.length}개`,
+                  onSelect: () =>
+                    startReset({ source: { from: "recommended" }, withName: "추천 목록으로" }),
+                },
+                {
+                  label: "지난 여행에서",
+                  icon: History,
+                  onSelect: () => setPickingTrip("reset"),
+                },
+              ],
             },
             {
               label: "기본 목록으로 저장",
@@ -403,7 +438,7 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
                   추천 목록으로 시작 ({recommendedPacking.length}개)
                 </Button>
               )}
-              <Button variant="ghost" icon={History} onClick={() => setPickingTrip(true)}>
+              <Button variant="ghost" icon={History} onClick={() => setPickingTrip("add")}>
                 지난 여행에서 가져오기
               </Button>
             </div>
@@ -512,11 +547,18 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
       />
 
       <TripPickSheet
-        open={pickingTrip}
+        open={pickingTrip !== null}
+        reset={pickingTrip === "reset"}
         currentTripId={trip.id}
         pending={importFrom.isPending}
-        onClose={() => setPickingTrip(false)}
-        onPick={(tripId) => importFrom.mutate({ from: "trip", tripId })}
+        onClose={() => setPickingTrip(null)}
+        onPick={(picked) => {
+          const source = { from: "trip", tripId: picked.id } as const;
+          if (pickingTrip === "reset") {
+            setPickingTrip(null);
+            startReset({ source, withName: `‘${picked.name}’ 준비물로` });
+          } else importFrom.mutate(source);
+        }}
       />
 
       <Dialog open={confirmSave} onClose={() => setConfirmSave(false)} label="기본 목록 저장 확인">
@@ -546,6 +588,43 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
               기본 목록으로 저장
             </Button>
             <Button variant="ghost" block onClick={() => setConfirmSave(false)}>
+              취소
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={resetting !== null}
+        onClose={() => setResetting(null)}
+        label="준비물 초기화 확인"
+      >
+        <div className="pt-2">
+          <p className="pr-8 text-title font-bold text-ink">준비물을 초기화할까요?</p>
+          <p className="mt-2 text-body text-ink-2">
+            지금 준비물 {all.length}개를 모두 지우고{" "}
+            <span className="font-semibold text-ink">{resetting?.withName}</span> 다시 채워요. 챙길
+            사람과 체크도 모두 비워져요. 되돌릴 수 없어요.
+          </p>
+          {importFrom.isError && (
+            <div className="mt-4">
+              <Notice tone="danger" title="초기화하지 못했어요">
+                지금 준비물은 그대로예요. 잠시 후 다시 시도해 주세요.
+              </Notice>
+            </div>
+          )}
+          <div className="mt-6 flex flex-col gap-2">
+            <Button
+              variant="danger"
+              icon={ListRestart}
+              block
+              size="lg"
+              loading={importFrom.isPending}
+              onClick={() => resetting && importFrom.mutate({ ...resetting.source, replace: true })}
+            >
+              초기화
+            </Button>
+            <Button variant="ghost" block onClick={() => setResetting(null)}>
               취소
             </Button>
           </div>
@@ -991,16 +1070,19 @@ function PackingItemForm({
 /** 준비물을 가져올 다른 여행 고르기 (같은 가족의 여행, 최근 순) */
 function TripPickSheet({
   open,
+  reset,
   currentTripId,
   pending,
   onClose,
   onPick,
 }: {
   open: boolean;
+  /** 초기화로 여는지 (안내 문구만 다르다) */
+  reset: boolean;
   currentTripId: string;
   pending: boolean;
   onClose: () => void;
-  onPick: (tripId: string) => void;
+  onPick: (trip: { id: string; name: string }) => void;
 }) {
   const trips = useQuery({
     queryKey: ["trips"],
@@ -1012,9 +1094,15 @@ function TripPickSheet({
     .sort((a, b) => b.startDate.localeCompare(a.startDate));
 
   return (
-    <Sheet open={open} onClose={onClose} title="지난 여행에서 가져오기">
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={reset ? "지난 여행으로 초기화" : "지난 여행에서 가져오기"}
+    >
       <p className="text-label text-ink-2">
-        고른 여행의 준비물을 이 여행에 더해요. 이미 있는 이름은 건너뛰고, 챙길 사람과 체크는 비워요.
+        {reset
+          ? "고른 여행의 준비물로 이 여행 준비물을 다시 채워요. 챙길 사람과 체크는 비워요."
+          : "고른 여행의 준비물을 이 여행에 더해요. 이미 있는 이름은 건너뛰고, 챙길 사람과 체크는 비워요."}
       </p>
       <div className="mt-4">
         {trips.isPending ? (
@@ -1043,7 +1131,7 @@ function TripPickSheet({
                 <button
                   type="button"
                   disabled={pending}
-                  onClick={() => onPick(t.id)}
+                  onClick={() => onPick({ id: t.id, name: t.name })}
                   className="flex min-h-14 w-full items-center justify-between gap-3 rounded-md border border-line px-4 py-2.5 text-left transition-colors duration-150 hover:bg-subtle disabled:opacity-60"
                 >
                   <span className="min-w-0">

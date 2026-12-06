@@ -241,6 +241,7 @@ export async function reorderPacking(
 
 /**
  * 가족 기본 목록, 앱의 추천 목록, 같은 가족의 다른 여행에서 준비물을 가져와 목록 끝에 붙인다.
+ * replace면 지금 준비물을 모두 지우고 가져온 것으로 다시 채운다 (초기화).
  * 제목·수량·분류·메모만 복사하고 담당자는 비우고 체크는 해제한다. 같은 제목(공백·대소문자 무시)이
  * 이미 있으면 건너뛴다. 합쳐서 MAX_PACKING_ITEMS를 넘으면 TripsRuleError.
  * 여행이나 가져올 여행이 없으면 null.
@@ -272,6 +273,11 @@ export async function importPacking(
       if (!other) return null;
       from = await tx.packingItem.findMany({ where: { tripId: other.id }, orderBy: packingOrder });
     }
+
+    // 초기화: 가져올 것을 다 읽은 뒤 지운다 (같은 트랜잭션이라 실패하면 지운 것도 되돌아간다)
+    const removed = source.replace
+      ? (await tx.packingItem.deleteMany({ where: { tripId: trip.id } })).count
+      : 0;
 
     const existing = await tx.packingItem.findMany({
       where: { tripId: trip.id },
@@ -307,6 +313,7 @@ export async function importPacking(
     return {
       added: toAdd.length,
       skipped: from.length - toAdd.length,
+      removed,
       items: items.map(toPackingItem),
     };
   });

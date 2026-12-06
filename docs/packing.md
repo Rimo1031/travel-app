@@ -43,6 +43,8 @@
 - **기본 목록에서 / 추천 목록에서 / 지난 여행에서:** 같은 가족의 기본 목록, 앱의 추천 목록(수량 1), 다른 여행 준비물을 이 여행에 복사한다.
   제목·수량·분류·메모를 복사하고, 담당자는 비우고 체크는 해제한다.
 - **중복:** 이미 같은 제목(앞뒤 공백 제거, 대소문자 무시)이 있으면 건너뛴다. 원래 항목의 수량도 바꾸지 않는다.
+- **초기화:** 준비물 메뉴의 '준비물 초기화' → 기본 목록 / 추천 목록 / 지난 여행 중 하나. 지금 준비물을 모두 지우고 그것으로
+  다시 채운다(가져오기 API `replace: true`, 지우기와 채우기가 한 트랜잭션). 목록이 있으면 확인 후. 빈 목록 화면의 버튼은 덧붙이기.
 - **기본 목록으로 저장:** 지금 여행의 준비물로 가족 기본 목록을 통째로 바꾼다 (확인 후).
 - 개수 제한: 여행마다·기본 목록마다 `MAX_PACKING_ITEMS`개. 가져오기가 넘치면 400.
 
@@ -56,7 +58,7 @@
 - `DELETE /api/trips/:tripId/packing` — 비우기: 여행의 준비물을 모두 지운다 (`{ deleted }`). 기본 목록은 그대로.
 - `PUT /api/packing/:itemId/check?leg=out|return` · `DELETE …` — 체크·체크 해제 (멱등, leg 기본 out)
 - `DELETE /api/trips/:tripId/packing/checks?leg=out|return` — 그 단계 체크 모두 풀기 (`{ unchecked }`)
-- `POST /api/trips/:tripId/packing/import` — `{ from: "template" }`, `{ from: "recommended" }`, `{ from: "trip", tripId }`. 추가·건너뛴 개수를 돌려준다.
+- `POST /api/trips/:tripId/packing/import` — `{ from: "template" }`, `{ from: "recommended" }`, `{ from: "trip", tripId }` + 선택 `replace`(초기화). 추가·건너뛴·지운 개수와 목록을 돌려준다.
 - `GET /api/family/packing-template` · `PUT /api/family/packing-template` — 기본 목록 조회·통째로 바꾸기
 - `POST /api/trips/:tripId/packing/save-as-template` — 지금 목록을 기본 목록으로
 
