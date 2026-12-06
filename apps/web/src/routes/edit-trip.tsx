@@ -69,7 +69,8 @@ export function EditTripPage() {
     const lost = lostDays(
       t.startDate,
       items.data ?? [],
-      expenses.data ?? [],
+      // 준비 경비(날짜 없음)는 기간이 바뀌어도 남는다
+      (expenses.data ?? []).flatMap((e) => (e.date ? [{ date: e.date }] : [])),
       tripDates(input.startDate, input.endDate).length,
     );
     if (lost.length > 0) {

@@ -186,6 +186,9 @@ enum ExpenseCategory {
   stay // 숙박
   sight // 관광·입장
   shopping // 쇼핑
+  flight // 항공 (준비 경비)
+  insurance // 보험 (준비 경비)
+  telecom // 통신: eSIM·포켓 와이파이·로밍 (준비 경비)
 
   @@map("expense_category")
 }
@@ -201,8 +204,10 @@ enum PaymentMethod {
 model Expense {
   id          String           @id @default(uuid()) @db.Uuid
   tripId      String           @map("trip_id")
-  /// 여행 기간 안의 날짜 (trips 모듈에서 검증)
-  date        DateTime         @db.Date
+  /// 여행 기간 안의 날짜 (trips 모듈에서 검증). null이면 여행 준비 경비 (항공권·숙소 예약 등)
+  date        DateTime?        @db.Date
+  /// 준비 경비의 결제일 (선택, 기록·정렬용)
+  paidOn      DateTime?        @map("paid_on") @db.Date
   /// 통화의 최소 단위 (¥1,200 → 1200, $12.50 → 1250)
   amount      Int
   currency    String           @db.Char(3)

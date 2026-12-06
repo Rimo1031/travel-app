@@ -13,6 +13,7 @@ import {
   krwOf,
   minorToText,
   type PaymentMethod,
+  prepOnlyCategories,
   type Trip,
   type TripItem,
   toMinor,
@@ -22,9 +23,12 @@ import {
   ChevronRight,
   Link2,
   type LucideIcon,
+  Plane,
   Plus,
   Receipt,
+  ShieldCheck,
   ShoppingBag,
+  Smartphone,
   Ticket,
   TramFront,
   Trash2,
@@ -69,13 +73,16 @@ export const expenseCategories: Array<{
   { value: "stay", label: "숙박", Icon: BedDouble },
   { value: "sight", label: "관광·입장", Icon: Ticket },
   { value: "shopping", label: "쇼핑", Icon: ShoppingBag },
+  { value: "flight", label: "항공", Icon: Plane },
+  { value: "insurance", label: "보험", Icon: ShieldCheck },
+  { value: "telecom", label: "통신", Icon: Smartphone },
   { value: null, label: "기타", Icon: Receipt },
 ];
 
 function categoryOf(value: ExpenseCategory | null) {
   return (
     expenseCategories.find((c) => c.value === value) ??
-    (expenseCategories[5] as (typeof expenseCategories)[number])
+    (expenseCategories.find((c) => c.value === null) as (typeof expenseCategories)[number])
   );
 }
 
@@ -107,7 +114,8 @@ export function ExpensesDay({
 }: {
   trip: Trip;
   dates: string[];
-  date: string;
+  /** null이면 여행 준비 경비 */
+  date: string | null;
   /** 여행의 일정 (연결된 일정 이름·연결 고르기) */
   items: TripItem[];
 }) {
@@ -124,7 +132,7 @@ export function ExpensesDay({
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="text-subtitle font-semibold whitespace-nowrap text-ink">
-          {formatDate(date)}
+          {date ? formatDate(date) : "여행 준비"}
           {day.length > 0 && (
             <span className="tabular ml-1.5 text-label font-normal text-ink-3">
               · {day.length}건
@@ -153,8 +161,13 @@ export function ExpensesDay({
         />
       ) : (
         <>
-          <section aria-label="이날 쓴 돈" className="rounded-lg bg-subtle px-5 py-4">
-            <p className="text-label font-semibold text-ink-2">이날 쓴 돈</p>
+          <section
+            aria-label={date ? "이날 쓴 돈" : "준비에 쓴 돈"}
+            className="rounded-lg bg-subtle px-5 py-4"
+          >
+            <p className="text-label font-semibold text-ink-2">
+              {date ? "이날 쓴 돈" : "준비에 쓴 돈"}
+            </p>
             <p className="tabular mt-1 text-headline font-bold text-ink">
               {formatMoney(dayKrw, "KRW")}
             </p>
@@ -172,8 +185,14 @@ export function ExpensesDay({
             <div className="mt-4">
               <EmptyState
                 icon={<WalletCards size={24} aria-hidden />}
-                title="이 날은 아직 기록한 경비가 없어요"
-                description="'경비 추가'로 쓴 돈을 현지 통화 그대로 적으면 원화로 바꿔 합계를 내 줘요."
+                title={
+                  date ? "이 날은 아직 기록한 경비가 없어요" : "아직 기록한 준비 경비가 없어요"
+                }
+                description={
+                  date
+                    ? "'경비 추가'로 쓴 돈을 현지 통화 그대로 적으면 원화로 바꿔 합계를 내 줘요."
+                    : "항공권·숙소 예약·여행자 보험·eSIM처럼 떠나기 전에 쓴 돈을 적어요. 여행 날짜를 바꿔도 그대로 남아요."
+                }
               />
             </div>
           ) : (
@@ -256,7 +275,8 @@ export function ExpensesSummary({ trip, dates }: { trip: Trip; dates: string[] }
     .map((c) => ({ ...c, krw: byCategory.get(c.value) ?? 0 }))
     .filter((c) => c.krw > 0)
     .sort((a, b) => b.krw - a.krw);
-  const maxDay = Math.max(...dates.map((d) => byDate.get(d) ?? 0), 1);
+  const prepKrw = byDate.get(null) ?? 0;
+  const maxDay = Math.max(...dates.map((d) => byDate.get(d) ?? 0), prepKrw, 1);
   const pct = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
 
   return (
@@ -268,6 +288,18 @@ export function ExpensesSummary({ trip, dates }: { trip: Trip; dates: string[] }
           {all.length}건{all.some((e) => e.currency !== "KRW") && ` · ${byCurrency(all)}`}
         </p>
         <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
+          <div>
+            <dt className="text-caption text-ink-3">준비</dt>
+            <dd className="tabular text-body font-semibold text-ink">
+              {formatMoney(prepKrw, "KRW")}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-caption text-ink-3">여행 중</dt>
+            <dd className="tabular text-body font-semibold text-ink">
+              {formatMoney(total - prepKrw, "KRW")}
+            </dd>
+          </div>
           {(["cash", "card"] as const).map((p) => (
             <div key={p}>
               <dt className="text-caption text-ink-3">{paymentLabel[p]}</dt>
@@ -305,6 +337,27 @@ export function ExpensesSummary({ trip, dates }: { trip: Trip; dates: string[] }
           날짜별
         </h3>
         <ul className="mt-2 flex flex-col">
+          <li className="border-b border-line">
+            <RouterLink
+              to={`/trips/${trip.id}/expenses/prep`}
+              replace
+              className="block rounded-md px-1 py-3 transition-colors duration-150 hover:bg-subtle"
+            >
+              <span className="flex items-center gap-2.5">
+                <span className="flex-1 text-body font-semibold text-ink">준비</span>
+                <span
+                  className={cn(
+                    "tabular text-body",
+                    prepKrw > 0 ? "font-semibold text-ink" : "text-ink-3",
+                  )}
+                >
+                  {prepKrw > 0 ? formatMoney(prepKrw, "KRW") : "—"}
+                </span>
+                <ChevronRight size={16} aria-hidden className="shrink-0 text-ink-3" />
+              </span>
+              {prepKrw > 0 && <Bar ratio={prepKrw / maxDay} />}
+            </RouterLink>
+          </li>
           {dates.map((d, i) => {
             const krw = byDate.get(d) ?? 0;
             return (
@@ -371,7 +424,8 @@ export function ExpenseSheet({
 }: {
   trip: Trip;
   dates: string[];
-  date: string;
+  /** null이면 준비 경비 */
+  date: string | null;
   items: TripItem[];
   target: ExpenseTarget | null;
   onClose: () => void;
@@ -384,7 +438,7 @@ export function ExpenseSheet({
     >
       {target && (
         <ExpenseForm
-          key={target.expense?.id ?? `new-${target.draft?.tripItemId ?? date}`}
+          key={target.expense?.id ?? `new-${target.draft?.tripItemId ?? date ?? "prep"}`}
           trip={trip}
           dates={dates}
           date={target.draft?.date ?? date}
@@ -430,6 +484,7 @@ function ExpenseRow({
               </>
             )}
             {c.label} · {paymentLabel[e.payment]}
+            {e.paidOn && ` · ${formatDate(e.paidOn, false)} 결제`}
             {e.krwManual && " · 청구 금액"}
           </span>
         </span>
@@ -461,7 +516,7 @@ function ExpenseForm({
 }: {
   trip: Trip;
   dates: string[];
-  date: string;
+  date: string | null;
   items: TripItem[];
   /** null이면 새 경비 */
   expense: Expense | null;
@@ -470,7 +525,10 @@ function ExpenseForm({
 }) {
   const queryClient = useQueryClient();
   const amountId = useId();
-  const [currency, setCurrency] = useState<CurrencyCode>(expense?.currency ?? trip.currency);
+  // 준비 경비(항공권·숙소 예약 등)는 보통 원화로 결제해 원화로 시작한다
+  const [currency, setCurrency] = useState<CurrencyCode>(
+    expense?.currency ?? (date === null && !draft ? "KRW" : trip.currency),
+  );
   const [amountText, setAmountText] = useState(
     expense ? minorToText(expense.amount, expense.currency) : "",
   );
@@ -483,7 +541,9 @@ function ExpenseForm({
     expense?.tripItemId ?? draft?.tripItemId ?? null,
   );
   const [payment, setPayment] = useState<PaymentMethod>(expense?.payment ?? lastPayment());
-  const [itemDate, setItemDate] = useState(expense?.date ?? date);
+  const [itemDate, setItemDate] = useState<string | null>(expense ? expense.date : date);
+  const [paidOn, setPaidOn] = useState(expense?.paidOn ?? "");
+  const isPrep = itemDate === null;
   // 환율 직접 입력 (빈 글자면 자동/저장된 환율)
   const [rateText, setRateText] = useState("");
   const [editRate, setEditRate] = useState(false);
@@ -550,7 +610,8 @@ function ExpenseForm({
         category,
         title: title.trim(),
         payment,
-        tripItemId,
+        tripItemId: isPrep ? null : tripItemId,
+        ...(isPrep ? { paidOn: paidOn || null } : {}),
         ...(isKrw ? {} : { fxRate: rate as number }),
       };
       if (!expense) {
@@ -709,7 +770,7 @@ function ExpenseForm({
         label="내용"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        placeholder="예: 이치란 라멘"
+        placeholder={isPrep ? "예: 왕복 항공권" : "예: 이치란 라멘"}
         maxLength={200}
         error={err("title")}
       />
@@ -717,16 +778,21 @@ function ExpenseForm({
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-label font-medium text-ink-2">분류</legend>
         <div className="flex flex-wrap gap-2">
-          {expenseCategories.map((c) => (
-            <ChoiceChip
-              key={c.label}
-              name="expense-category"
-              checked={category === c.value}
-              onChange={() => setCategory(c.value)}
-              icon={c.Icon}
-              label={c.label}
-            />
-          ))}
+          {expenseCategories
+            .filter(
+              (c) =>
+                isPrep || !c.value || !prepOnlyCategories.includes(c.value) || c.value === category,
+            )
+            .map((c) => (
+              <ChoiceChip
+                key={c.label}
+                name="expense-category"
+                checked={category === c.value}
+                onChange={() => setCategory(c.value)}
+                icon={c.Icon}
+                label={c.label}
+              />
+            ))}
         </div>
       </fieldset>
 
@@ -750,39 +816,56 @@ function ExpenseForm({
         <SelectMenu
           block
           label="날짜"
-          value={itemDate}
-          onChange={(d) => {
+          value={itemDate ?? "prep"}
+          onChange={(v) => {
+            const d = v === "prep" ? null : v;
             setItemDate(d);
-            // 연결한 일정이 그날 것이 아니면 연결을 푼다
-            if (tripItemId && items.find((i) => i.id === tripItemId)?.date !== d) {
+            // 연결한 일정이 그날 것이 아니면 연결을 푼다 (준비 경비는 연결 없음)
+            if (tripItemId && (d === null || items.find((i) => i.id === tripItemId)?.date !== d)) {
               setTripItemId(null);
             }
           }}
-          options={dates.map((d, i) => ({ value: d, label: `${i + 1}일차 · ${formatDate(d)}` }))}
+          options={[
+            { value: "prep", label: "준비 (여행 전)" },
+            ...dates.map((d, i) => ({ value: d, label: `${i + 1}일차 · ${formatDate(d)}` })),
+          ]}
         />
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <span className="text-label font-medium text-ink-2">
-          연결할 일정 <span className="font-normal text-ink-3">(선택)</span>
-        </span>
-        <SelectMenu
-          block
-          label="연결할 일정"
-          value={tripItemId ?? "none"}
-          onChange={(v) => setTripItemId(v === "none" ? null : v)}
-          options={[
-            { value: "none", label: "연결 안 함" },
-            ...items
-              .filter((i) => i.date === itemDate)
-              .sort((a, b) => a.position - b.position)
-              .map((i, n) => ({ value: i.id, label: `${n + 1}. ${i.title}` })),
-          ]}
+      {isPrep && (
+        <TextField
+          label="결제일"
+          optional
+          type="date"
+          value={paidOn}
+          onChange={(e) => setPaidOn(e.target.value)}
+          hint="언제 결제했는지 적어 두면 준비 목록이 결제일 순으로 정렬돼요."
         />
-        <p className="text-caption text-ink-3">
-          길거리·편의점처럼 일정에 없는 곳에서 쓴 돈은 연결하지 않아도 돼요.
-        </p>
-      </div>
+      )}
+
+      {!isPrep && (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-label font-medium text-ink-2">
+            연결할 일정 <span className="font-normal text-ink-3">(선택)</span>
+          </span>
+          <SelectMenu
+            block
+            label="연결할 일정"
+            value={tripItemId ?? "none"}
+            onChange={(v) => setTripItemId(v === "none" ? null : v)}
+            options={[
+              { value: "none", label: "연결 안 함" },
+              ...items
+                .filter((i) => i.date === itemDate)
+                .sort((a, b) => a.position - b.position)
+                .map((i, n) => ({ value: i.id, label: `${n + 1}. ${i.title}` })),
+            ]}
+          />
+          <p className="text-caption text-ink-3">
+            길거리·편의점처럼 일정에 없는 곳에서 쓴 돈은 연결하지 않아도 돼요.
+          </p>
+        </div>
+      )}
 
       {/* 카드 실제 청구액 (편집, 외화) */}
       {expense && !isKrw && (

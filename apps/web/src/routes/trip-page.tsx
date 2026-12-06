@@ -86,10 +86,13 @@ const itemsKey = (tripId: string) => ["trip-items", tripId] as const;
 export function TripPage({
   view = "plan",
   summary = false,
+  prep = false,
 }: {
   view?: "plan" | "expenses";
   /** 경비의 '전체' 요약 탭 */
   summary?: boolean;
+  /** 경비의 '준비' 탭 (여행 전에 쓴 돈) */
+  prep?: boolean;
 }) {
   const { tripId = "", day } = useParams();
   const navigate = useNavigate();
@@ -182,7 +185,8 @@ export function TripPage({
 
   const base = view === "expenses" ? `/trips/${t.id}/expenses` : `/trips/${t.id}`;
   const showSummary = view === "expenses" && summary;
-  const tabValue = showSummary ? "all" : String(dayIndex);
+  const showPrep = view === "expenses" && prep;
+  const tabValue = showSummary ? "all" : showPrep ? "prep" : String(dayIndex);
   // 일정 행에 보일 연결된 경비 합계 (통화별)
   const spentByItem = new Map<string, Map<CurrencyCode, number>>();
   for (const e of expenses.data ?? []) {
@@ -269,10 +273,17 @@ export function TripPage({
           value={tabValue}
           onChange={(id) => {
             setReordering(false);
-            navigate(id === "all" ? `${base}/all` : `${base}/day/${id}`, { replace: true });
+            navigate(id === "all" || id === "prep" ? `${base}/${id}` : `${base}/day/${id}`, {
+              replace: true,
+            });
           }}
           tabs={[
-            ...(view === "expenses" ? [{ id: "all", label: "전체", sublabel: "요약" }] : []),
+            ...(view === "expenses"
+              ? [
+                  { id: "all", label: "전체", sublabel: "요약" },
+                  { id: "prep", label: "준비", sublabel: "여행 전" },
+                ]
+              : []),
             ...dates.map((d, i) => ({
               id: String(i + 1),
               label: `${i + 1}일차`,
@@ -283,9 +294,9 @@ export function TripPage({
       </div>
 
       <section
-        id={`trip-panel-${dayIndex}`}
+        id={`trip-panel-${tabValue}`}
         role="tabpanel"
-        aria-labelledby={`trip-tab-${dayIndex}`}
+        aria-labelledby={`trip-tab-${tabValue}`}
         className={cn(
           "mt-6",
           mapOn && "lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-8",
@@ -313,7 +324,12 @@ export function TripPage({
           showSummary ? (
             <ExpensesSummary trip={t} dates={dates} />
           ) : (
-            <ExpensesDay trip={t} dates={dates} date={date} items={items.data ?? []} />
+            <ExpensesDay
+              trip={t}
+              dates={dates}
+              date={showPrep ? null : date}
+              items={items.data ?? []}
+            />
           )
         ) : (
           <div>

@@ -70,7 +70,13 @@ export async function listExpenses(scope: FamilyScope, tripId: string): Promise<
   if (!trip) return null;
   const rows = await prisma.expense.findMany({
     where: { tripId: trip.id },
-    orderBy: [{ date: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    // 준비 경비(날짜 없음)가 먼저, 그 안에서는 결제일 순
+    orderBy: [
+      { date: { sort: "asc", nulls: "first" } },
+      { paidOn: { sort: "asc", nulls: "last" } },
+      { createdAt: "asc" },
+      { id: "asc" },
+    ],
   });
   return rows.map(toExpense);
 }
@@ -93,13 +99,14 @@ export async function createExpense(
 ): Promise<Expense | null> {
   const trip = await prisma.trip.findFirst({ where: { id: tripId, familyId: scope.familyId } });
   if (!trip) return null;
-  assertInTrip(trip, input.date);
-  await assertItemInTrip(trip.id, input.tripItemId);
+  if (input.date) assertInTrip(trip, input.date);
+  await assertItemInTrip(trip.id, input.date ? input.tripItemId : null);
   const fxRate = await rateFor(trip, input.currency, input.fxRate, market);
   const row = await prisma.expense.create({
     data: {
       tripId: trip.id,
-      date: toDbDate(input.date),
+      date: input.date ? toDbDate(input.date) : null,
+      paidOn: !input.date && input.paidOn ? toDbDate(input.paidOn) : null,
       amount: input.amount,
       currency: input.currency,
       fxRate,
@@ -107,7 +114,7 @@ export async function createExpense(
       category: input.category ?? null,
       title: input.title,
       payment: input.payment,
-      tripItemId: input.tripItemId ?? null,
+      tripItemId: input.date ? (input.tripItemId ?? null) : null,
       createdById: scope.userId,
       updatedById: scope.userId,
     },
@@ -133,6 +140,14 @@ export async function updateExpense(
   });
   if (!found) return null;
   if (patch.date) assertInTrip(found.trip, patch.date);
+  // 준비 경비(바꾼 뒤 날짜 없음)는 일정 연결 없음, 여행 중 경비는 결제일 없음
+  const isPrep = patch.date === undefined ? found.date === null : patch.date === null;
+  if (isPrep && patch.tripItemId) {
+    throw new TripsRuleError("item_not_in_trip", "준비 경비는 일정에 연결하지 않아요");
+  }
+  if (!isPrep && patch.paidOn) {
+    throw new TripsRuleError("date_out_of_range", "결제일은 준비 경비에만 적어요");
+  }
   await assertItemInTrip(found.tripId, patch.tripItemId);
 
   const currency = patch.currency ?? (found.currency as CurrencyCode);
@@ -151,12 +166,18 @@ export async function updateExpense(
     krwAmount = krwOf(amount, currency, fxRate);
   }
 
-  const { krwAmount: _k, fxRate: _f, date, ...rest } = patch;
+  const { krwAmount: _k, fxRate: _f, date, paidOn, ...rest } = patch;
   const row = await prisma.expense.update({
     where: { id: found.id },
     data: {
       ...rest,
-      ...(date ? { date: toDbDate(date) } : {}),
+      ...(date !== undefined ? { date: date ? toDbDate(date) : null } : {}),
+      ...(isPrep
+        ? {
+            tripItemId: null,
+            ...(paidOn !== undefined ? { paidOn: paidOn ? toDbDate(paidOn) : null } : {}),
+          }
+        : { paidOn: null }),
       amount,
       currency,
       fxRate,

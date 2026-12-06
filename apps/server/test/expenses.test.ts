@@ -289,6 +289,60 @@ describe("경비 API", () => {
     expect(list.map((e: { date: string }) => e.date)).toEqual(["2027-04-01"]);
   });
 
+  test("준비 경비: 날짜 없이 결제일과 함께, 목록 맨 앞, 여행 수정에도 그대로", async () => {
+    const { kim, trip, add, patch } = await setup();
+    await add(ramen);
+    const flight = await add({
+      date: null,
+      paidOn: "2026-11-02",
+      amount: 980000,
+      currency: "KRW",
+      title: "왕복 항공권",
+      category: "flight",
+      payment: "card",
+    });
+    expect(flight.statusCode).toBe(201);
+    expect(flight.json()).toMatchObject({ date: null, paidOn: "2026-11-02", krwAmount: 980000 });
+    const list = async () =>
+      (await app.inject({ url: `/api/trips/${trip.id}/expenses`, headers: kim.h })).json()
+        .expenses as Array<{ title: string; date: string | null }>;
+    expect((await list()).map((e) => e.title)).toEqual(["왕복 항공권", "라멘"]);
+
+    // 기간이 바뀌고 줄어도 준비 경비는 남는다
+    const put = await app.inject({
+      method: "PUT",
+      url: `/api/trips/${trip.id}`,
+      headers: kim.h,
+      payload: { ...osaka, startDate: "2027-05-10", endDate: "2027-05-10" },
+    });
+    expect(put.json()).toMatchObject({ removedExpenseCount: 0 });
+    expect((await list()).map((e) => e.date)).toEqual([null, "2027-05-10"]);
+
+    // 여행 중으로 옮기면 결제일이 지워지고, 다시 준비로 옮기면 일정 연결이 풀린다
+    const moved = (await patch(flight.json().id, { date: "2027-05-10" })).json();
+    expect(moved).toMatchObject({ date: "2027-05-10", paidOn: null });
+    const back = (await patch(flight.json().id, { date: null, paidOn: "2026-11-03" })).json();
+    expect(back).toMatchObject({ date: null, paidOn: "2026-11-03", tripItemId: null });
+  });
+
+  test("준비 경비는 일정에 연결하지 않고, 결제일은 준비 경비에만", async () => {
+    const { kim, trip, add, patch } = await setup();
+    const item = (
+      await app.inject({
+        method: "POST",
+        url: `/api/trips/${trip.id}/items`,
+        headers: kim.h,
+        payload: { date: "2027-03-01", title: "도톤보리" },
+      })
+    ).json();
+    expect((await add({ ...ramen, date: null, tripItemId: item.id })).statusCode).toBe(400);
+    expect((await add({ ...ramen, paidOn: "2026-11-02" })).statusCode).toBe(400);
+    const prep = (await add({ ...ramen, date: null })).json();
+    expect((await patch(prep.id, { tripItemId: item.id })).statusCode).toBe(400);
+    const day = (await add(ramen)).json();
+    expect((await patch(day.id, { paidOn: "2026-11-02" })).statusCode).toBe(400);
+  });
+
   test("지우기", async () => {
     const { kim, add } = await setup();
     const e = (await add(ramen)).json();

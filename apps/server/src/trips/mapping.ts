@@ -65,7 +65,8 @@ export function toExpense(r: ExpenseRecord): Expense {
   return {
     id: r.id,
     tripId: r.tripId,
-    date: fromDbDate(r.date),
+    date: r.date ? fromDbDate(r.date) : null,
+    paidOn: r.paidOn ? fromDbDate(r.paidOn) : null,
     amount: r.amount,
     currency: r.currency as CurrencyCode,
     krwAmount: r.krwAmount,
