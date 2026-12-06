@@ -743,6 +743,54 @@ function SortableRow({
 
 /* ── 편집 시트 (추가는 bulk-add.tsx의 '일정 추가' 시트) ─────────────────── */
 
+/** 방문함 체크박스 */
+function VisitedCheckbox({
+  visited: checked,
+  pending,
+  failed,
+  onChange,
+}: {
+  visited: boolean;
+  pending: boolean;
+  failed: boolean;
+  onChange: (visited: boolean) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label
+        className={cn(
+          "flex min-h-12 items-center gap-3 rounded-md border px-3.5 py-2.5 transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary",
+          checked ? "border-primary bg-primary-soft" : "border-line-control hover:border-ink-3",
+          pending && "opacity-70",
+        )}
+      >
+        <input
+          type="checkbox"
+          className="sr-only"
+          checked={checked}
+          disabled={pending}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        <span
+          aria-hidden
+          className={cn(
+            "flex size-5 shrink-0 items-center justify-center rounded-sm border-2 transition-colors duration-150",
+            checked ? "border-primary bg-primary text-white" : "border-ink-3 bg-bg",
+          )}
+        >
+          {checked && <Check size={14} strokeWidth={3} />}
+        </span>
+        <span className="text-label font-semibold text-ink">방문함</span>
+      </label>
+      {failed && (
+        <p role="alert" className="text-caption text-danger-ink">
+          방문함을 저장하지 못했어요. 잠시 후 다시 눌러 주세요.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function EditSheet({
   trip,
   dates,
@@ -836,6 +884,29 @@ function EditForm({
     onSuccess: done,
   });
 
+  // 방문함: 저장 버튼과 따로 바로 반영한다 (체크 PUT·해제 DELETE, 둘 다 멱등)
+  const [visitedAt, setVisitedAt] = useState(editing.visitedAt);
+  const visit = useMutation({
+    mutationFn: (visited: boolean) =>
+      apiSend(
+        visited ? "PUT" : "DELETE",
+        `/api/items/${editing.id}/visit`,
+        undefined,
+        tripItemSchema,
+      ),
+    onMutate: (visited) => {
+      const prev = visitedAt;
+      setVisitedAt(visited ? new Date().toISOString() : null);
+      return { prev };
+    },
+    onError: (_err, _visited, ctx) => setVisitedAt(ctx?.prev ?? null),
+    onSuccess: (item) => {
+      setVisitedAt(item.visitedAt);
+      void queryClient.invalidateQueries({ queryKey: itemsKey(trip.id) });
+      void queryClient.invalidateQueries({ queryKey: ["home"] });
+    },
+  });
+
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!title.trim()) {
@@ -857,6 +928,13 @@ function EditForm({
         error={titleError ?? undefined}
         placeholder="예: 한림공원 산책"
         maxLength={200}
+      />
+
+      <VisitedCheckbox
+        visited={visitedAt !== null}
+        pending={visit.isPending}
+        failed={visit.isError}
+        onChange={(visited) => visit.mutate(visited)}
       />
 
       <fieldset className="flex flex-col gap-1.5">
