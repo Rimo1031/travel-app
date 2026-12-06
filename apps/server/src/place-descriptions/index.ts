@@ -1,15 +1,12 @@
 // place-descriptions 모듈: 일정에 장소를 넣으면 그 장소의 짧은 설명을 AI로 만들어 place_description에 저장한다.
 // AI는 llm 모듈로, 저장·조회는 trips 모듈 함수로만 한다 (DB에 직접 접근하지 않는다).
-import type { ItemCategory, TripItem } from "@travel/shared";
+import { DESCRIBED_CATEGORIES, type ItemCategory, type TripItem } from "@travel/shared";
 import { z } from "zod";
 import { defaultLlm, type Llm, type ModelRef } from "../llm/index.ts";
 import { addPlaceDescriptionIfMissing, getPlaceDescription } from "../trips/index.ts";
 
 /** 설명을 만들 때 쓰는 모델 */
 export const PLACE_DESCRIPTION_MODEL: ModelRef = "openai:gpt-6-luna";
-
-/** 설명을 만드는 분류: 식사·관광만 */
-const DESCRIBED_CATEGORIES: ReadonlySet<ItemCategory> = new Set(["meal", "sight"]);
 
 /** 정보를 못 찾은 장소는 이 시간 동안 다시 만들지 않는다 (같은 장소를 또 넣을 때마다 비용이 들지 않게) */
 const RETRY_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -134,7 +131,7 @@ export function createPlaceDescriber(deps: {
       for (const item of items) {
         const placeId = item.placeId;
         if (!placeId || item.placeDescription) continue;
-        if (!item.category || !DESCRIBED_CATEGORIES.has(item.category)) continue;
+        if (!item.category || !DESCRIBED_CATEGORIES.includes(item.category)) continue;
         const running = inFlight.get(placeId);
         if (running) {
           jobs.push(running);

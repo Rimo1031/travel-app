@@ -77,6 +77,9 @@ export type TripInput = z.infer<typeof tripInputSchema>;
 export const itemCategorySchema = z.enum(["meal", "sight", "transport", "stay"]);
 export type ItemCategory = z.infer<typeof itemCategorySchema>;
 
+/** 장소 설명을 AI로 만드는 분류 (서버가 만들고, 화면은 만들어지는 동안 다시 불러온다) */
+export const DESCRIBED_CATEGORIES: readonly ItemCategory[] = ["meal", "sight"];
+
 export const tripItemSchema = z.object({
   id: z.uuid(),
   tripId: tripIdSchema,

@@ -32,7 +32,13 @@ import { Link, Navigate, useNavigate } from "react-router";
 import { ApiError, apiGet } from "../api.ts";
 import { Button } from "../ui/button.tsx";
 import { Badge, EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
-import { CategoryIcon, formatDate, formatShortDate, mapHref, placeText } from "../ui/trip-item.tsx";
+import {
+  CategoryIcon,
+  formatDate,
+  formatShortDate,
+  ItemPlaceLines,
+  mapHref,
+} from "../ui/trip-item.tsx";
 
 /*
  * 메인 화면. 서버(/api/home)가 여행지 현지 시각으로 상황과 시간대를 정해 준다.
@@ -222,9 +228,7 @@ function DayList({ day }: { day: HomeDay }) {
             <CategoryIcon category={item.category} />
             <div className="min-w-0 flex-1">
               <p className="text-body font-semibold text-ink">{item.title}</p>
-              {placeText(item) && (
-                <p className="mt-0.5 truncate text-label text-ink-3">{placeText(item)}</p>
-              )}
+              <ItemPlaceLines item={item} />
             </div>
             {map && (
               <a
@@ -254,7 +258,9 @@ function DayPreview({ day }: { day: HomeDay }) {
       <ol className="mt-1.5 flex flex-col gap-1">
         {day.items.map((item, i) => (
           <li key={item.id} className="flex items-baseline gap-2.5 text-body text-ink">
-            <span className="tabular w-4 shrink-0 text-right text-label text-ink-3">{i + 1}</span>
+            <span className="tabular w-5 shrink-0 whitespace-nowrap text-right text-label text-ink-3">
+              {i + 1}
+            </span>
             <span className="font-semibold">{item.title}</span>
           </li>
         ))}

@@ -1,4 +1,4 @@
-import type { ItemCategory, TripItem } from "@travel/shared";
+import { DESCRIBED_CATEGORIES, type ItemCategory, type TripItem } from "@travel/shared";
 import { BedDouble, Landmark, type LucideIcon, MapPin, TramFront, Utensils } from "lucide-react";
 
 /* 일정 항목 표시에 함께 쓰는 조각: 분류 아이콘·이름, 장소 문구, 지도 링크, 날짜 형식 */
@@ -38,6 +38,40 @@ export function CategoryIcon({ category }: { category: ItemCategory | null }) {
 export function placeText(item: Pick<TripItem, "title" | "placeName">): string | null {
   const name = item.placeName?.trim();
   return name && name !== item.title.trim() ? name : null;
+}
+
+/**
+ * 제목 아래 장소 줄: 장소 이름(제목과 다를 때)과 그 아래 장소 설명.
+ * 버튼 안에서도 쓰도록 span(block)으로 그린다.
+ */
+export function ItemPlaceLines({
+  item,
+}: {
+  item: Pick<TripItem, "title" | "placeName" | "placeDescription">;
+}) {
+  const place = placeText(item);
+  return (
+    <>
+      {place && <span className="mt-0.5 block truncate text-label text-ink-3">{place}</span>}
+      {item.placeDescription && (
+        <span className="mt-0.5 line-clamp-2 block text-caption text-pretty text-ink-3">
+          {item.placeDescription}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** 설명을 서버가 만들고 있을 법한 항목이 있는지: 식사·관광 장소인데 설명이 없고 방금 저장됐다 */
+export function awaitingDescription(items: TripItem[], now = Date.now()): boolean {
+  return items.some(
+    (i) =>
+      i.placeId &&
+      !i.placeDescription &&
+      i.category &&
+      DESCRIBED_CATEGORIES.includes(i.category) &&
+      now - Date.parse(i.updatedAt) < 90_000,
+  );
 }
 
 /** 지도 링크: 저장된 링크 → 좌표 → 장소 이름·주소 검색 순. 아무것도 없으면 null. */

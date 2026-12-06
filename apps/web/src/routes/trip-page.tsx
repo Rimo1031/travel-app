@@ -58,12 +58,13 @@ import { Sheet } from "../ui/sheet.tsx";
 import { StayPresets, StaysSheet, stayLabel, stayPlace, useStays } from "../ui/stays.tsx";
 import { DayTabs } from "../ui/tabs.tsx";
 import {
+  awaitingDescription,
   CategoryIcon,
   categories,
   formatDate,
   formatShortDate,
+  ItemPlaceLines,
   mapHref,
-  placeText,
   tripDates,
 } from "../ui/trip-item.tsx";
 import { type MapStop, TripMap } from "../ui/trip-map.tsx";
@@ -119,6 +120,8 @@ export function TripPage({
     queryKey: itemsKey(tripId),
     queryFn: async () => (await apiGet(`/api/trips/${tripId}/items`, tripItemListSchema)).items,
     enabled: trip.isSuccess,
+    // 방금 넣은 식사·관광 장소의 설명은 서버가 뒤에서 만든다: 만들어지는 동안만 잠깐씩 다시 불러온다
+    refetchInterval: (q) => (awaitingDescription(q.state.data ?? []) ? 5_000 : false),
   });
 
   if (trip.error instanceof ApiError && (trip.error.status === 404 || trip.error.status === 400)) {
@@ -673,7 +676,6 @@ function SortableRow({
     isDragging,
   } = useSortable({ id: item.id, disabled: !reordering });
   const map = mapHref(item);
-  const place = placeText(item);
 
   return (
     <li
@@ -712,7 +714,7 @@ function SortableRow({
         <span
           aria-hidden
           className={cn(
-            "tabular mt-1.5 w-4 shrink-0 text-right text-caption font-semibold",
+            "tabular mt-1.5 w-5 shrink-0 whitespace-nowrap text-right text-caption font-semibold",
             item.placeLat != null ? "text-primary-ink" : "text-ink-3",
           )}
         >
@@ -723,7 +725,7 @@ function SortableRow({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-body font-semibold text-ink">{item.title}</span>
-          {place && <span className="mt-0.5 block truncate text-label text-ink-3">{place}</span>}
+          <ItemPlaceLines item={item} />
           {item.memo && (
             <span className="mt-1 line-clamp-2 block text-label text-ink-2">{item.memo}</span>
           )}
