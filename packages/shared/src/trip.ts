@@ -77,6 +77,9 @@ export type TripInput = z.infer<typeof tripInputSchema>;
 export const itemCategorySchema = z.enum(["meal", "sight", "transport", "stay"]);
 export type ItemCategory = z.infer<typeof itemCategorySchema>;
 
+/** 장소 설명을 AI로 만드는 분류 (서버가 만들고, 화면은 만들어지는 동안 다시 불러온다) */
+export const DESCRIBED_CATEGORIES: readonly ItemCategory[] = ["meal", "sight"];
+
 export const tripItemSchema = z.object({
   id: z.uuid(),
   tripId: tripIdSchema,
@@ -95,6 +98,8 @@ export const tripItemSchema = z.object({
   /** 장소 설명 (place_description). 없으면 null. 읽기 전용 */
   placeDescription: z.string().nullable(),
   memo: z.string().max(2000).nullable(),
+  /** 방문함으로 표시한 시각. null이면 아직 안 감. 체크·체크 해제 API로만 바뀐다 */
+  visitedAt: z.iso.datetime().nullable(),
   updatedAt: z.iso.datetime(),
 });
 export type TripItem = z.infer<typeof tripItemSchema>;
@@ -265,7 +270,9 @@ export type LocalClock = z.infer<typeof localClockSchema>;
 
 /**
  * 메인 화면. 서버가 여행지 현지 시각으로 판단한다.
- * - in_trip.focus: 00–08시 today_preview, 08–20시 today, 20–24시 tomorrow_preview(마지막 날은 today)
+ * - in_trip.focus: 00–08시 today_preview, 08–20시 today, 20–24시 tomorrow_preview(마지막 날은 today).
+ *   시각만으로 정한 값이다. 화면은 현재 위치로 오늘 일정을 다 돌았으면 20시 전에도 마무리(내일 미리보기)를,
+ *   아직 남았으면 20시 뒤에도 오늘 일정을 보여 준다 (그래서 오늘·내일을 둘 다 준다)
  * - upcoming.firstDayPreview: 출발 전날 20시 이후에만
  */
 export const homeViewSchema = z.discriminatedUnion("state", [
@@ -285,8 +292,10 @@ export const homeViewSchema = z.discriminatedUnion("state", [
     dayCount: z.int().min(1),
     clock: localClockSchema,
     focus: z.enum(["today_preview", "today", "tomorrow_preview"]),
-    /** focus가 tomorrow_preview면 내일, 아니면 오늘 */
-    day: homeDaySchema,
+    /** 오늘(여행지 날짜) 일정 */
+    today: homeDaySchema,
+    /** 내일 일정. 마지막 날이면 null */
+    tomorrow: homeDaySchema.nullable(),
     /** 오늘 묵는 곳: 오늘의 숙소 일정, 없으면 그 전 가장 가까운 날의 숙소 */
     stay: tripItemSchema.nullable(),
     /** 오늘(여행지 날짜) 쓴 돈: 원화 합계와 건수 */

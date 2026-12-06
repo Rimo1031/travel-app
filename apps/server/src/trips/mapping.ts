@@ -46,6 +46,7 @@ export function toTripItem(r: TripItemRecord, description?: string): TripItem {
     placeId: r.placeId,
     placeDescription: description ?? null,
     memo: r.memo,
+    visitedAt: r.visitedAt?.toISOString() ?? null,
     updatedAt: r.updatedAt.toISOString(),
   };
 }

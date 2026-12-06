@@ -39,6 +39,7 @@ model AppUser {
   createdTrips    Trip[]        @relation("TripCreatedBy")
   createdItems    TripItem[]    @relation("TripItemCreatedBy")
   updatedItems    TripItem[]    @relation("TripItemUpdatedBy")
+  visitedItems    TripItem[]    @relation("TripItemVisitedBy")
   createdExpenses Expense[]     @relation("ExpenseCreatedBy")
   updatedExpenses Expense[]     @relation("ExpenseUpdatedBy")
   invitesSent     Invite[]      @relation("InviteCreatedBy")
@@ -128,6 +129,10 @@ model TripItem {
   /// 구글 장소 ID. 지도 링크(query_place_id)에서 trips 모듈이 채운다. place_description을 찾을 때 쓴다
   placeId     String?       @map("place_id")
   memo        String?
+  /// 방문함 표시 시각. null이면 아직 안 감. 체크·체크 해제 API(멱등)나 위치 기반 자동 체크로 바뀐다
+  visitedAt   DateTime?     @map("visited_at") @db.Timestamptz(3)
+  /// 방문함으로 표시한 사람
+  visitedById String?       @map("visited_by_id") @db.Uuid
   createdById String?       @map("created_by_id") @db.Uuid
   updatedById String?       @map("updated_by_id") @db.Uuid
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -135,6 +140,7 @@ model TripItem {
   trip        Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
   createdBy   AppUser?      @relation("TripItemCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   updatedBy   AppUser?      @relation("TripItemUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  visitedBy   AppUser?      @relation("TripItemVisitedBy", fields: [visitedById], references: [id], onDelete: SetNull)
   expenses    Expense[]
 
   @@index([tripId, date, position])

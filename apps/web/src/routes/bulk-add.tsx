@@ -251,7 +251,9 @@ function PendingRow({
 }) {
   return (
     <li className="flex items-center gap-3 border-b border-line py-2.5 last:border-b-0">
-      <span className="tabular w-4 shrink-0 text-right text-label text-ink-3">{index + 1}</span>
+      <span className="tabular w-5 shrink-0 whitespace-nowrap text-right text-label text-ink-3">
+        {index + 1}
+      </span>
       <CategoryIcon category={item.category} />
       <div className="min-w-0 flex-1">
         <input

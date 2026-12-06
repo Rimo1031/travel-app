@@ -36,7 +36,6 @@ import {
   ChevronLeft,
   EllipsisVertical,
   GripVertical,
-  Navigation,
   Pencil,
   Plus,
   Trash2,
@@ -58,12 +57,13 @@ import { Sheet } from "../ui/sheet.tsx";
 import { StayPresets, StaysSheet, stayLabel, stayPlace, useStays } from "../ui/stays.tsx";
 import { DayTabs } from "../ui/tabs.tsx";
 import {
+  awaitingDescription,
   CategoryIcon,
   categories,
   formatDate,
   formatShortDate,
-  mapHref,
-  placeText,
+  ItemPlaceLine,
+  PlaceLinks,
   tripDates,
 } from "../ui/trip-item.tsx";
 import { type MapStop, TripMap } from "../ui/trip-map.tsx";
@@ -119,6 +119,8 @@ export function TripPage({
     queryKey: itemsKey(tripId),
     queryFn: async () => (await apiGet(`/api/trips/${tripId}/items`, tripItemListSchema)).items,
     enabled: trip.isSuccess,
+    // 방금 넣은 식사·관광 장소의 설명은 서버가 뒤에서 만든다: 만들어지는 동안만 잠깐씩 다시 불러온다
+    refetchInterval: (q) => (awaitingDescription(q.state.data ?? []) ? 5_000 : false),
   });
 
   if (trip.error instanceof ApiError && (trip.error.status === 404 || trip.error.status === 400)) {
@@ -672,8 +674,6 @@ function SortableRow({
     transition,
     isDragging,
   } = useSortable({ id: item.id, disabled: !reordering });
-  const map = mapHref(item);
-  const place = placeText(item);
 
   return (
     <li
@@ -712,7 +712,7 @@ function SortableRow({
         <span
           aria-hidden
           className={cn(
-            "tabular mt-1.5 w-4 shrink-0 text-right text-caption font-semibold",
+            "tabular mt-1.5 w-5 shrink-0 whitespace-nowrap text-right text-caption font-semibold",
             item.placeLat != null ? "text-primary-ink" : "text-ink-3",
           )}
         >
@@ -723,7 +723,7 @@ function SortableRow({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-body font-semibold text-ink">{item.title}</span>
-          {place && <span className="mt-0.5 block truncate text-label text-ink-3">{place}</span>}
+          <ItemPlaceLine item={item} />
           {item.memo && (
             <span className="mt-1 line-clamp-2 block text-label text-ink-2">{item.memo}</span>
           )}
@@ -736,23 +736,60 @@ function SortableRow({
           )}
         </span>
       </button>
-      {map && !reordering && (
-        <a
-          href={map}
-          target="_blank"
-          rel="noreferrer"
-          className="flex shrink-0 items-center gap-1 rounded-sm px-2 py-1.5 text-label font-semibold text-primary-ink transition-colors duration-150 hover:bg-primary-soft"
-        >
-          <Navigation size={14} aria-hidden />
-          지도
-          <span className="sr-only">에서 {item.title} 보기 (새 창)</span>
-        </a>
-      )}
+      {!reordering && <PlaceLinks item={item} />}
     </li>
   );
 }
 
 /* ── 편집 시트 (추가는 bulk-add.tsx의 '일정 추가' 시트) ─────────────────── */
+
+/** 방문함 체크박스 */
+function VisitedCheckbox({
+  visited: checked,
+  pending,
+  failed,
+  onChange,
+}: {
+  visited: boolean;
+  pending: boolean;
+  failed: boolean;
+  onChange: (visited: boolean) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label
+        className={cn(
+          "flex min-h-12 items-center gap-3 rounded-md border px-3.5 py-2.5 transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary",
+          checked ? "border-primary bg-primary-soft" : "border-line-control hover:border-ink-3",
+          pending && "opacity-70",
+        )}
+      >
+        <input
+          type="checkbox"
+          className="sr-only"
+          checked={checked}
+          disabled={pending}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        <span
+          aria-hidden
+          className={cn(
+            "flex size-5 shrink-0 items-center justify-center rounded-sm border-2 transition-colors duration-150",
+            checked ? "border-primary bg-primary text-white" : "border-ink-3 bg-bg",
+          )}
+        >
+          {checked && <Check size={14} strokeWidth={3} />}
+        </span>
+        <span className="text-label font-semibold text-ink">방문함</span>
+      </label>
+      {failed && (
+        <p role="alert" className="text-caption text-danger-ink">
+          방문함을 저장하지 못했어요. 잠시 후 다시 눌러 주세요.
+        </p>
+      )}
+    </div>
+  );
+}
 
 function EditSheet({
   trip,
@@ -847,6 +884,29 @@ function EditForm({
     onSuccess: done,
   });
 
+  // 방문함: 저장 버튼과 따로 바로 반영한다 (체크 PUT·해제 DELETE, 둘 다 멱등)
+  const [visitedAt, setVisitedAt] = useState(editing.visitedAt);
+  const visit = useMutation({
+    mutationFn: (visited: boolean) =>
+      apiSend(
+        visited ? "PUT" : "DELETE",
+        `/api/items/${editing.id}/visit`,
+        undefined,
+        tripItemSchema,
+      ),
+    onMutate: (visited) => {
+      const prev = visitedAt;
+      setVisitedAt(visited ? new Date().toISOString() : null);
+      return { prev };
+    },
+    onError: (_err, _visited, ctx) => setVisitedAt(ctx?.prev ?? null),
+    onSuccess: (item) => {
+      setVisitedAt(item.visitedAt);
+      void queryClient.invalidateQueries({ queryKey: itemsKey(trip.id) });
+      void queryClient.invalidateQueries({ queryKey: ["home"] });
+    },
+  });
+
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!title.trim()) {
@@ -868,6 +928,13 @@ function EditForm({
         error={titleError ?? undefined}
         placeholder="예: 한림공원 산책"
         maxLength={200}
+      />
+
+      <VisitedCheckbox
+        visited={visitedAt !== null}
+        pending={visit.isPending}
+        failed={visit.isError}
+        onChange={(visited) => visit.mutate(visited)}
       />
 
       <fieldset className="flex flex-col gap-1.5">

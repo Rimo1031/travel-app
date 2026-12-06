@@ -85,16 +85,25 @@ describe("여행 중: 현지 시각으로 맨 위가 바뀐다", () => {
     const home = await getHome(scope, kst(`2027-03-02T${time}:00`));
     if (home.state !== "in_trip") throw new Error(home.state);
     expect(home.focus).toBe(focus);
-    expect(home.day.dayIndex).toBe(dayIndex);
-    expect(titles(home.day)).toEqual(expected);
+    // 화면이 시각과 위치로 고르도록 오늘·내일을 둘 다 준다
+    const shown = focus === "tomorrow_preview" ? home.tomorrow : home.today;
+    expect(shown?.dayIndex).toBe(dayIndex);
+    expect(titles(shown ?? { items: [] })).toEqual(expected);
+    expect(home.today.dayIndex).toBe(2);
+    expect(home.tomorrow?.dayIndex).toBe(3);
     expect(home).toMatchObject({ dayCount: 4, clock: { time, diffMinutes: 0 } });
   });
 
-  test("마지막 날 20시 이후에는 오늘 일정 그대로", async () => {
+  test("마지막 날 20시 이후에는 오늘 일정 그대로, 내일은 없다", async () => {
     const scope = await makeScope();
     await seedJeju(scope);
     const home = await getHome(scope, kst("2027-03-04T21:00:00"));
-    expect(home).toMatchObject({ state: "in_trip", focus: "today", day: { dayIndex: 4 } });
+    expect(home).toMatchObject({
+      state: "in_trip",
+      focus: "today",
+      today: { dayIndex: 4 },
+      tomorrow: null,
+    });
   });
 
   test("오늘 쓴 돈: 여행지 날짜 기준 원화 합계와 건수", async () => {
@@ -141,7 +150,8 @@ describe("해외 여행", () => {
     expect(home).toMatchObject({
       state: "in_trip",
       focus: "tomorrow_preview",
-      day: { dayIndex: 2 },
+      today: { dayIndex: 1 },
+      tomorrow: { dayIndex: 2 },
       clock: { time: "22:00", diffMinutes: -480 },
     });
   });

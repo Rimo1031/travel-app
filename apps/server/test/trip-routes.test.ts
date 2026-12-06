@@ -284,3 +284,39 @@ describe("여행·일정 API", () => {
     expect(list.json()).toEqual({ trips: [] });
   });
 });
+
+describe("방문함 체크·해제 API", () => {
+  test("PUT으로 체크, DELETE로 해제. 같은 요청을 다시 보내도 결과가 같다. 다른 가족이면 404", async () => {
+    const kim = await makeUser("kim");
+    const lee = await makeUser("lee");
+    const h = { "x-test-user": kim.id };
+    const trip = (
+      await app.inject({ method: "POST", url: "/api/trips", headers: h, payload: jeju })
+    ).json();
+    const item = (
+      await app.inject({
+        method: "POST",
+        url: `/api/trips/${trip.id}/items`,
+        headers: h,
+        payload: { date: "2027-03-01", title: "한림공원" },
+      })
+    ).json();
+    const url = `/api/items/${item.id}/visit`;
+
+    const put1 = await app.inject({ method: "PUT", url, headers: h });
+    const put2 = await app.inject({ method: "PUT", url, headers: h });
+    expect(put1.statusCode).toBe(200);
+    expect(put1.json().visitedAt).toEqual(expect.any(String));
+    expect(put2.json().visitedAt).toBe(put1.json().visitedAt);
+
+    const del1 = await app.inject({ method: "DELETE", url, headers: h });
+    const del2 = await app.inject({ method: "DELETE", url, headers: h });
+    expect([del1.statusCode, del2.statusCode]).toEqual([200, 200]);
+    expect([del1.json().visitedAt, del2.json().visitedAt]).toEqual([null, null]);
+
+    const other = { "x-test-user": lee.id };
+    expect((await app.inject({ method: "PUT", url, headers: other })).statusCode).toBe(404);
+    expect((await app.inject({ method: "DELETE", url, headers: other })).statusCode).toBe(404);
+    expect((await app.inject({ method: "PUT", url })).statusCode).toBe(401);
+  });
+});
