@@ -2,7 +2,13 @@ import type { TripInput } from "@travel/shared";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { type FamilyScope, loadScope } from "../src/auth/index.ts";
 import { disconnectDb, prisma } from "../src/db/index.ts";
-import { createItem, createTrip, getHome } from "../src/trips/index.ts";
+import {
+  createItem,
+  createPackingItem,
+  createTrip,
+  getHome,
+  setPackingChecked,
+} from "../src/trips/index.ts";
 
 beforeEach(async () => {
   await prisma.$executeRaw`TRUNCATE TABLE "family" CASCADE`;
@@ -78,6 +84,22 @@ describe("여행 전", () => {
     });
     const home = await getHome(scope, kst("2027-02-22T10:00:00"));
     expect(home.state === "upcoming" && home.prepSpent).toEqual({ krw: 338000, count: 2 });
+  });
+
+  test("준비물: 출발 7일 전부터 체크 안 한 항목 수 (수량은 세지 않는다)", async () => {
+    const scope = await makeScope();
+    const trip = await seedJeju(scope);
+    const far = await getHome(scope, kst("2027-02-21T10:00:00")); // D-8
+    expect(far.state === "upcoming" && far.packing).toBeNull();
+    const empty = await getHome(scope, kst("2027-02-22T10:00:00")); // D-7
+    expect(empty.state === "upcoming" && empty.packing).toEqual({ remaining: 0, total: 0 });
+
+    const passport = await createPackingItem(scope, trip.id, { title: "여권" });
+    await createPackingItem(scope, trip.id, { title: "양말", quantity: 4 });
+    if (!passport) throw new Error("no item");
+    await setPackingChecked(scope, passport.id, true);
+    const home = await getHome(scope, kst("2027-02-22T10:00:00"));
+    expect(home.state === "upcoming" && home.packing).toEqual({ remaining: 1, total: 2 });
   });
 
   test("출발 전날 20시 이후에는 첫날 미리보기", async () => {

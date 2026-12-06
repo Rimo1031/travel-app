@@ -1,4 +1,4 @@
-import type { HomeDay, HomeView, Trip } from "@travel/shared";
+import { type HomeDay, type HomeView, PACKING_REMINDER_DAYS, type Trip } from "@travel/shared";
 import type { FamilyScope } from "../auth/index.ts";
 import { prisma } from "../db/index.ts";
 import { addDays, daysBetween, diffFromHome, localNow } from "./clock.ts";
@@ -76,6 +76,7 @@ async function upcoming(
     clock: { time: local.time, diffMinutes: diffFromHome(trip.timeZone, now) },
     firstDayPreview: dDay === 1 && local.hour >= 20 ? await loadDay(trip, trip.startDate) : null,
     prepSpent: await prepSpentOf(trip),
+    packing: dDay <= PACKING_REMINDER_DAYS ? await packingLeft(trip) : null,
   };
 }
 
@@ -105,6 +106,15 @@ async function prepSpentOf(trip: Trip) {
     _count: true,
   });
   return { krw: r._sum.krwAmount ?? 0, count: r._count };
+}
+
+/** 준비물: 체크 안 한 항목 수와 전체 항목 수 */
+async function packingLeft(trip: Trip) {
+  const [total, remaining] = await Promise.all([
+    prisma.packingItem.count({ where: { tripId: trip.id } }),
+    prisma.packingItem.count({ where: { tripId: trip.id, checkedAt: null } }),
+  ]);
+  return { remaining, total };
 }
 
 /** 그날의 숙소, 없으면 그 전 날들 중 가장 가까운 숙소 */
