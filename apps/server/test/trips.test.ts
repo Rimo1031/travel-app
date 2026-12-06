@@ -11,6 +11,7 @@ import {
   listItems,
   listTrips,
   moveItem,
+  setItemVisited,
   TripsRuleError,
   updateItem,
   updateTrip,
@@ -273,6 +274,89 @@ describe("장소 설명", () => {
   });
 });
 
+describe("방문함 체크·해제", () => {
+  /** 같은 가족의 다른 사람 */
+  async function familyMember(of: FamilyScope, name: string): Promise<FamilyScope> {
+    const user = await prisma.appUser.create({
+      data: {
+        familyId: of.familyId,
+        googleSub: `sub-${name}`,
+        email: `${name}@example.com`,
+        displayName: name,
+      },
+    });
+    const scope = await loadScope(user.id);
+    if (!scope) throw new Error("scope not loaded");
+    return scope;
+  }
+  const visitedBy = async (itemId: string) =>
+    (await prisma.tripItem.findUniqueOrThrow({ where: { id: itemId } })).visitedById;
+
+  test("체크하면 시각·사람이 남고, 이미 체크된 상태에서 다시 체크하면 아무것도 바뀌지 않는다", async () => {
+    const mom = await makeScope("mom");
+    const dad = await familyMember(mom, "dad");
+    const trip = await createTrip(mom, jeju);
+    const item = await createItem(mom, trip.id, { date: "2027-03-01", title: "한림공원" });
+    if (!item) throw new Error("item not created");
+    expect(item.visitedAt).toBeNull();
+
+    const first = await setItemVisited(mom, item.id, true);
+    expect(first?.visitedAt).toEqual(expect.any(String));
+    const again = await setItemVisited(dad, item.id, true);
+    expect(again?.visitedAt).toBe(first?.visitedAt);
+    expect(await visitedBy(item.id)).toBe(mom.userId);
+    // 방문 표시는 일정 편집이 아니다
+    expect(again?.updatedAt).toBe(item.updatedAt);
+  });
+
+  test("해제하면 지워지고, 이미 해제된 상태에서 다시 해제하면 아무것도 바뀌지 않는다", async () => {
+    const scope = await makeScope("kim");
+    const trip = await createTrip(scope, jeju);
+    const item = await createItem(scope, trip.id, { date: "2027-03-01", title: "한림공원" });
+    if (!item) throw new Error("item not created");
+    expect((await setItemVisited(scope, item.id, false))?.visitedAt).toBeNull();
+    await setItemVisited(scope, item.id, true);
+    expect((await setItemVisited(scope, item.id, false))?.visitedAt).toBeNull();
+    expect((await setItemVisited(scope, item.id, false))?.visitedAt).toBeNull();
+    expect(await visitedBy(item.id)).toBeNull();
+  });
+
+  test("가족이 동시에 체크해도 한 번 체크한 것과 같다", async () => {
+    const mom = await makeScope("mom");
+    const others = await Promise.all(["dad", "kid1", "kid2"].map((n) => familyMember(mom, n)));
+    const trip = await createTrip(mom, jeju);
+    const item = await createItem(mom, trip.id, { date: "2027-03-01", title: "한림공원" });
+    if (!item) throw new Error("item not created");
+
+    const results = await Promise.all(
+      [mom, ...others, mom, ...others].map((s) => setItemVisited(s, item.id, true)),
+    );
+    const times = new Set(results.map((r) => r?.visitedAt));
+    expect(times.size).toBe(1);
+    const [stored] = await prisma.tripItem.findMany({ where: { id: item.id } });
+    expect(stored?.visitedAt?.toISOString()).toBe([...times][0]);
+    expect([mom, ...others].map((s) => s.userId)).toContain(stored?.visitedById);
+
+    // 동시에 해제도
+    const cleared = await Promise.all(
+      [mom, ...others].map((s) => setItemVisited(s, item.id, false)),
+    );
+    expect(cleared.every((r) => r?.visitedAt === null)).toBe(true);
+  });
+
+  test("일정 목록에도 방문함이 보인다", async () => {
+    const scope = await makeScope("kim");
+    const trip = await createTrip(scope, jeju);
+    const a = await createItem(scope, trip.id, { date: "2027-03-01", title: "a" });
+    await createItem(scope, trip.id, { date: "2027-03-01", title: "b" });
+    await setItemVisited(scope, a?.id ?? "", true);
+    expect((await listItems(scope, trip.id))?.map((i) => [i.title, i.visitedAt !== null])).toEqual([
+      ["a", true],
+      ["b", false],
+    ]);
+  });
+});
+
 describe("다른 가족의 데이터는 보이지도, 바뀌지도 않는다", () => {
   test("여행·일정에 대한 모든 함수가 '없음'으로 답하고 원본은 그대로다", async () => {
     const kim = await makeScope("kim");
@@ -289,9 +373,11 @@ describe("다른 가족의 데이터는 보이지도, 바뀌지도 않는다", (
     expect(await createItem(lee, trip.id, { date: "2027-03-01", title: "끼워 넣기" })).toBeNull();
     expect(await updateItem(lee, itemId, { title: "탈취" })).toBeNull();
     expect(await moveItem(lee, itemId, { date: "2027-03-02", index: 0 })).toBeNull();
+    expect(await setItemVisited(lee, itemId, true)).toBeNull();
     expect(await deleteItem(lee, itemId)).toBe(false);
 
     expect(await getTrip(kim, trip.id)).toMatchObject({ name: "제주 가족여행" });
     expect(await titles(kim, trip.id)).toEqual(["2027-03-01#0 공항 도착"]);
+    expect((await listItems(kim, trip.id))?.[0]?.visitedAt).toBeNull();
   });
 });

@@ -11,7 +11,15 @@ export {
   updateExpense,
 } from "./expenses.ts";
 export { getHome } from "./home.ts";
-export { createItem, createItems, deleteItem, listItems, moveItem, updateItem } from "./items.ts";
+export {
+  createItem,
+  createItems,
+  deleteItem,
+  listItems,
+  moveItem,
+  setItemVisited,
+  updateItem,
+} from "./items.ts";
 export {
   addPlaceDescriptionIfMissing,
   deletePlaceDescription,

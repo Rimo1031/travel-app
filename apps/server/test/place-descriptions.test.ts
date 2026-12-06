@@ -58,6 +58,7 @@ function item(over: Partial<TripItem>): TripItem {
     placeId: "ChIJ-test-ichiran",
     placeDescription: null,
     memo: null,
+    visitedAt: null,
     updatedAt: "2027-01-01T00:00:00.000Z",
     ...over,
   };

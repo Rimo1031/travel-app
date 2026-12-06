@@ -88,31 +88,3 @@ export function useHere(): { state: HereState; start: () => void } {
 
   return { state, start };
 }
-
-/** 오늘 마지막으로 들른 일정 ID (여행·날짜별로 이 기기에 기억). 지나온 일정으로 되돌아가지 않게 쓴다 */
-export function useReachedItem(
-  tripId: string,
-  date: string,
-): [string | null, (id: string | null) => void] {
-  const key = `travel.reached.${tripId}.${date}`;
-  const [reached, setReached] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem(key);
-    } catch {
-      return null;
-    }
-  });
-  const update = useCallback(
-    (id: string | null) => {
-      setReached(id);
-      try {
-        if (id) localStorage.setItem(key, id);
-        else localStorage.removeItem(key);
-      } catch {
-        // 기억하지 못해도 화면은 동작한다
-      }
-    },
-    [key],
-  );
-  return [reached, update];
-}

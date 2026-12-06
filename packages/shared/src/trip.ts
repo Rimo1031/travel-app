@@ -98,6 +98,8 @@ export const tripItemSchema = z.object({
   /** 장소 설명 (place_description). 없으면 null. 읽기 전용 */
   placeDescription: z.string().nullable(),
   memo: z.string().max(2000).nullable(),
+  /** 방문함으로 표시한 시각. null이면 아직 안 감. 체크·체크 해제 API로만 바뀐다 */
+  visitedAt: z.iso.datetime().nullable(),
   updatedAt: z.iso.datetime(),
 });
 export type TripItem = z.infer<typeof tripItemSchema>;

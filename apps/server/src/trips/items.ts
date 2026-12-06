@@ -146,6 +146,31 @@ export async function updateItem(
   return row ? ((await toTripItems([row]))[0] ?? null) : null;
 }
 
+/**
+ * 방문함 체크(visited=true)·해제(false). 멱등: 이미 그 상태면 아무것도 바꾸지 않는다.
+ * 조건부 갱신 한 번이라 가족이 동시에 불러도 처음 체크한 시각·사람이 남는다.
+ * 방문 표시는 일정 편집이 아니므로 updatedAt·updatedBy는 그대로 둔다. 항목이 없으면 null.
+ */
+export async function setItemVisited(
+  scope: FamilyScope,
+  itemId: string,
+  visited: boolean,
+): Promise<TripItem | null> {
+  const found = await prisma.tripItem.findFirst({
+    where: { id: itemId, trip: { familyId: scope.familyId } },
+    select: { id: true, updatedAt: true },
+  });
+  if (!found) return null;
+  await prisma.tripItem.updateMany({
+    where: { id: found.id, visitedAt: visited ? null : { not: null } },
+    data: visited
+      ? { visitedAt: new Date(), visitedById: scope.userId, updatedAt: found.updatedAt }
+      : { visitedAt: null, visitedById: null, updatedAt: found.updatedAt },
+  });
+  const row = await prisma.tripItem.findUnique({ where: { id: found.id } });
+  return row ? ((await toTripItems([row]))[0] ?? null) : null;
+}
+
 /** 항목을 지운다. 없으면 false. 남은 항목의 순서 번호는 비어도 정렬에는 문제없다. */
 export async function deleteItem(scope: FamilyScope, itemId: string): Promise<boolean> {
   const { count } = await prisma.tripItem.deleteMany({

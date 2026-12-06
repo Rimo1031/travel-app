@@ -5,7 +5,8 @@ import type { TripItem } from "./trip.ts";
  * 규칙:
  * 1. 좌표가 있는 일정 중 가장 가까운 곳이 NEAR_METERS 안이면 그 일정이 진행 중, 목록에서 그다음이 다음 일정.
  * 2. 어디에서도 멀면 이동 중: 진행 중은 없고, 마지막으로 들른 일정의 다음이 다음 일정.
- * 3. 지나온 일정은 다시 고르지 않는다 (reachedId 이전 일정은 후보에서 뺀다). 떠난 곳이 더 가까워도 뒤로 튀지 않게.
+ * 3. 지나온 일정은 다시 고르지 않는다 (방문함으로 표시된 마지막 일정보다 앞은 후보에서 뺀다).
+ *    떠난 곳이 더 가까워도 뒤로 튀지 않게. 방문함은 일정의 visitedAt (가족이 함께 보고, 손으로도 고친다).
  * 4. 아직 아무 데도 안 들렀을 때 숙소 근처면(아침) 숙소가 진행 중, 첫 일정이 다음 일정.
  *    숙소 일정은 보통 그날 목록 끝에 있어서, 아침에 숙소를 "들른 것"으로 치면 하루 일정을 모두 건너뛴다.
  */
@@ -21,8 +22,10 @@ export type NowNext = {
   next: TripItem | null;
   /** 이동 중일 때 마지막으로 들른 일정 (출발한 곳) */
   leftFrom: TripItem | null;
-  /** 들른 것으로 기록할 일정 ID (다음 계산의 reachedId). 바뀌지 않았으면 입력과 같다 */
+  /** 이번 위치까지 반영한 마지막으로 들른 일정 ID (아직 아무 데도 안 들렀으면 null) */
   reachedId: string | null;
+  /** 방문함으로 자동 체크할 일정: 지금 근처에 있는데 아직 체크 안 된 일정 (아침 숙소는 제외) */
+  toVisit: TripItem | null;
 };
 
 /** 두 좌표 사이 거리 (미터, 하버사인) */
@@ -43,18 +46,17 @@ function coordsOf(item: TripItem): LatLng | null {
 }
 
 /**
- * @param items 오늘 일정 (순서대로)
+ * @param items 오늘 일정 (순서대로). 방문함(visitedAt)으로 어디까지 들렀는지 안다
  * @param here 현재 위치
- * @param reachedId 오늘 마지막으로 들른 일정 ID (없으면 null). 목록에 없으면 없는 것으로 본다
  * @param lastNightStay 어젯밤 숙소 (오늘 목록에 없을 수 있다)
  */
 export function pickNowNext(
   items: TripItem[],
   here: LatLng,
-  reachedId: string | null,
   lastNightStay: TripItem | null = null,
 ): NowNext {
-  const reached = reachedId ? items.findIndex((i) => i.id === reachedId) : -1;
+  const reached = items.findLastIndex((i) => i.visitedAt !== null);
+  const reachedId = reached >= 0 ? (items[reached]?.id ?? null) : null;
   const started = reached >= 0;
 
   // 가장 가까운 후보: 들른 곳과 그 뒤 일정 (+ 아직 출발 전이면 어젯밤 숙소)
@@ -77,13 +79,14 @@ export function pickNowNext(
     // 출발 전에 숙소 근처: 숙소가 진행 중, 첫 일정(숙소가 아닌)이 다음
     if (!started && (near.index === -1 || near.item.category === "stay")) {
       const first = items.find((i) => i.category !== "stay") ?? null;
-      return { current: near.item, next: first, leftFrom: null, reachedId: null };
+      return { current: near.item, next: first, leftFrom: null, reachedId: null, toVisit: null };
     }
     return {
       current: near.item,
       next: items[near.index + 1] ?? null,
       leftFrom: null,
       reachedId: near.item.id,
+      toVisit: near.item.visitedAt === null ? near.item : null,
     };
   }
 
@@ -92,7 +95,8 @@ export function pickNowNext(
     current: null,
     next: items[reached + 1] ?? null,
     leftFrom: started ? (items[reached] ?? null) : null,
-    reachedId: started ? (reachedId ?? null) : null,
+    reachedId,
+    toVisit: null,
   };
 }
 

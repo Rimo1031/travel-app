@@ -51,6 +51,7 @@ import {
   listTrips,
   type MarketRate,
   moveItem,
+  setItemVisited,
   TripsRuleError,
   updateExpense,
   updateItem,
@@ -364,6 +365,24 @@ export function tripRoutes({
         describeLater([item]);
         return item;
       },
+    );
+
+    // 방문함 체크·해제. 따로 둔 두 API가 각각 멱등이다: 이미 그 상태면 아무것도 바꾸지 않고 현재 항목을 준다.
+    // 가족이 동시에 부르거나 위치 기반 자동 체크와 겹쳐도 결과가 같다.
+    app.put(
+      "/items/:itemId/visit",
+      { schema: { params: itemParams, response: { 200: tripItemSchema, ...errors } } },
+      async (req, reply) =>
+        (await setItemVisited(scopeOf(req), req.params.itemId, true)) ??
+        reply.code(404).send(notFound),
+    );
+
+    app.delete(
+      "/items/:itemId/visit",
+      { schema: { params: itemParams, response: { 200: tripItemSchema, ...errors } } },
+      async (req, reply) =>
+        (await setItemVisited(scopeOf(req), req.params.itemId, false)) ??
+        reply.code(404).send(notFound),
     );
 
     app.delete(

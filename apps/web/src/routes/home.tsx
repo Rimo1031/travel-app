@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   formatMoney,
   type HomeDay,
@@ -11,6 +11,7 @@ import {
   pickNowNext,
   type TripItem,
   type TripWeather,
+  tripItemSchema,
   tripWeatherSchema,
   type WeatherKind,
 } from "@travel/shared";
@@ -35,13 +36,13 @@ import {
   Sun,
   WalletCards,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
-import { ApiError, apiGet } from "../api.ts";
+import { ApiError, apiGet, apiSend } from "../api.ts";
 import { Button, buttonClass } from "../ui/button.tsx";
 import { cn } from "../ui/cn.ts";
 import { Badge, EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
-import { type HereState, useHere, useReachedItem } from "../ui/geolocation.ts";
+import { type HereState, useHere } from "../ui/geolocation.ts";
 import {
   CategoryIcon,
   directionsHref,
@@ -89,7 +90,7 @@ export function HomePage() {
         </Notice>
       )}
       {home.data?.state === "in_trip" && (
-        // 날짜가 바뀌면 들른 일정 기억(여행·날짜별)을 새로 읽는다
+        // 날짜가 바뀌면 자동 방문 체크 기록(이번 화면에서 부른 일정)을 새로 시작한다
         <InTripCard key={home.data.today.date} view={home.data} />
       )}
       {home.data?.state === "upcoming" && <UpcomingCard view={home.data} />}
@@ -148,15 +149,12 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
       : undefined;
 
   const here = useHere();
-  const [reachedId, setReachedId] = useReachedItem(trip.id, today.date);
   const picked =
     here.state.status === "on" && today.items.length > 0
-      ? pickNowNext(today.items, here.state.here, reachedId, stay)
+      ? pickNowNext(today.items, here.state.here, stay)
       : null;
-  const pickedReached = picked?.reachedId ?? null;
-  useEffect(() => {
-    if (picked && pickedReached !== reachedId) setReachedId(pickedReached);
-  }, [picked, pickedReached, reachedId, setReachedId]);
+  // 근처에 왔는데 아직 체크 안 된 일정은 방문함으로 자동 체크 (서버 API가 멱등이라 가족이 겹쳐도 괜찮다)
+  useAutoVisit(trip.id, picked?.toVisit?.id ?? null);
 
   const mode: InTripMode =
     focus === "today_preview"
@@ -358,6 +356,41 @@ function NowNext({
       <ShowTodayToggle day={day} highlight={current?.id ?? null} />
     </>
   );
+}
+
+/**
+ * 일정 하나를 방문함으로 체크한다 (PUT /api/items/:id/visit, 멱등). 같은 일정은 한 번만 부르고,
+ * 실패하면 다음 위치 갱신 때 다시 시도한다. 결과는 홈 화면 데이터에 바로 반영한다.
+ */
+function useAutoVisit(tripId: string, itemId: string | null) {
+  const queryClient = useQueryClient();
+  const asked = useRef(new Set<string>());
+  const visit = useMutation({
+    mutationFn: (id: string) => apiSend("PUT", `/api/items/${id}/visit`, undefined, tripItemSchema),
+    onSuccess: (item) => {
+      queryClient.setQueryData<HomeView>(["home"], (v) =>
+        v?.state === "in_trip"
+          ? {
+              ...v,
+              today: {
+                ...v.today,
+                items: v.today.items.map((i) => (i.id === item.id ? item : i)),
+              },
+            }
+          : v,
+      );
+      void queryClient.invalidateQueries({ queryKey: ["trip-items", tripId] });
+    },
+    onError: (_err, id) => {
+      asked.current.delete(id);
+    },
+  });
+  const { mutate } = visit;
+  useEffect(() => {
+    if (!itemId || asked.current.has(itemId)) return;
+    asked.current.add(itemId);
+    mutate(itemId);
+  }, [itemId, mutate]);
 }
 
 /** '오늘 일정 모두 보기' 펼치기 (자동으로 고른 화면이 틀렸을 때 바로 확인) */
