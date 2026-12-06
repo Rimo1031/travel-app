@@ -1,5 +1,11 @@
 import {
   apiErrorSchema,
+  currencySchema,
+  expenseInputSchema,
+  expenseListSchema,
+  expensePatchSchema,
+  expenseSchema,
+  fxQuoteSchema,
   homeViewSchema,
   meSchema,
   stayInputSchema,
@@ -23,21 +29,28 @@ import {
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { authenticate, getMe, type ResolveUserId, scopeOf } from "../auth/index.ts";
+import type { FxClient } from "../fx/index.ts";
 import {
+  createExpense,
   createItem,
   createItems,
   createStay,
   createTrip,
+  deleteExpense,
   deleteItem,
   deleteStay,
   deleteTrip,
+  getFxQuote,
   getHome,
   getTrip,
+  listExpenses,
   listItems,
   listStays,
   listTrips,
+  type MarketRate,
   moveItem,
   TripsRuleError,
+  updateExpense,
   updateItem,
   updateStay,
   updateTrip,
@@ -49,6 +62,7 @@ import type { WeatherClient } from "../weather/index.ts";
 const tripParams = z.object({ tripId: tripIdSchema });
 const itemParams = z.object({ itemId: z.uuid() });
 const stayParams = z.object({ stayId: z.uuid() });
+const expenseParams = z.object({ expenseId: z.uuid() });
 const notFound = { error: "not_found", message: "찾을 수 없어요" } as const;
 const errors = { 400: apiErrorSchema, 401: apiErrorSchema, 404: apiErrorSchema };
 
@@ -56,9 +70,12 @@ export type TripRouteDeps = {
   resolveUserId: ResolveUserId;
   /** null이면 날씨 없이 (키 미설정) */
   weather: WeatherClient | null;
+  /** 자동 환율 */
+  fx: FxClient;
 };
 
-export function tripRoutes({ resolveUserId, weather }: TripRouteDeps): FastifyPluginAsyncZod {
+export function tripRoutes({ resolveUserId, weather, fx }: TripRouteDeps): FastifyPluginAsyncZod {
+  const market: MarketRate = (currency) => fx.toKrw(currency);
   return async (app) => {
     app.addHook("preHandler", authenticate(resolveUserId));
 
@@ -201,6 +218,70 @@ export function tripRoutes({ resolveUserId, weather }: TripRouteDeps): FastifyPl
         (await deleteStay(scopeOf(req), req.params.stayId))
           ? reply.code(204).send(null)
           : reply.code(404).send(notFound),
+    );
+
+    /* ── 경비 ── */
+
+    app.get(
+      "/trips/:tripId/expenses",
+      { schema: { params: tripParams, response: { 200: expenseListSchema, ...errors } } },
+      async (req, reply) => {
+        const expenses = await listExpenses(scopeOf(req), req.params.tripId);
+        return expenses ? { expenses } : reply.code(404).send(notFound);
+      },
+    );
+
+    app.post(
+      "/trips/:tripId/expenses",
+      {
+        schema: {
+          params: tripParams,
+          body: expenseInputSchema,
+          response: { 201: expenseSchema, ...errors },
+        },
+      },
+      async (req, reply) => {
+        const expense = await createExpense(scopeOf(req), req.params.tripId, req.body, market);
+        return expense ? reply.code(201).send(expense) : reply.code(404).send(notFound);
+      },
+    );
+
+    app.patch(
+      "/expenses/:expenseId",
+      {
+        schema: {
+          params: expenseParams,
+          body: expensePatchSchema,
+          response: { 200: expenseSchema, ...errors },
+        },
+      },
+      async (req, reply) =>
+        (await updateExpense(scopeOf(req), req.params.expenseId, req.body, market)) ??
+        reply.code(404).send(notFound),
+    );
+
+    app.delete(
+      "/expenses/:expenseId",
+      { schema: { params: expenseParams, response: { 204: z.null(), ...errors } } },
+      async (req, reply) =>
+        (await deleteExpense(scopeOf(req), req.params.expenseId))
+          ? reply.code(204).send(null)
+          : reply.code(404).send(notFound),
+    );
+
+    /** 이 여행에서 그 통화에 지금 적용할 환율 (경비 시트의 원화 미리보기) */
+    app.get(
+      "/trips/:tripId/fx",
+      {
+        schema: {
+          params: tripParams,
+          querystring: z.object({ currency: currencySchema }),
+          response: { 200: fxQuoteSchema, ...errors },
+        },
+      },
+      async (req, reply) =>
+        (await getFxQuote(scopeOf(req), req.params.tripId, req.query.currency, market)) ??
+        reply.code(404).send(notFound),
     );
 
     /* ── 일정 항목 ── */

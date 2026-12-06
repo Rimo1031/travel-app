@@ -2,6 +2,14 @@
 // chat 모듈과 이후 MCP 엔드포인트도 이 함수들을 재사용한다.
 export type { Trip, TripItem } from "@travel/shared";
 export { TripsRuleError } from "./errors.ts";
+export {
+  createExpense,
+  deleteExpense,
+  getFxQuote,
+  listExpenses,
+  type MarketRate,
+  updateExpense,
+} from "./expenses.ts";
 export { getHome } from "./home.ts";
 export { createItem, createItems, deleteItem, listItems, moveItem, updateItem } from "./items.ts";
 export { createStay, deleteStay, listStays, updateStay } from "./stays.ts";

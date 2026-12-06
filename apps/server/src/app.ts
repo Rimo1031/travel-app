@@ -13,6 +13,7 @@ import {
   type ResolveUserId,
 } from "./auth/index.ts";
 import { env } from "./config/env.ts";
+import { defaultFxClient, type FxClient } from "./fx/index.ts";
 import { defaultPlacesClient, type PlacesClient } from "./places/index.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
@@ -33,6 +34,8 @@ export type AppDeps = {
   places?: PlacesClient | null;
   /** 지도 표시 설정. 기본은 GOOGLE_MAPS_BROWSER_KEY·GOOGLE_MAPS_MAP_ID. */
   maps?: { browserKey?: string; mapId?: string };
+  /** 자동 환율. 테스트는 가짜를. 기본은 ExchangeRate-API 공개 엔드포인트. */
+  fx?: FxClient;
   /** 구글 지도 짧은 링크를 풀 때 쓰는 fetch (테스트용). 기본은 전역 fetch. */
   linkFetch?: typeof fetch;
 };
@@ -68,6 +71,7 @@ export function buildApp(options: FastifyServerOptions = {}, deps: AppDeps = {})
     tripRoutes({
       resolveUserId,
       weather: deps.weather === undefined ? defaultWeatherClient : deps.weather,
+      fx: deps.fx ?? defaultFxClient,
     }),
     { prefix: "/api" },
   );

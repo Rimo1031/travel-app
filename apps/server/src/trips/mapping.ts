@@ -1,5 +1,5 @@
-import type { Stay, Trip, TripItem } from "@travel/shared";
-import type { StayRecord, TripItemRecord, TripRecord } from "../db/index.ts";
+import type { CurrencyCode, Expense, Stay, Trip, TripItem } from "@travel/shared";
+import type { ExpenseRecord, StayRecord, TripItemRecord, TripRecord } from "../db/index.ts";
 
 /** "YYYY-MM-DD" → DB DATE 값 (UTC 자정). */
 export function toDbDate(date: string): Date {
@@ -21,6 +21,9 @@ export function toTrip(r: TripRecord): Trip {
     destinationLat: r.destinationLat,
     destinationLng: r.destinationLng,
     timeZone: r.timeZone,
+    // DB CHECK와 입력 검증으로 지원 통화만 들어온다
+    currency: r.currency as CurrencyCode,
+    fxRate: r.fxRate,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
   };
@@ -55,5 +58,24 @@ export function toStay(r: StayRecord): Stay {
     lng: r.lng,
     mapUrl: r.mapUrl,
     createdAt: r.createdAt.toISOString(),
+  };
+}
+
+export function toExpense(r: ExpenseRecord): Expense {
+  return {
+    id: r.id,
+    tripId: r.tripId,
+    date: r.date ? fromDbDate(r.date) : null,
+    paidOn: r.paidOn ? fromDbDate(r.paidOn) : null,
+    amount: r.amount,
+    currency: r.currency as CurrencyCode,
+    krwAmount: r.krwAmount,
+    fxRate: r.fxRate,
+    krwManual: r.krwManual,
+    category: r.category,
+    title: r.title,
+    payment: r.payment,
+    tripItemId: r.tripItemId,
+    updatedAt: r.updatedAt.toISOString(),
   };
 }
