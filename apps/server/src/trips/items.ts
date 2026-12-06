@@ -148,7 +148,9 @@ export async function updateItem(
 
 /**
  * 방문함 체크(visited=true)·해제(false). 멱등: 이미 그 상태면 아무것도 바꾸지 않는다.
- * 조건부 갱신 한 번이라 가족이 동시에 불러도 처음 체크한 시각·사람이 남는다.
+ * - 체크: 조건부 갱신 한 번이라 가족이 동시에 불러도 처음 체크한 시각·사람이 남는다.
+ * - 해제: 이 일정과 그날 뒷순서 일정의 방문함을 함께 해제한다 (결과는 늘 "이 일정부터 끝까지 안 감").
+ *   방문 순서상 뒤 일정만 체크된 채로 남지 않게 한다. 각 일정도 조건부 갱신이라 겹쳐 불러도 같다.
  * 방문 표시는 일정 편집이 아니므로 updatedAt·updatedBy는 그대로 둔다. 항목이 없으면 null.
  */
 export async function setItemVisited(
@@ -158,15 +160,31 @@ export async function setItemVisited(
 ): Promise<TripItem | null> {
   const found = await prisma.tripItem.findFirst({
     where: { id: itemId, trip: { familyId: scope.familyId } },
-    select: { id: true, updatedAt: true },
+    select: { id: true, tripId: true, date: true, updatedAt: true },
   });
   if (!found) return null;
-  await prisma.tripItem.updateMany({
-    where: { id: found.id, visitedAt: visited ? null : { not: null } },
-    data: visited
-      ? { visitedAt: new Date(), visitedById: scope.userId, updatedAt: found.updatedAt }
-      : { visitedAt: null, visitedById: null, updatedAt: found.updatedAt },
-  });
+  if (visited) {
+    await prisma.tripItem.updateMany({
+      where: { id: found.id, visitedAt: null },
+      data: { visitedAt: new Date(), visitedById: scope.userId, updatedAt: found.updatedAt },
+    });
+  } else {
+    const day = await prisma.tripItem.findMany({
+      where: { tripId: found.tripId, date: found.date },
+      orderBy: itemOrder,
+      select: { id: true, updatedAt: true, visitedAt: true },
+    });
+    const from = day.findIndex((i) => i.id === found.id);
+    const targets = day.slice(Math.max(from, 0)).filter((i) => i.visitedAt !== null);
+    await prisma.$transaction(
+      targets.map((t) =>
+        prisma.tripItem.updateMany({
+          where: { id: t.id, visitedAt: { not: null } },
+          data: { visitedAt: null, visitedById: null, updatedAt: t.updatedAt },
+        }),
+      ),
+    );
+  }
   const row = await prisma.tripItem.findUnique({ where: { id: found.id } });
   return row ? ((await toTripItems([row]))[0] ?? null) : null;
 }

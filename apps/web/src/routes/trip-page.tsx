@@ -968,7 +968,17 @@ function EditForm({
   });
 
   // 방문함: 저장 버튼과 따로 바로 반영한다 (체크 PUT·해제 DELETE, 둘 다 멱등)
+  // 해제하면 서버가 그날 뒷순서 일정의 방문함도 함께 해제한다: 그런 일정이 있으면 먼저 묻는다
   const [visitedAt, setVisitedAt] = useState(editing.visitedAt);
+  const [confirmUnvisit, setConfirmUnvisit] = useState<TripItem[] | null>(null);
+  /** 이 일정보다 뒷순서이면서 방문함인 같은 날 일정 (목록 순서 = 서버 정렬) */
+  function laterVisited(): TripItem[] {
+    const day = (queryClient.getQueryData<TripItem[]>(itemsKey(trip.id)) ?? []).filter(
+      (i) => i.date === editing.date,
+    );
+    const from = day.findIndex((i) => i.id === editing.id);
+    return from < 0 ? [] : day.slice(from + 1).filter((i) => i.visitedAt !== null);
+  }
   const visit = useMutation({
     mutationFn: (visited: boolean) =>
       apiSend(
@@ -1017,8 +1027,48 @@ function EditForm({
         visited={visitedAt !== null}
         pending={visit.isPending}
         failed={visit.isError}
-        onChange={(visited) => visit.mutate(visited)}
+        onChange={(visited) => {
+          const later = visited ? [] : laterVisited();
+          if (later.length > 0) setConfirmUnvisit(later);
+          else visit.mutate(visited);
+        }}
       />
+      <Dialog
+        open={confirmUnvisit !== null}
+        onClose={() => setConfirmUnvisit(null)}
+        label="방문함 해제 확인"
+      >
+        {confirmUnvisit && (
+          <div className="pt-2">
+            <p className="pr-8 text-title font-bold text-ink">방문함을 해제할까요?</p>
+            <p className="mt-2 text-body text-ink-2">
+              그날 뒤 일정 {confirmUnvisit.length}개의 방문함도 함께 해제돼요.
+            </p>
+            <ul className="mt-3 flex flex-col gap-1 rounded-md bg-subtle px-4 py-3">
+              {confirmUnvisit.map((i) => (
+                <li key={i.id} className="truncate text-label text-ink-2">
+                  {i.title}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6 flex flex-col gap-2">
+              <Button
+                block
+                size="lg"
+                onClick={() => {
+                  setConfirmUnvisit(null);
+                  visit.mutate(false);
+                }}
+              >
+                함께 해제
+              </Button>
+              <Button variant="ghost" block onClick={() => setConfirmUnvisit(null)}>
+                취소
+              </Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
 
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-label font-medium text-ink-2">분류</legend>

@@ -344,6 +344,66 @@ describe("방문함 체크·해제", () => {
     expect(cleared.every((r) => r?.visitedAt === null)).toBe(true);
   });
 
+  test("해제하면 그날 뒷순서 일정의 방문함도 함께 해제된다 (앞 일정·다른 날은 그대로)", async () => {
+    const scope = await makeScope("kim");
+    const trip = await createTrip(scope, jeju);
+    const add = async (date: string, title: string) => {
+      const i = await createItem(scope, trip.id, { date, title });
+      if (!i) throw new Error("item not created");
+      return i;
+    };
+    const [a, b, c, d] = [
+      await add("2027-03-01", "a"),
+      await add("2027-03-01", "b"),
+      await add("2027-03-01", "c"),
+      await add("2027-03-01", "d"),
+    ];
+    const other = await add("2027-03-02", "다음 날");
+    for (const i of [a, b, d, other]) await setItemVisited(scope, i.id, true);
+
+    const visitedTitles = async () =>
+      (await listItems(scope, trip.id))?.filter((i) => i.visitedAt !== null).map((i) => i.title);
+    expect(await visitedTitles()).toEqual(["a", "b", "d", "다음 날"]);
+
+    const result = await setItemVisited(scope, b.id, false);
+    expect(result).toMatchObject({ title: "b", visitedAt: null });
+    expect(await visitedTitles()).toEqual(["a", "다음 날"]);
+    // 방문 표시는 편집이 아니다: 뒤 일정의 updatedAt도 그대로
+    const dNow = (await listItems(scope, trip.id))?.find((i) => i.id === d.id);
+    expect(dNow?.updatedAt).toBe(d.updatedAt);
+
+    // 다시 해제해도 같다
+    await setItemVisited(scope, b.id, false);
+    expect(await visitedTitles()).toEqual(["a", "다음 날"]);
+
+    // 순서를 바꾸면 바뀐 순서로 '뒤'를 본다: d를 맨 앞으로 옮기고 체크한 뒤 a를 해제하면 d는 남는다
+    await moveItem(scope, d.id, { date: "2027-03-01", index: 0 });
+    await setItemVisited(scope, d.id, true);
+    await setItemVisited(scope, c.id, true);
+    await setItemVisited(scope, a.id, false);
+    expect(await visitedTitles()).toEqual(["d", "다음 날"]);
+  });
+
+  test("동시에 해제·체크가 겹쳐도 끝 상태가 하나로 정해진다", async () => {
+    const scope = await makeScope("kim");
+    const trip = await createTrip(scope, jeju);
+    const items = [];
+    for (const t of ["a", "b", "c"]) {
+      const i = await createItem(scope, trip.id, { date: "2027-03-01", title: t });
+      if (!i) throw new Error("item not created");
+      items.push(i);
+    }
+    for (const i of items) await setItemVisited(scope, i.id, true);
+    const [a, b] = items as [(typeof items)[0], (typeof items)[0]];
+    await Promise.all([
+      setItemVisited(scope, a.id, false),
+      setItemVisited(scope, a.id, false),
+      setItemVisited(scope, b.id, false),
+    ]);
+    const after = (await listItems(scope, trip.id))?.map((i) => i.visitedAt);
+    expect(after).toEqual([null, null, null]);
+  });
+
   test("일정 목록에도 방문함이 보인다", async () => {
     const scope = await makeScope("kim");
     const trip = await createTrip(scope, jeju);
