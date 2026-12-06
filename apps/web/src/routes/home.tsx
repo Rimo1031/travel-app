@@ -56,7 +56,7 @@ import {
 
 /*
  * 메인 화면. 서버(/api/home)가 여행지 현지 시각으로 상황과 시간대를 정해 준다.
- * - 여행 중: 첫 일정 방문 전까지 오늘 미리보기(AI 요약), 그 뒤로는 진행 중·다음 일정(현재 위치),
+ * - 여행 중: 첫 일정 방문 전까지 오늘 미리보기(오늘 날씨·AI 요약), 그 뒤로는 진행 중·다음 일정(현재 위치),
  *   오늘 일정을 다 돌면(위치가 없으면 20시부터) 오늘 마무리: 숙소로 길찾기 버튼 + 내일 날씨(3시간 단위) + 내일 AI 요약
  * - 여행 전: D-day, 일정 없는 날, 출발 전날 20시 이후에는 첫날 미리보기
  * - 여행 없음: 첫 여행 만들기
@@ -148,7 +148,7 @@ function TripTitleLink({ tripId, name }: { tripId: string; name: string }) {
 
 /**
  * 여행 중 화면의 아래쪽 내용 (고르는 규칙은 shared의 pickHomeMode).
- * - preview: 첫 일정 방문 전까지 — AI 요약 + 첫 일정 길찾기 + 접어 둔 오늘 일정
+ * - preview: 첫 일정 방문 전까지 — 오늘 날씨(1시간 단위) + AI 요약 + 첫 일정 길찾기 + 접어 둔 오늘 일정
  * - today: 현재 위치로 진행 중·다음 일정 (위치가 없으면 오늘 일정 전체)
  * - wrapup: 오늘 마무리 — 숙소로 길찾기 버튼 + 내일 날씨(3시간 단위) + 내일 미리보기(AI 요약만)
  */
@@ -203,6 +203,12 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
         {mode === "preview" && (
           <>
             <h2 className="text-subtitle font-semibold text-ink">오늘 미리보기</h2>
+            <HourlyWeatherStrip
+              tripId={trip.id}
+              date={today.date}
+              step={1}
+              label="오늘 여행지 날씨"
+            />
             {/* 요약은 관광 일정으로만 만든다 (서버의 day-summaries) */}
             {today.items.some((i) => i.category === "sight") && (
               <DaySummaryCard tripId={trip.id} date={today.date} />
@@ -714,22 +720,28 @@ function useTripWeather(tripId: string): TripWeather | undefined {
 }
 
 /**
- * 여행지의 하루 날씨를 3시간 단위로 한 줄에 (현지 시각). 좁은 화면에서는 옆으로 넘긴다.
+ * 여행지의 하루 날씨를 step(1·3)시간 단위로 한 줄에 (현지 시각). 좁은 화면에서는 옆으로 넘긴다.
+ * 예보는 지금 시각부터라 오늘은 남은 시간만 나온다.
  * 날씨를 쓸 수 없거나(좌표·키 없음, 실패) 예보 범위 밖이면 그리지 않는다.
  */
 function HourlyWeatherStrip({
   tripId,
   date,
   label,
+  step = 3,
 }: {
   tripId: string;
   date: string;
   label: string;
+  step?: 1 | 3;
 }) {
   const q = useQuery({
-    queryKey: ["trip-weather-hourly", tripId, date],
+    queryKey: ["trip-weather-hourly", tripId, date, step],
     queryFn: () =>
-      apiGet(`/api/trips/${tripId}/weather/hourly?date=${date}`, tripHourlyWeatherSchema),
+      apiGet(
+        `/api/trips/${tripId}/weather/hourly?date=${date}&step=${step}`,
+        tripHourlyWeatherSchema,
+      ),
     staleTime: 10 * 60_000,
     retry: 1,
   });

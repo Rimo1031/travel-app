@@ -268,6 +268,17 @@ describe("시간별 날씨 (3시간 단위)", () => {
     expect(calls[0]?.pathname).toBe("/v1/forecast/hours:lookup");
   });
 
+  test("1시간 단위도: 그날의 매 시간", async () => {
+    const { f } = fakeHourFetch();
+    const client = createWeatherClient({ apiKey: "k", fetch: f });
+    const hours = await client.hourly(33.5, 126.5, "2027-03-02", 1);
+    expect(hours?.map((h) => h.time)).toEqual(
+      Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`),
+    );
+    // 단위가 다르면 따로 캐시한다
+    expect(await client.hourly(33.5, 126.5, "2027-03-02", 3)).toHaveLength(8);
+  });
+
   test("예보 범위 밖이면 빈 목록, 같은 날짜는 캐시, 실패는 null이며 캐시하지 않는다", async () => {
     const ok = fakeHourFetch();
     const client = createWeatherClient({ apiKey: "k", fetch: ok.f });
@@ -289,10 +300,15 @@ describe("시간별 날씨 (3시간 단위)", () => {
 
 const fakeWeather: WeatherClient = {
   timeZone: async () => "Asia/Seoul",
-  hourly: async (_lat, _lng, date) =>
-    date === "2027-03-02"
-      ? [{ time: "09:00", kind: "clear", description: "맑음", tempC: 12, pop: 0.1 }]
-      : [],
+  hourly: async (_lat, _lng, date, step = 3) =>
+    date !== "2027-03-02"
+      ? []
+      : step === 1
+        ? [
+            { time: "09:00", kind: "clear", description: "맑음", tempC: 12, pop: 0.1 },
+            { time: "10:00", kind: "clear", description: "맑음", tempC: 13, pop: 0.1 },
+          ]
+        : [{ time: "09:00", kind: "clear", description: "맑음", tempC: 12, pop: 0.1 }],
   get: async () => ({
     current: { kind: "clear", description: "맑음", tempC: 14, feelsLikeC: 13 },
     daily: [
@@ -394,6 +410,20 @@ describe("시간별 날씨 API", () => {
       date: "2027-03-02",
       hours: [{ time: "09:00", kind: "clear", description: "맑음", tempC: 12, pop: 0.1 }],
     });
+    // step=1이면 1시간 단위, 1·3 말고는 400
+    const byHour = await app.inject({
+      url: `/api/trips/${trip.id}/weather/hourly?date=2027-03-02&step=1`,
+      headers: h,
+    });
+    expect(byHour.json().hours.map((x: { time: string }) => x.time)).toEqual(["09:00", "10:00"]);
+    expect(
+      (
+        await app.inject({
+          url: `/api/trips/${trip.id}/weather/hourly?date=2027-03-02&step=2`,
+          headers: h,
+        })
+      ).statusCode,
+    ).toBe(400);
     expect(
       (
         await app.inject({

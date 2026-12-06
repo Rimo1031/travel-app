@@ -71,10 +71,15 @@ export type WeatherClient = {
   /** 좌표의 IANA 시간대 (현재 날씨 응답의 timeZone.id). 지원하지 않는 지역이거나 실패하면 null. */
   timeZone(lat: number, lng: number): Promise<string | null>;
   /**
-   * 좌표의 그 현지 날짜(date) 날씨를 3시간 단위로 (00·03·…·21시, 예보가 있는 칸만).
-   * 예보 범위(약 240시간) 밖이면 빈 목록, 실패하면 null.
+   * 좌표의 그 현지 날짜(date) 날씨를 stepHours(1 또는 3, 기본 3) 간격으로 (3이면 00·03·…·21시).
+   * 예보가 있는 칸만 — 예보는 지금 시각부터라 오늘은 남은 시간만. 범위(약 240시간) 밖이면 빈 목록, 실패하면 null.
    */
-  hourly(lat: number, lng: number, date: string): Promise<HourlyWeather[] | null>;
+  hourly(
+    lat: number,
+    lng: number,
+    date: string,
+    stepHours?: 1 | 3,
+  ): Promise<HourlyWeather[] | null>;
 };
 
 export function createWeatherClient(options: {
@@ -208,8 +213,8 @@ export function createWeatherClient(options: {
     return byDate;
   }
 
-  /** 시간별 예보에서 그 날짜의 3시간 칸만 꺼낸다 (그날을 지나면 다음 페이지는 받지 않는다) */
-  async function loadDayHours(lat: number, lng: number, date: string) {
+  /** 시간별 예보에서 그 날짜의 stepHours 간격 칸만 꺼낸다 (그날을 지나면 다음 페이지는 받지 않는다) */
+  async function loadDayHours(lat: number, lng: number, date: string, stepHours: number) {
     const loc = { "location.latitude": lat, "location.longitude": lng };
     const out: HourlyWeather[] = [];
     try {
@@ -228,7 +233,7 @@ export function createWeatherClient(options: {
             continue;
           }
           const hour = h.displayDateTime.hours;
-          if (d < date || hour % 3 !== 0 || !h.weatherCondition || !h.temperature) continue;
+          if (d < date || hour % stepHours !== 0 || !h.weatherCondition || !h.temperature) continue;
           out.push({
             time: `${String(hour).padStart(2, "0")}:00`,
             kind: weatherKind(h.weatherCondition.type),
@@ -267,11 +272,11 @@ export function createWeatherClient(options: {
       }
     },
 
-    hourly(lat, lng, date) {
-      const key = `${lat.toFixed(2)},${lng.toFixed(2)},${date}`;
+    hourly(lat, lng, date, stepHours = 3) {
+      const key = `${lat.toFixed(2)},${lng.toFixed(2)},${date},${stepHours}`;
       const hit = hourlyCache.get(key);
       if (hit && now() - hit.at < ttlMs) return hit.value;
-      const value = loadDayHours(lat, lng, date);
+      const value = loadDayHours(lat, lng, date, stepHours);
       hourlyCache.set(key, { at: now(), value });
       void value.then((v) => {
         if (v === null && hourlyCache.get(key)?.value === value) hourlyCache.delete(key);

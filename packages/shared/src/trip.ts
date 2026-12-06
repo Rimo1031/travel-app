@@ -372,8 +372,8 @@ export const hourlyWeatherSchema = z.object({
 export type HourlyWeather = z.infer<typeof hourlyWeatherSchema>;
 
 /**
- * 여행지의 하루 날씨를 3시간 단위로 (현지 00·03·…·21시, 예보가 있는 칸만).
- * 예보는 지금부터 약 10일까지라 그 뒤 날짜는 hours가 비어 있다.
+ * 여행지의 하루 날씨를 1시간 또는 3시간 단위로 (현지 시각, 예보가 있는 칸만).
+ * 예보는 지금 시각부터 약 10일까지라 오늘은 남은 시간만, 그 뒤 날짜는 hours가 비어 있다.
  */
 export const tripHourlyWeatherSchema = z.discriminatedUnion("available", [
   z.object({

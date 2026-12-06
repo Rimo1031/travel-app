@@ -191,13 +191,19 @@ export function tripRoutes({
       },
     );
 
-    /** 여행지의 하루 날씨를 3시간 단위로 (홈 '오늘 마무리'의 내일 날씨). 날짜는 여행 기간 안 */
+    /**
+     * 여행지의 하루 날씨를 step(1·3, 기본 3)시간 단위로. 날짜는 여행 기간 안.
+     * 홈 '오늘 미리보기'의 오늘 날씨(1시간)·'오늘 마무리'의 내일 날씨(3시간)
+     */
     app.get(
       "/trips/:tripId/weather/hourly",
       {
         schema: {
           params: tripParams,
-          querystring: z.object({ date: z.iso.date() }),
+          querystring: z.object({
+            date: z.iso.date(),
+            step: z.enum(["1", "3"]).default("3"),
+          }),
           response: { 200: tripHourlyWeatherSchema, ...errors },
         },
       },
@@ -215,7 +221,8 @@ export function tripRoutes({
           return { available: false as const, reason: "no_location" as const };
         }
         if (!weather) return { available: false as const, reason: "not_configured" as const };
-        const hours = await weather.hourly(trip.destinationLat, trip.destinationLng, date);
+        const step = req.query.step === "1" ? 1 : 3;
+        const hours = await weather.hourly(trip.destinationLat, trip.destinationLng, date, step);
         return hours
           ? { available: true as const, date, hours }
           : { available: false as const, reason: "unavailable" as const };
