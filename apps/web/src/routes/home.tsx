@@ -18,7 +18,6 @@ import {
   type WeatherKind,
 } from "@travel/shared";
 import {
-  BedDouble,
   CalendarDays,
   CalendarPlus,
   ChevronDown,
@@ -58,7 +57,7 @@ import {
 /*
  * 메인 화면. 서버(/api/home)가 여행지 현지 시각으로 상황과 시간대를 정해 준다.
  * - 여행 중: 첫 일정 방문 전까지 오늘 미리보기(AI 요약), 그 뒤로는 진행 중·다음 일정(현재 위치),
- *   오늘 일정을 다 돌면(위치가 없으면 20시부터) 오늘 마무리: 숙소 길찾기 + 내일 날씨(3시간 단위) + 내일 AI 요약
+ *   오늘 일정을 다 돌면(위치가 없으면 20시부터) 오늘 마무리: 숙소로 길찾기 버튼 + 내일 날씨(3시간 단위) + 내일 AI 요약
  * - 여행 전: D-day, 일정 없는 날, 출발 전날 20시 이후에는 첫날 미리보기
  * - 여행 없음: 첫 여행 만들기
  */
@@ -151,7 +150,7 @@ function TripTitleLink({ tripId, name }: { tripId: string; name: string }) {
  * 여행 중 화면의 아래쪽 내용 (고르는 규칙은 shared의 pickHomeMode).
  * - preview: 첫 일정 방문 전까지 — AI 요약 + 첫 일정 길찾기 + 접어 둔 오늘 일정
  * - today: 현재 위치로 진행 중·다음 일정 (위치가 없으면 오늘 일정 전체)
- * - wrapup: 오늘 마무리 — 숙소 길찾기 + 내일 날씨(3시간 단위) + 내일 미리보기(AI 요약만)
+ * - wrapup: 오늘 마무리 — 숙소로 길찾기 버튼 + 내일 날씨(3시간 단위) + 내일 미리보기(AI 요약만)
  */
 
 function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> }) {
@@ -220,7 +219,7 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
         {mode === "wrapup" && (
           <>
             <h2 className="text-subtitle font-semibold text-ink">오늘 마무리</h2>
-            {stay && <GoToStayCard stay={stay} />}
+            {stay && <GoToStayButton stay={stay} />}
             {tomorrow && (
               <HourlyWeatherStrip
                 tripId={trip.id}
@@ -424,34 +423,27 @@ function ShowTodayToggle({ day, highlight }: { day: HomeDay; highlight: string |
   );
 }
 
-/** 오늘 마무리: 오늘 묵는 곳으로 가는 길찾기 (현위치 → 숙소)를 크게 */
-function GoToStayCard({ stay }: { stay: TripItem }) {
+/**
+ * 오늘 마무리: 숙소로 길찾기 버튼만 (현위치 → 오늘 묵는 숙소, 대중교통).
+ * 어느 숙소인지는 가족이 알고 있으니 이름·위치는 따로 보이지 않는다 (화면 읽기 프로그램에는 알려 준다).
+ * 길찾기를 만들 수 없는 숙소면 그리지 않는다.
+ */
+function GoToStayButton({ stay }: { stay: TripItem }) {
   const directions = directionsHref(stay);
+  if (!directions) return null;
   return (
-    <div className="mt-3 rounded-lg border border-line px-4 py-3">
-      <div className="flex items-center gap-3">
-        <BedDouble size={20} aria-hidden className="shrink-0 text-ink-3" />
-        <div className="min-w-0 flex-1">
-          <p className="text-caption text-ink-3">오늘 묵는 곳</p>
-          <p className="text-body font-semibold text-ink">{stay.placeName ?? stay.title}</p>
-        </div>
-        {!directions && <PlaceLinks item={stay} />}
-      </div>
-      {directions && (
-        <a
-          href={directions}
-          target="_blank"
-          rel="noreferrer"
-          className={cn(buttonClass({ size: "md", block: true }), "mt-3")}
-        >
-          <Navigation size={18} aria-hidden />
-          숙소로 길찾기
-          <span className="sr-only">
-            : 현위치에서 {stay.placeName ?? stay.title}까지 대중교통 (구글 지도, 새 창)
-          </span>
-        </a>
-      )}
-    </div>
+    <a
+      href={directions}
+      target="_blank"
+      rel="noreferrer"
+      className={cn(buttonClass({ size: "md", block: true }), "mt-3")}
+    >
+      <Navigation size={18} aria-hidden />
+      숙소로 길찾기
+      <span className="sr-only">
+        : 현위치에서 {stay.placeName ?? stay.title}까지 대중교통 (구글 지도, 새 창)
+      </span>
+    </a>
   );
 }
 
