@@ -51,9 +51,14 @@ pnpm db:migrate --name <설명>   # 개발: 마이그레이션 SQL 생성 + 적�
 pnpm db:deploy         # 적용 전용 (커밋된 마이그레이션만)
 pnpm db:seed           # 개발용 시드
 pnpm --filter @travel/server script <파일.ts>   # 임의 TS 스크립트 실행 (tsx, 루트 .env 로드)
-
-# 배포 (infra/docker-compose.yml)
-docker compose -f infra/docker-compose.yml --env-file .env build
-docker compose -f infra/docker-compose.yml --env-file .env --profile migrate run --rm migrate
-docker compose -f infra/docker-compose.yml --env-file .env up -d
 ```
+
+## CI · 배포 (GitHub Actions)
+
+- `.github/workflows/ci.yml` — PR·main push: lint · typecheck · test · build.
+- `.github/workflows/deploy.yml` — **`prod` 브랜치에 push하면 배포**: CI → 이미지 3개(server·migrate·nginx)를
+  GHCR에 push → SSH로 서버에서 `infra/deploy-remote.sh` 실행 (레포를 그 커밋으로 맞춤 → .env 교체 → pull →
+  `migrate deploy` → `up -d --wait`).
+- 서버 `.env`는 워크플로가 GitHub `production` 환경의 Secrets/Variables로 매번 새로 만든다. 서버에서 직접 고치지 않는다.
+  새 환경변수는 `env.ts`·`.env.example`에 더해 `docker-compose.yml`(app environment)과 `deploy.yml`(.env 만들기)에도 추가한다.
+- HTTPS 인증서 최초 발급만 서버에서 한 번 수동: `sh infra/init-letsencrypt.sh` (갱신은 certbot 컨테이너가 한다).
