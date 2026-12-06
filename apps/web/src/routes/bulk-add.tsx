@@ -71,7 +71,7 @@ function BulkAddForm({ trip, date, onDone }: { trip: Trip; date: string; onDone:
     mutationFn: () => {
       const items = unavailable
         ? typed.map((title) => ({ title }))
-        : pending.map(({ key: _key, placeOnly, title, ...p }) => {
+        : pending.map(({ key: _key, placeOnly, title, description: _description, ...p }) => {
             const t = title.trim() || p.placeName;
             return placeOnly === false ? { title: t, category: p.category } : { title: t, ...p };
           });

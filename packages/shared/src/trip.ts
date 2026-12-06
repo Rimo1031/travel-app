@@ -90,6 +90,10 @@ export const tripItemSchema = z.object({
   placeLat: latitude.nullable(),
   placeLng: longitude.nullable(),
   mapUrl: z.url().max(2000).nullable(),
+  /** 구글 장소 ID (지도 링크에서 서버가 꺼낸다). 읽기 전용 */
+  placeId: z.string().nullable(),
+  /** 장소 설명 (place_description). 없으면 null. 읽기 전용 */
+  placeDescription: z.string().nullable(),
   memo: z.string().max(2000).nullable(),
   updatedAt: z.iso.datetime(),
 });
@@ -405,6 +409,27 @@ export const placeDetailSchema = z.object({
   mapUrl: z.url(),
 });
 export type PlaceDetail = z.infer<typeof placeDetailSchema>;
+
+/** /api/places/detail 응답: 고른 장소 + 저장된 장소 설명 (없으면 null) */
+export const pickedPlaceSchema = placeDetailSchema.extend({ description: z.string().nullable() });
+export type PickedPlaceDetail = z.infer<typeof pickedPlaceSchema>;
+
+/* ── 장소 설명 (구글 장소 ID마다 하나, 가족 공용) ─────────────────── */
+
+/** 구글 장소 ID (예: "ChIJ..."). 지도 링크의 query_place_id와 같은 값 */
+export const placeIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,300}$/);
+
+export const placeDescriptionSchema = z.object({
+  placeId: placeIdSchema,
+  /** 없으면 null */
+  description: z.string().nullable(),
+});
+export type PlaceDescription = z.infer<typeof placeDescriptionSchema>;
+
+export const placeDescriptionInputSchema = z.object({
+  description: z.string().trim().min(1).max(2000),
+});
+export type PlaceDescriptionInput = z.infer<typeof placeDescriptionInputSchema>;
 
 /* ── 숙소 (여행마다, 일정의 장소 프리셋) ─────────────────────────── */
 

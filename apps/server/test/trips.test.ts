@@ -218,6 +218,61 @@ describe("일정 항목", () => {
   });
 });
 
+describe("장소 설명", () => {
+  const mapUrl = (id: string) =>
+    `https://www.google.com/maps/search/?api=1&query=x&query_place_id=${id}`;
+
+  beforeEach(async () => {
+    await prisma.placeDescription.deleteMany();
+    await prisma.placeDescription.create({
+      data: { placeId: "ChIJ-hallim_1", description: "야자수와 동굴이 있는 정원" },
+    });
+  });
+
+  test("지도 링크의 장소 ID로 설명을 찾아 붙인다 (없으면 null)", async () => {
+    const scope = await makeScope("kim");
+    const trip = await createTrip(scope, jeju);
+    const a = await createItem(scope, trip.id, {
+      date: "2027-03-01",
+      title: "한림공원",
+      mapUrl: mapUrl("ChIJ-hallim_1"),
+    });
+    expect(a).toMatchObject({
+      placeId: "ChIJ-hallim_1",
+      placeDescription: "야자수와 동굴이 있는 정원",
+    });
+    await createItem(scope, trip.id, { date: "2027-03-01", title: "점심" });
+    await createItem(scope, trip.id, {
+      date: "2027-03-01",
+      title: "협재",
+      mapUrl: mapUrl("ChIJ-other"),
+    });
+    expect((await listItems(scope, trip.id))?.map((i) => [i.placeId, i.placeDescription])).toEqual([
+      ["ChIJ-hallim_1", "야자수와 동굴이 있는 정원"],
+      [null, null],
+      ["ChIJ-other", null],
+    ]);
+  });
+
+  test("지도 링크를 바꾸거나 지우면 장소 ID도 따라간다", async () => {
+    const scope = await makeScope("kim");
+    const trip = await createTrip(scope, jeju);
+    const item = await createItem(scope, trip.id, { date: "2027-03-01", title: "산책" });
+    if (!item) throw new Error("item not created");
+    expect(await updateItem(scope, item.id, { mapUrl: mapUrl("ChIJ-hallim_1") })).toMatchObject({
+      placeId: "ChIJ-hallim_1",
+      placeDescription: "야자수와 동굴이 있는 정원",
+    });
+    expect(await updateItem(scope, item.id, { title: "한림공원 산책" })).toMatchObject({
+      placeId: "ChIJ-hallim_1",
+    });
+    expect(await updateItem(scope, item.id, { mapUrl: null })).toMatchObject({
+      placeId: null,
+      placeDescription: null,
+    });
+  });
+});
+
 describe("다른 가족의 데이터는 보이지도, 바뀌지도 않는다", () => {
   test("여행·일정에 대한 모든 함수가 '없음'으로 답하고 원본은 그대로다", async () => {
     const kim = await makeScope("kim");

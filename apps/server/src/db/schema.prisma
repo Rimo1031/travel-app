@@ -125,6 +125,8 @@ model TripItem {
   placeLat    Float?        @map("place_lat")
   placeLng    Float?        @map("place_lng")
   mapUrl      String?       @map("map_url")
+  /// 구글 장소 ID. 지도 링크(query_place_id)에서 trips 모듈이 채운다. place_description을 찾을 때 쓴다
+  placeId     String?       @map("place_id")
   memo        String?
   createdById String?       @map("created_by_id") @db.Uuid
   updatedById String?       @map("updated_by_id") @db.Uuid
@@ -137,6 +139,15 @@ model TripItem {
 
   @@index([tripId, date, position])
   @@map("trip_item")
+}
+
+/// 장소 설명. 구글 장소 ID마다 하나. 가족과 무관한 공용 정보다 (일정에는 FK 없이 place_id로 이어 붙인다).
+model PlaceDescription {
+  placeId     String   @id @map("place_id")
+  description String
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("place_description")
 }
 
 /// 가족 초대. 7일 유효, 한 번만 쓸 수 있다. 코드 원문은 저장하지 않는다.
