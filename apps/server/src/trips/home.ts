@@ -2,7 +2,8 @@ import type { HomeDay, HomeView, Trip } from "@travel/shared";
 import type { FamilyScope } from "../auth/index.ts";
 import { prisma } from "../db/index.ts";
 import { addDays, daysBetween, diffFromHome, localNow } from "./clock.ts";
-import { fromDbDate, toDbDate, toTrip, toTripItem } from "./mapping.ts";
+import { fromDbDate, toDbDate, toTrip } from "./mapping.ts";
+import { toTripItems } from "./places.ts";
 
 /**
  * 메인 화면 정보. 각 여행의 '오늘'은 그 여행지 시간대로 계산한다.
@@ -82,7 +83,7 @@ async function loadDay(trip: Trip, date: string): Promise<HomeDay> {
     where: { tripId: trip.id, date: toDbDate(date) },
     orderBy: [{ position: "asc" }, { createdAt: "asc" }],
   });
-  return { date, dayIndex: daysBetween(trip.startDate, date) + 1, items: rows.map(toTripItem) };
+  return { date, dayIndex: daysBetween(trip.startDate, date) + 1, items: await toTripItems(rows) };
 }
 
 /** 그날 쓴 돈 (원화 합계·건수) */
@@ -101,7 +102,7 @@ async function stayFor(trip: Trip, date: string) {
     where: { tripId: trip.id, category: "stay", date: { lte: toDbDate(date) } },
     orderBy: [{ date: "desc" }, { position: "desc" }],
   });
-  return row ? toTripItem(row) : null;
+  return row ? ((await toTripItems([row]))[0] ?? null) : null;
 }
 
 function pickTrip(t: Trip) {

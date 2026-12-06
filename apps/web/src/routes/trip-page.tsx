@@ -52,7 +52,7 @@ import { EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
 import { TextArea, TextField } from "../ui/field.tsx";
 import { useGoogleMaps } from "../ui/google-maps.ts";
 import { Menu } from "../ui/menu.tsx";
-import { PlaceField, type PlaceValue } from "../ui/place-field.tsx";
+import { PlaceField, type PlaceValue, placeFields } from "../ui/place-field.tsx";
 import { SelectMenu } from "../ui/select-menu.tsx";
 import { Sheet } from "../ui/sheet.tsx";
 import { StayPresets, StaysSheet, stayLabel, stayPlace, useStays } from "../ui/stays.tsx";
@@ -807,6 +807,7 @@ function EditForm({
     placeLat: editing.placeLat,
     placeLng: editing.placeLng,
     mapUrl: editing.mapUrl,
+    description: editing.placeDescription,
   });
   const [memo, setMemo] = useState(editing.memo ?? "");
   const [itemDate, setItemDate] = useState(editing.date);
@@ -821,7 +822,12 @@ function EditForm({
 
   const save = useMutation({
     mutationFn: async () => {
-      const fields = { title: title.trim(), category, ...place, memo: memo.trim() || null };
+      const fields = {
+        title: title.trim(),
+        category,
+        ...placeFields(place),
+        memo: memo.trim() || null,
+      };
       await apiSend("PATCH", `/api/items/${editing.id}`, fields, tripItemSchema);
       if (itemDate !== editing.date) {
         // 다른 날로 옮기면 그날 맨 뒤로

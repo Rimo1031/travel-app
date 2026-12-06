@@ -1,8 +1,11 @@
 import {
   apiErrorSchema,
   mapsConfigSchema,
-  placeDetailSchema,
+  pickedPlaceSchema,
+  placeDescriptionInputSchema,
+  placeDescriptionSchema,
   placeFromLinkSchema,
+  placeIdSchema,
   placeSearchInputSchema,
   placeSearchResultSchema,
   placeSessionSchema,
@@ -12,7 +15,12 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { authenticate, type ResolveUserId, scopeOf } from "../auth/index.ts";
 import { type MapLinkError, type PlacesClient, resolveMapLink } from "../places/index.ts";
-import { getTrip } from "../trips/index.ts";
+import {
+  deletePlaceDescription,
+  getPlaceDescription,
+  getTrip,
+  setPlaceDescription,
+} from "../trips/index.ts";
 import type { WeatherClient } from "../weather/index.ts";
 
 // 장소 검색 (로그인 필요). 브라우저는 Google을 직접 부르지 않는다.
@@ -104,6 +112,53 @@ export function placeRoutes(deps: {
       },
     );
 
+    // 장소 설명: 구글 장소 ID마다 하나, 가족 공용. 일정 응답의 placeDescription으로 보인다.
+    const descriptionParams = z.object({ placeId: placeIdSchema });
+
+    app.get(
+      "/places/:placeId/description",
+      {
+        schema: {
+          params: descriptionParams,
+          response: { 200: placeDescriptionSchema, 401: apiErrorSchema },
+        },
+      },
+      async (req) => ({
+        placeId: req.params.placeId,
+        description: await getPlaceDescription(req.params.placeId),
+      }),
+    );
+
+    /** 저장하거나 바꾼다 (없으면 만든다) */
+    app.put(
+      "/places/:placeId/description",
+      {
+        schema: {
+          params: descriptionParams,
+          body: placeDescriptionInputSchema,
+          response: { 200: placeDescriptionSchema, 401: apiErrorSchema },
+        },
+      },
+      async (req) => ({
+        placeId: req.params.placeId,
+        description: await setPlaceDescription(req.params.placeId, req.body.description),
+      }),
+    );
+
+    app.delete(
+      "/places/:placeId/description",
+      {
+        schema: {
+          params: descriptionParams,
+          response: { 204: z.null(), 401: apiErrorSchema, 404: apiErrorSchema },
+        },
+      },
+      async (req, reply) =>
+        (await deletePlaceDescription(req.params.placeId))
+          ? reply.code(204).send(null)
+          : reply.code(404).send({ error: "not_found", message: "이 장소의 설명이 없어요" }),
+    );
+
     app.post(
       "/places/detail",
       {
@@ -114,7 +169,7 @@ export function placeRoutes(deps: {
             name: z.string().min(1).max(200),
           }),
           response: {
-            200: placeDetailSchema,
+            200: pickedPlaceSchema,
             401: apiErrorSchema,
             502: apiErrorSchema,
             503: apiErrorSchema,
@@ -128,10 +183,12 @@ export function placeRoutes(deps: {
             .send({ error: "not_configured", message: "장소 검색이 설정되지 않았어요" });
         }
         const detail = await deps.places.detail(req.body);
-        return (
-          detail ??
-          reply.code(502).send({ error: "unavailable", message: "장소 정보를 받지 못했어요" })
-        );
+        if (!detail) {
+          return reply
+            .code(502)
+            .send({ error: "unavailable", message: "장소 정보를 받지 못했어요" });
+        }
+        return { ...detail, description: await getPlaceDescription(detail.placeId) };
       },
     );
   };

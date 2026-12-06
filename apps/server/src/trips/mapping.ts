@@ -29,7 +29,8 @@ export function toTrip(r: TripRecord): Trip {
   };
 }
 
-export function toTripItem(r: TripItemRecord): TripItem {
+/** description: 장소 설명 (place_description). 찾아 붙이는 건 places.ts의 toTripItems */
+export function toTripItem(r: TripItemRecord, description?: string): TripItem {
   return {
     id: r.id,
     tripId: r.tripId,
@@ -42,6 +43,8 @@ export function toTripItem(r: TripItemRecord): TripItem {
     placeLat: r.placeLat,
     placeLng: r.placeLng,
     mapUrl: r.mapUrl,
+    placeId: r.placeId,
+    placeDescription: description ?? null,
     memo: r.memo,
     updatedAt: r.updatedAt.toISOString(),
   };

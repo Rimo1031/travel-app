@@ -286,7 +286,76 @@ describe("장소 검색 API", () => {
       name: "한림공원",
       lat: 33.389,
       mapUrl: expect.stringContaining("query_place_id=P1"),
+      description: null,
     });
+  });
+
+  test("상세는 저장된 장소 설명을 함께 준다", async () => {
+    const kim = await user("kim");
+    await prisma.placeDescription.upsert({
+      where: { placeId: "P1" },
+      create: { placeId: "P1", description: "야자수 정원" },
+      update: { description: "야자수 정원" },
+    });
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/places/detail",
+        headers: kim.h,
+        payload: { placeId: "P1", sessionToken: session, name: "한림공원" },
+      });
+      expect(res.json()).toMatchObject({ placeId: "P1", description: "야자수 정원" });
+    } finally {
+      await prisma.placeDescription.deleteMany({ where: { placeId: "P1" } });
+    }
+  });
+
+  test("장소 설명을 저장·조회·수정·삭제한다 (로그인 필요)", async () => {
+    const kim = await user("kim");
+    const lee = await user("lee");
+    const url = "/api/places/ChIJ-desc_1/description";
+    await prisma.placeDescription.deleteMany({ where: { placeId: "ChIJ-desc_1" } });
+    try {
+      expect((await app.inject({ url })).statusCode).toBe(401);
+      expect((await app.inject({ url, headers: kim.h })).json()).toEqual({
+        placeId: "ChIJ-desc_1",
+        description: null,
+      });
+
+      const put = await app.inject({
+        method: "PUT",
+        url,
+        headers: kim.h,
+        payload: { description: "  야자수 정원  " },
+      });
+      expect(put.json()).toEqual({ placeId: "ChIJ-desc_1", description: "야자수 정원" });
+
+      // 가족 공용: 다른 가족도 보고 고칠 수 있다
+      await app.inject({
+        method: "PUT",
+        url,
+        headers: lee.h,
+        payload: { description: "동굴도 있는 정원" },
+      });
+      expect((await app.inject({ url, headers: kim.h })).json().description).toBe(
+        "동굴도 있는 정원",
+      );
+
+      const empty = await app.inject({
+        method: "PUT",
+        url,
+        headers: kim.h,
+        payload: { description: "   " },
+      });
+      expect(empty.statusCode).toBe(400);
+      const badId = await app.inject({ url: "/api/places/a%2Fb/description", headers: kim.h });
+      expect(badId.statusCode).toBe(400);
+
+      expect((await app.inject({ method: "DELETE", url, headers: kim.h })).statusCode).toBe(204);
+      expect((await app.inject({ method: "DELETE", url, headers: kim.h })).statusCode).toBe(404);
+    } finally {
+      await prisma.placeDescription.deleteMany({ where: { placeId: "ChIJ-desc_1" } });
+    }
   });
 
   test("키가 없으면 검색은 not_configured, 상세는 503", async () => {

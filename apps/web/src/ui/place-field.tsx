@@ -1,7 +1,7 @@
 import {
   type ItemCategory,
   type PlaceSuggestion,
-  placeDetailSchema,
+  pickedPlaceSchema,
   placeSearchResultSchema,
   type TripId,
 } from "@travel/shared";
@@ -19,6 +19,8 @@ export type PlaceValue = {
   placeLat: number | null;
   placeLng: number | null;
   mapUrl: string | null;
+  /** 장소 설명 (표시 전용, 저장할 때 보내지 않는다). 검색에서 고르거나 저장된 일정에서 온다 */
+  description?: string | null;
 };
 
 export const emptyPlace: PlaceValue = {
@@ -134,7 +136,7 @@ export function PlaceSearchBox({
         "POST",
         "/api/places/detail",
         { placeId: s.placeId, sessionToken: session.current, name: s.name },
-        placeDetailSchema,
+        pickedPlaceSchema,
       );
       onPick({
         placeName: d.name,
@@ -142,6 +144,7 @@ export function PlaceSearchBox({
         placeLat: d.lat,
         placeLng: d.lng,
         mapUrl: d.mapUrl,
+        description: d.description,
         category: s.category,
       });
     } catch {
@@ -282,8 +285,14 @@ export function unavailableText(reason: SearchUnavailable): string {
     : "장소 검색이 잠시 안 돼요. 직접 입력해 주세요.";
 }
 
+/** 저장할 장소 필드 (표시 전용인 설명은 뺀다) */
+export function placeFields({ description: _description, ...fields }: PlaceValue) {
+  return fields;
+}
+
 /**
  * 일정 하나의 장소 입력. 검색으로 고르면 이름·주소·좌표·지도 링크가 채워지고,
+ * 고른 장소에 저장된 설명이 있으면 이름 아래에 보인다 (주소는 보이지 않는다).
  * 검색을 쓸 수 없거나 '직접 입력'을 누르면 이름·주소를 글자로 입력한다.
  * onCategory: 고른 장소로 추정한 분류 (부모가 아직 분류를 안 정했을 때 쓴다)
  */
@@ -304,7 +313,14 @@ export function PlaceField({
 
   if (mode === "manual") {
     const typed = (patch: Partial<PlaceValue>) =>
-      onChange({ ...value, ...patch, placeLat: null, placeLng: null, mapUrl: null });
+      onChange({
+        ...value,
+        ...patch,
+        placeLat: null,
+        placeLng: null,
+        mapUrl: null,
+        description: null,
+      });
     return (
       <div className="flex flex-col gap-4">
         {notice && <p className="text-caption text-ink-3">{notice}</p>}
@@ -333,8 +349,8 @@ export function PlaceField({
           <MapPin size={18} aria-hidden className="mt-0.5 shrink-0 text-ink-3" />
           <div className="min-w-0 flex-1">
             <p className="text-body font-semibold">{value.placeName ?? value.address}</p>
-            {value.placeName && value.address && (
-              <p className="text-label text-pretty text-ink-3">{value.address}</p>
+            {value.description && (
+              <p className="text-label text-pretty text-ink-3">{value.description}</p>
             )}
           </div>
           <IconButton label="장소 지우기" icon={X} size="sm" onClick={() => onChange(emptyPlace)} />

@@ -6,9 +6,10 @@ import type {
   TripItemPatch,
 } from "@travel/shared";
 import type { FamilyScope } from "../auth/index.ts";
-import { prisma } from "../db/index.ts";
+import { prisma, type TripItemRecord } from "../db/index.ts";
 import { TripsRuleError } from "./errors.ts";
-import { fromDbDate, toDbDate, toTripItem } from "./mapping.ts";
+import { fromDbDate, toDbDate } from "./mapping.ts";
+import { placeIdFromMapUrl, toTripItems } from "./places.ts";
 
 // 일정 항목은 시각 없이 날짜 안의 position으로 정렬한다. 같은 날짜 안에서 0부터 차례로 둔다.
 // 모든 접근은 항목 → 여행 → scope.familyId로 한정한다.
@@ -31,7 +32,7 @@ export async function listItems(
     where: { tripId: trip.id, ...(date ? { date: toDbDate(date) } : {}) },
     orderBy: itemOrder,
   });
-  return rows.map(toTripItem);
+  return toTripItems(rows);
 }
 
 /** 그날의 맨 뒤에 추가한다. 여행이 없으면 null. 날짜가 여행 기간 밖이면 TripsRuleError. */
@@ -40,7 +41,7 @@ export async function createItem(
   tripId: string,
   input: TripItemInput,
 ): Promise<TripItem | null> {
-  return prisma.$transaction(async (tx) => {
+  const row = await prisma.$transaction(async (tx) => {
     const trip = await tx.trip.findFirst({ where: { id: tripId, familyId: scope.familyId } });
     if (!trip) return null;
     assertInTrip(trip, input.date);
@@ -62,13 +63,15 @@ export async function createItem(
         placeLat: input.placeLat ?? null,
         placeLng: input.placeLng ?? null,
         mapUrl: input.mapUrl ?? null,
+        placeId: placeIdFromMapUrl(input.mapUrl),
         memo: input.memo ?? null,
         createdById: scope.userId,
         updatedById: scope.userId,
       },
     });
-    return toTripItem(row);
+    return row;
   });
+  return row ? ((await toTripItems([row]))[0] ?? null) : null;
 }
 
 /**
@@ -80,7 +83,7 @@ export async function createItems(
   tripId: string,
   input: TripItemBulkInput,
 ): Promise<TripItem[] | null> {
-  return prisma.$transaction(async (tx) => {
+  const rows = await prisma.$transaction(async (tx) => {
     const trip = await tx.trip.findFirst({ where: { id: tripId, familyId: scope.familyId } });
     if (!trip) return null;
     assertInTrip(trip, input.date);
@@ -91,7 +94,7 @@ export async function createItems(
       _max: { position: true },
     });
     const start = (last._max.position ?? -1) + 1;
-    const created: TripItem[] = [];
+    const created: TripItemRecord[] = [];
     for (const [i, item] of input.items.entries()) {
       const row = await tx.tripItem.create({
         data: {
@@ -105,15 +108,17 @@ export async function createItems(
           placeLat: item.placeLat ?? null,
           placeLng: item.placeLng ?? null,
           mapUrl: item.mapUrl ?? null,
+          placeId: placeIdFromMapUrl(item.mapUrl),
           memo: item.memo ?? null,
           createdById: scope.userId,
           updatedById: scope.userId,
         },
       });
-      created.push(toTripItem(row));
+      created.push(row);
     }
     return created;
   });
+  return rows && toTripItems(rows);
 }
 
 /** 빠진 필드는 그대로 두고 고친다. 항목이 없으면 null. */
@@ -122,18 +127,23 @@ export async function updateItem(
   itemId: string,
   patch: TripItemPatch,
 ): Promise<TripItem | null> {
-  return prisma.$transaction(async (tx) => {
+  const row = await prisma.$transaction(async (tx) => {
     const found = await tx.tripItem.findFirst({
       where: { id: itemId, trip: { familyId: scope.familyId } },
       select: { id: true },
     });
     if (!found) return null;
-    const row = await tx.tripItem.update({
+    return tx.tripItem.update({
       where: { id: found.id },
-      data: { ...patch, updatedById: scope.userId },
+      data: {
+        ...patch,
+        // 지도 링크를 바꾸면 장소 ID도 따라간다
+        ...(patch.mapUrl !== undefined ? { placeId: placeIdFromMapUrl(patch.mapUrl) } : {}),
+        updatedById: scope.userId,
+      },
     });
-    return toTripItem(row);
   });
+  return row ? ((await toTripItems([row]))[0] ?? null) : null;
 }
 
 /** 항목을 지운다. 없으면 false. 남은 항목의 순서 번호는 비어도 정렬에는 문제없다. */
@@ -153,7 +163,7 @@ export async function moveItem(
   itemId: string,
   move: TripItemMove,
 ): Promise<TripItem[] | null> {
-  return prisma.$transaction(async (tx) => {
+  const rows = await prisma.$transaction(async (tx) => {
     const item = await tx.tripItem.findFirst({
       where: { id: itemId, trip: { familyId: scope.familyId } },
       include: { trip: true },
@@ -192,12 +202,12 @@ export async function moveItem(
       }
     }
 
-    const rows = await tx.tripItem.findMany({
+    return tx.tripItem.findMany({
       where: { tripId: item.tripId, date: toDate },
       orderBy: itemOrder,
     });
-    return rows.map(toTripItem);
   });
+  return rows && toTripItems(rows);
 }
 
 async function findTrip(scope: FamilyScope, tripId: string) {
