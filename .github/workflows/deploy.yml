@@ -1,0 +1,168 @@
+# 배포: prod 브랜치에 push되면 검사(ci.yml) → 이미지 빌드·GHCR 업로드 → 서버에서 pull·migrate·up.
+# 서버 .env 는 이 워크플로가 GitHub의 production 환경 Secrets/Variables로 매번 새로 만든다.
+#
+# 설정 (Settings → Environments → production):
+#   Variables: DOMAIN(예: tripin.example.com), CERTBOT_EMAIL, SSH_HOST(고정 IP), SSH_USER(예: ubuntu),
+#              GOOGLE_MAPS_MAP_ID(선택), IMAGE_PLATFORM(선택, 기본 linux/amd64)
+#   Secrets:   SSH_PRIVATE_KEY(배포 전용 키), SSH_KNOWN_HOSTS(ssh-keyscan 결과),
+#              POSTGRES_PASSWORD, SESSION_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+#              GOOGLE_MAPS_API_KEY·GOOGLE_MAPS_BROWSER_KEY·OPENAI_API_KEY·ANTHROPIC_API_KEY(선택)
+# HTTPS 인증서 최초 발급은 첫 배포 뒤 서버에서 한 번: sh infra/init-letsencrypt.sh
+name: Deploy
+
+on:
+  push:
+    branches: [prod]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 배포는 한 번에 하나씩, 진행 중인 배포는 취소하지 않는다.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - name: server
+            file: infra/server.Dockerfile
+            target: runtime
+          - name: migrate
+            file: infra/server.Dockerfile
+            target: migrate
+          - name: nginx
+            file: infra/nginx.Dockerfile
+            target: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 이미지 이름
+        id: image
+        run: echo "repo=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          platforms: ${{ vars.IMAGE_PLATFORM || 'linux/amd64' }}
+          push: true
+          tags: |
+            ${{ steps.image.outputs.repo }}/${{ matrix.name }}:${{ github.sha }}
+            ${{ steps.image.outputs.repo }}/${{ matrix.name }}:prod
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,scope=${{ matrix.name }},mode=max
+
+  deploy:
+    needs: images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://${{ vars.DOMAIN }}
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: SSH 설정
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_USER: ${{ vars.SSH_USER }}
+        run: |
+          : "${SSH_PRIVATE_KEY:?SSH_PRIVATE_KEY secret이 없습니다}"
+          : "${SSH_KNOWN_HOSTS:?SSH_KNOWN_HOSTS secret이 없습니다}"
+          : "${SSH_HOST:?SSH_HOST variable이 없습니다}"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host prod
+            HostName $SSH_HOST
+            User ${SSH_USER:-ubuntu}
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            ConnectTimeout 15
+          EOF
+
+      - name: 서버 .env 만들기
+        env:
+          DOMAIN: ${{ vars.DOMAIN }}
+          CERTBOT_EMAIL: ${{ vars.CERTBOT_EMAIL }}
+          GOOGLE_MAPS_MAP_ID: ${{ vars.GOOGLE_MAPS_MAP_ID }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          GOOGLE_MAPS_BROWSER_KEY: ${{ secrets.GOOGLE_MAPS_BROWSER_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          # 없으면 서버가 뜨지 않거나(production 검증) 기본 DB 비밀번호로 떠 버리는 값은 여기서 막는다.
+          for k in DOMAIN CERTBOT_EMAIL POSTGRES_PASSWORD SESSION_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do
+            if [ -z "${!k:-}" ]; then echo "::error::$k 가 설정되지 않았습니다 (production 환경)"; exit 1; fi
+          done
+          export ENABLE_HTTPS=true
+          export PUBLIC_BASE_URL="https://$DOMAIN"
+          export IMAGE_REPO="ghcr.io/${GITHUB_REPOSITORY,,}"
+          export IMAGE_TAG="$GITHUB_SHA"
+
+          # 작은따옴표로 감싸 compose(--env-file)와 sh(. ./.env) 모두 값을 그대로 읽게 한다. 빈 값은 넣지 않는다.
+          umask 077
+          : > .env.deploy
+          for k in DOMAIN ENABLE_HTTPS CERTBOT_EMAIL PUBLIC_BASE_URL IMAGE_REPO IMAGE_TAG \
+                   POSTGRES_PASSWORD SESSION_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET \
+                   GOOGLE_MAPS_API_KEY GOOGLE_MAPS_BROWSER_KEY GOOGLE_MAPS_MAP_ID \
+                   OPENAI_API_KEY ANTHROPIC_API_KEY; do
+            v="${!k:-}"
+            [ -n "$v" ] || continue
+            case "$v" in
+              *"'"* | *$'\n'*) echo "::error::$k 값에 작은따옴표나 줄바꿈이 있으면 안 됩니다"; exit 1 ;;
+            esac
+            printf "%s='%s'\n" "$k" "$v" >> .env.deploy
+          done
+
+      - name: 서버에 배포
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ssh prod 'install -m 700 -d ~/.travel-deploy'
+          scp -q .env.deploy prod:.travel-deploy/env
+          scp -q infra/deploy-remote.sh prod:.travel-deploy/deploy.sh
+          rm -f .env.deploy
+          # 이 토큰은 잡이 끝나면 만료된다. pull 이 끝나면 로그아웃한다.
+          # shellcheck disable=SC2029 # 변수는 일부러 러너 쪽에서 펼친다
+          printf '%s' "$GHCR_TOKEN" | ssh prod "docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin" >/dev/null
+          status=0
+          # shellcheck disable=SC2029 # 변수는 일부러 러너 쪽에서 펼친다
+          ssh prod "sh .travel-deploy/deploy.sh '$GITHUB_SHA' '$GITHUB_REPOSITORY'" || status=$?
+          ssh prod 'docker logout ghcr.io >/dev/null; rm -f ~/.travel-deploy/env' || true
+          exit "$status"
