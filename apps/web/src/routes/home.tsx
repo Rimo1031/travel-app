@@ -57,7 +57,7 @@ import {
 /*
  * 메인 화면. 서버(/api/home)가 여행지 현지 시각으로 상황과 시간대를 정해 준다.
  * - 여행 중: 첫 일정 방문 전까지 오늘 미리보기(AI 요약), 그 뒤로는 진행 중·다음 일정(현재 위치),
- *   오늘 일정을 다 돌면(위치가 없으면 20시부터) 오늘 마무리: 숙소 길찾기 + 내일 미리보기
+ *   오늘 일정을 다 돌면(위치가 없으면 20시부터) 오늘 마무리: 숙소 길찾기 + 내일 미리보기(AI 요약)
  * - 여행 전: D-day, 일정 없는 날, 출발 전날 20시 이후에는 첫날 미리보기
  * - 여행 없음: 첫 여행 만들기
  */
@@ -150,7 +150,7 @@ function TripTitleLink({ tripId, name }: { tripId: string; name: string }) {
  * 여행 중 화면의 아래쪽 내용 (고르는 규칙은 shared의 pickHomeMode).
  * - preview: 첫 일정 방문 전까지 — AI 요약 + 첫 일정 길찾기 + 접어 둔 오늘 일정
  * - today: 현재 위치로 진행 중·다음 일정 (위치가 없으면 오늘 일정 전체)
- * - wrapup: 오늘 마무리 — 숙소 길찾기 + 내일 미리보기
+ * - wrapup: 오늘 마무리 — 숙소 길찾기 + 내일 미리보기(AI 요약만)
  */
 
 function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> }) {
@@ -160,10 +160,6 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
   const todayForecast = weather?.available
     ? weather.daily.find((d) => d.date === today.date)
     : undefined;
-  const tomorrowForecast =
-    weather?.available && tomorrow
-      ? weather.daily.find((d) => d.date === tomorrow.date)
-      : undefined;
 
   const here = useHere();
   const picked =
@@ -225,24 +221,15 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
             <h2 className="text-subtitle font-semibold text-ink">오늘 마무리</h2>
             {stay && <GoToStayCard stay={stay} />}
             {tomorrow ? (
-              <div className="mt-5">
-                <h3 className="text-body font-semibold text-ink">
-                  내일 미리보기
-                  <span className="tabular ml-1.5 text-label font-normal text-ink-3">
-                    · {tomorrow.dayIndex}일차
-                  </span>
-                </h3>
-                {tomorrowForecast && (
-                  <div className="mt-2">
-                    <WeatherLine
-                      kind={tomorrowForecast.kind}
-                      main={`${Math.round(tomorrowForecast.highC)}° / ${Math.round(tomorrowForecast.lowC)}°`}
-                      detail={[tomorrowForecast.description, rainText(tomorrowForecast.pop)]}
-                    />
-                  </div>
-                )}
-                <DayPreview day={tomorrow} />
-              </div>
+              // 내일 미리보기는 AI 요약만 (관광 일정이 없거나 요약을 못 만들면 아무것도 없다)
+              tomorrow.items.some((i) => i.category === "sight") && (
+                <DaySummaryCard
+                  tripId={trip.id}
+                  date={tomorrow.date}
+                  label={`AI 요약 · 내일 미리보기 (${tomorrow.dayIndex}일차)`}
+                  loadingText="AI가 내일 일정을 요약하는 중이에요"
+                />
+              )
             ) : (
               <p className="mt-3 text-label text-ink-3">
                 여행 마지막 날이에요. 오늘 일정을 모두 마쳤어요.
@@ -537,7 +524,17 @@ function DayList({ day, highlight = null }: { day: HomeDay; highlight?: string |
  * 하루 일정의 AI 요약 (GET /api/trips/:id/days/:date/summary). 처음엔 만드는 데 몇 초 걸릴 수 있다.
  * 요약이 없거나 실패하면 아무것도 그리지 않는다.
  */
-function DaySummaryCard({ tripId, date }: { tripId: string; date: string }) {
+function DaySummaryCard({
+  tripId,
+  date,
+  label = "AI 요약",
+  loadingText = "AI가 오늘 일정을 요약하는 중이에요",
+}: {
+  tripId: string;
+  date: string;
+  label?: string;
+  loadingText?: string;
+}) {
   const q = useQuery({
     queryKey: ["day-summary", tripId, date],
     queryFn: () => apiGet(`/api/trips/${tripId}/days/${date}/summary`, daySummarySchema),
@@ -550,7 +547,7 @@ function DaySummaryCard({ tripId, date }: { tripId: string; date: string }) {
       <div role="status" className="mt-3 rounded-md bg-ai-soft px-4 py-3">
         <p className="flex items-center gap-1.5 text-caption font-semibold text-ai">
           <Sparkles size={14} aria-hidden />
-          AI가 오늘 일정을 요약하는 중이에요
+          {loadingText}
         </p>
         <Skeleton className="mt-2 h-4 w-full" />
         <Skeleton className="mt-1.5 h-4 w-2/3" />
@@ -563,7 +560,7 @@ function DaySummaryCard({ tripId, date }: { tripId: string; date: string }) {
     <div className="mt-3 rounded-md bg-ai-soft px-4 py-3">
       <p className="flex items-center gap-1.5 text-caption font-semibold text-ai">
         <Sparkles size={14} aria-hidden />
-        AI 요약
+        {label}
       </p>
       <p className="mt-1 text-body text-pretty text-ink">{summary}</p>
     </div>
