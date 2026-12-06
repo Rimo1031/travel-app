@@ -19,8 +19,10 @@ import { CSS } from "@dnd-kit/utilities";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type CurrencyCode,
+  dayBookends,
   formatMoney,
   type ItemCategory,
+  type StayPlace,
   type Trip,
   type TripItem,
   tripItemListSchema,
@@ -179,6 +181,15 @@ export function TripPage({
       : [],
   );
   const unmapped = dayItems.length - stops.length;
+  // 하루 앞뒤의 기본 숙소 줄 (DB에 없는 표시 전용, 규칙은 shared의 dayBookends)
+  const bookends = dayBookends({
+    startDate: t.startDate,
+    endDate: t.endDate,
+    date,
+    dayItems,
+    allItems: items.data ?? [],
+    stays: stays.data ?? [],
+  });
   const reorderable = items.isSuccess && dayItems.length > 1;
   const destination =
     t.destinationLat != null && t.destinationLng != null
@@ -392,17 +403,35 @@ export function TripPage({
                 description="위의 '일정 추가'에서 가고 싶은 곳을 여러 개 골라 한 번에 넣을 수 있어요. 순서는 나중에 끌어서 바꿀 수 있어요."
               />
             ) : (
-              <SortableDay
-                key={date}
-                tripId={t.id}
-                date={date}
-                items={dayItems}
-                onOpen={setEditing}
-                activeId={activeId}
-                onActive={setActiveId}
-                reordering={reorderable && reordering}
-                spentText={spentText}
-              />
+              <>
+                {bookends.depart && (
+                  <StayBookendRow
+                    kind="depart"
+                    tripId={t.id}
+                    place={bookends.depart.place}
+                    linksHidden={reorderable && reordering}
+                  />
+                )}
+                <SortableDay
+                  key={date}
+                  tripId={t.id}
+                  date={date}
+                  items={dayItems}
+                  onOpen={setEditing}
+                  activeId={activeId}
+                  onActive={setActiveId}
+                  reordering={reorderable && reordering}
+                  spentText={spentText}
+                />
+                {bookends.return && (
+                  <StayBookendRow
+                    kind="return"
+                    tripId={t.id}
+                    place={bookends.return.place}
+                    linksHidden={reorderable && reordering}
+                  />
+                )}
+              </>
             )}
           </div>
         )}
@@ -643,6 +672,60 @@ function SortableDay({
         </SortableContext>
       </DndContext>
     </>
+  );
+}
+
+/**
+ * 하루 앞뒤의 기본 숙소 줄 ("숙소에서 출발" / "숙소로 돌아가기"). DB에 없는 표시 전용이라
+ * 번호·편집·순서 바꾸기·지도 핀이 없고, 지도·길찾기만 있다. 숙소를 모르면 '숙소 미정'.
+ */
+function StayBookendRow({
+  kind,
+  tripId,
+  place,
+  linksHidden,
+}: {
+  kind: "depart" | "return";
+  tripId: string;
+  place: StayPlace | null;
+  linksHidden: boolean;
+}) {
+  const title = kind === "depart" ? "숙소에서 출발" : "숙소로 돌아가기";
+  // 지도·길찾기는 일정 항목 모양을 받는다: 표시 전용 가짜 항목
+  const asItem: TripItem | null = place && {
+    ...place,
+    id: `${kind}-${tripId}`,
+    tripId,
+    date: "",
+    position: 0,
+    category: "stay",
+    placeDescription: null,
+    memo: null,
+    visitedAt: null,
+    updatedAt: "",
+    title: `${title}: ${place.title}`,
+  };
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-1 border-line",
+        kind === "depart" ? "border-b" : "border-t",
+      )}
+    >
+      <div className="flex min-w-0 flex-1 items-start gap-3 py-3 pr-1 pl-1">
+        <span aria-hidden className="w-5 shrink-0" />
+        <span className="mt-0.5">
+          <CategoryIcon category="stay" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body font-semibold text-ink-2">{title}</span>
+          <span className="mt-0.5 block truncate text-label text-ink-3">
+            {place ? place.title : "숙소 미정"}
+          </span>
+        </span>
+      </div>
+      {asItem && !linksHidden && <PlaceLinks item={asItem} />}
+    </div>
   );
 }
 
