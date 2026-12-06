@@ -84,9 +84,39 @@ export const packingOrderSchema = z.object({
   ids: z.array(z.uuid()).max(MAX_PACKING_ITEMS),
 });
 
-/** 가져오기: 가족 기본 목록에서, 또는 같은 가족의 다른 여행에서 */
+/**
+ * 앱에 들어 있는 추천 준비물. 가족 기본 목록이 비었을 때 시작점으로 쓴다 (가족 화면에서 더하기,
+ * 여행 준비물로 바로 가져오기). 여행마다 다른 것(아이 용품, 옷 수량)은 넣지 않는다.
+ */
+export const recommendedPacking: ReadonlyArray<{
+  title: string;
+  category: PackingCategory | null;
+}> = [
+  { title: "여권", category: "documents" },
+  { title: "신분증", category: "documents" },
+  { title: "항공권·숙소 예약 확인", category: "documents" },
+  { title: "카드·현금", category: "documents" },
+  { title: "갈아입을 옷", category: "clothing" },
+  { title: "속옷·양말", category: "clothing" },
+  { title: "잠옷", category: "clothing" },
+  { title: "겉옷", category: "clothing" },
+  { title: "칫솔·치약", category: "toiletries" },
+  { title: "세안용품", category: "toiletries" },
+  { title: "선크림", category: "toiletries" },
+  { title: "휴대폰 충전기", category: "electronics" },
+  { title: "보조배터리", category: "electronics" },
+  { title: "멀티 어댑터", category: "electronics" },
+  { title: "상비약 (해열·소화·지사제)", category: "medicine" },
+  { title: "밴드", category: "medicine" },
+  { title: "우산", category: null },
+  { title: "물티슈", category: null },
+  { title: "지퍼백·비닐봉지", category: null },
+];
+
+/** 가져오기: 가족 기본 목록, 앱의 추천 목록, 또는 같은 가족의 다른 여행에서 */
 export const packingImportSchema = z.discriminatedUnion("from", [
   z.object({ from: z.literal("template") }),
+  z.object({ from: z.literal("recommended") }),
   z.object({ from: z.literal("trip"), tripId: tripIdSchema }),
 ]);
 export type PackingImport = z.infer<typeof packingImportSchema>;

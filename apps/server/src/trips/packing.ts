@@ -8,6 +8,7 @@ import {
   type PackingTemplateInput,
   type PackingTemplateItem,
   packingTitleKey,
+  recommendedPacking,
 } from "@travel/shared";
 import type { FamilyScope } from "../auth/index.ts";
 import { prisma, type DbTx as Tx } from "../db/index.ts";
@@ -201,7 +202,7 @@ export async function reorderPacking(
 }
 
 /**
- * 가족 기본 목록이나 같은 가족의 다른 여행에서 준비물을 가져와 목록 끝에 붙인다.
+ * 가족 기본 목록, 앱의 추천 목록, 같은 가족의 다른 여행에서 준비물을 가져와 목록 끝에 붙인다.
  * 제목·수량·분류·메모만 복사하고 담당자는 비우고 체크는 해제한다. 같은 제목(공백·대소문자 무시)이
  * 이미 있으면 건너뛴다. 합쳐서 MAX_PACKING_ITEMS를 넘으면 TripsRuleError.
  * 여행이나 가져올 여행이 없으면 null.
@@ -226,6 +227,8 @@ export async function importPacking(
         where: { familyId: scope.familyId },
         orderBy: [{ position: "asc" }, { id: "asc" }],
       });
+    } else if (source.from === "recommended") {
+      from = recommendedPacking.map((r) => ({ ...r, quantity: 1, memo: null }));
     } else {
       const other = await findTrip(tx, scope, source.tripId);
       if (!other) return null;

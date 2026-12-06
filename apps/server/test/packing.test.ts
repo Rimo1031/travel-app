@@ -1,4 +1,4 @@
-import { MAX_PACKING_ITEMS } from "@travel/shared";
+import { MAX_PACKING_ITEMS, packingTitleKey, recommendedPacking } from "@travel/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { buildApp } from "../src/app.ts";
 import { disconnectDb, prisma } from "../src/db/index.ts";
@@ -294,6 +294,39 @@ describe("준비물 API", () => {
       { title: "여권", quantity: 1, position: 0 },
       { title: "양말", quantity: 3, position: 1 },
     ]);
+  });
+
+  test("추천 목록에서 가져오기: 수량 1, 이미 있는 이름은 건너뛴다", async () => {
+    const { kim, trip, add, list } = await setup();
+    await add({ title: "여권", quantity: 2 });
+    const r = await app.inject({
+      method: "POST",
+      url: `/api/trips/${trip.id}/packing/import`,
+      headers: kim.h,
+      payload: { from: "recommended" },
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ added: recommendedPacking.length - 1, skipped: 1 });
+    const items = (await list()).json().items;
+    expect(items[0]).toMatchObject({ title: "여권", quantity: 2 });
+    expect(items).toHaveLength(recommendedPacking.length);
+    expect(items.slice(1).every((i: { quantity: number }) => i.quantity === 1)).toBe(true);
+    expect(items.find((i: { title: string }) => i.title === "보조배터리")).toMatchObject({
+      category: "electronics",
+    });
+  });
+
+  test("추천 목록은 이름이 겹치지 않고 기본 목록으로 그대로 저장할 수 있다", async () => {
+    const { kim } = await setup();
+    const keys = new Set(recommendedPacking.map((r) => packingTitleKey(r.title)));
+    expect(keys.size).toBe(recommendedPacking.length);
+    const r = await app.inject({
+      method: "PUT",
+      url: "/api/family/packing-template",
+      headers: kim.h,
+      payload: { items: recommendedPacking },
+    });
+    expect(r.statusCode).toBe(200);
   });
 
   test(`여행마다 ${MAX_PACKING_ITEMS}개까지 (가져오기 포함)`, async () => {

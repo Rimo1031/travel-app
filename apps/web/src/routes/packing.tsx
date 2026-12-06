@@ -12,6 +12,7 @@ import {
   packingListSchema,
   packingTemplateSchema,
   packingTitleKey,
+  recommendedPacking,
   type Trip,
   tripListSchema,
 } from "@travel/shared";
@@ -23,6 +24,7 @@ import {
   EllipsisVertical,
   History,
   ListChecks,
+  ListPlus,
   Luggage,
   Plus,
   Trash2,
@@ -217,6 +219,12 @@ export function PackingView({ trip }: { trip: Trip }) {
               onSelect: () => importFrom.mutate({ from: "template" }),
             },
             {
+              label: "추천 목록에서 가져오기",
+              icon: ListPlus,
+              hint: `${recommendedPacking.length}개`,
+              onSelect: () => importFrom.mutate({ from: "recommended" }),
+            },
+            {
               label: "지난 여행에서 가져오기",
               icon: History,
               onSelect: () => setPickingTrip(true),
@@ -279,11 +287,11 @@ export function PackingView({ trip }: { trip: Trip }) {
           description={
             templateCount > 0
               ? "가족 기본 목록이나 지난 여행 목록으로 시작하고, 아래에서 하나씩 더해요."
-              : "지난 여행 목록으로 시작하거나 아래에서 하나씩 더해요. 다 만든 목록은 기본 목록으로 저장해 두면 다음 여행에 써요."
+              : "여권·충전기·상비약처럼 흔히 챙기는 추천 목록으로 시작하고 고쳐 써요. 다 만든 목록은 기본 목록으로 저장해 두면 다음 여행에 써요."
           }
           action={
             <div className="flex flex-col items-center gap-2">
-              {templateCount > 0 && (
+              {templateCount > 0 ? (
                 <Button
                   variant="secondary"
                   icon={Download}
@@ -291,6 +299,15 @@ export function PackingView({ trip }: { trip: Trip }) {
                   onClick={() => importFrom.mutate({ from: "template" })}
                 >
                   기본 목록으로 시작 ({templateCount}개)
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  icon={ListPlus}
+                  loading={importFrom.isPending && importFrom.variables?.from === "recommended"}
+                  onClick={() => importFrom.mutate({ from: "recommended" })}
+                >
+                  추천 목록으로 시작 ({recommendedPacking.length}개)
                 </Button>
               )}
               <Button variant="ghost" icon={History} onClick={() => setPickingTrip(true)}>
@@ -962,6 +979,22 @@ export function PackingTemplateEditor() {
     setDupe(false);
   }
 
+  // 추천 목록 중 아직 없는 것 (이름은 공백·대소문자 무시로 비교)
+  const missing = recommendedPacking.filter(
+    (r) => !items.some((d) => packingTitleKey(d.title) === packingTitleKey(r.title)),
+  );
+  const addRecommended = () =>
+    setDraft([
+      ...items,
+      ...missing.map((r) => ({
+        key: crypto.randomUUID(),
+        title: r.title,
+        quantity: 1,
+        category: r.category,
+        memo: null,
+      })),
+    ]);
+
   const update = (key: string, patch: Partial<Draft>) =>
     setDraft(items.map((d) => (d.key === key ? { ...d, ...patch } : d)));
 
@@ -1008,9 +1041,14 @@ export function PackingTemplateEditor() {
       ) : (
         <>
           {items.length === 0 ? (
-            <p className="mt-4 rounded-md bg-subtle px-4 py-3 text-label text-ink-2">
-              아직 없어요. 아래에서 더하거나, 여행의 준비물 화면에서 '기본 목록으로 저장'을 골라요.
-            </p>
+            <div className="mt-4 flex flex-col items-start gap-3 rounded-md bg-subtle px-4 py-3">
+              <p className="text-label text-ink-2">
+                아직 없어요. 추천 목록으로 채운 뒤 고치거나, 아래에서 하나씩 더해요.
+              </p>
+              <Button variant="secondary" size="sm" icon={ListPlus} onClick={addRecommended}>
+                추천 목록으로 채우기 ({missing.length}개)
+              </Button>
+            </div>
           ) : (
             <ul className="mt-3 flex flex-col">
               {items.map((d) => {
@@ -1043,6 +1081,18 @@ export function PackingTemplateEditor() {
                 );
               })}
             </ul>
+          )}
+
+          {items.length > 0 && missing.length > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={ListPlus}
+              className="mt-2"
+              onClick={addRecommended}
+            >
+              추천 목록에서 {missing.length}개 더하기
+            </Button>
           )}
 
           <form onSubmit={add} className="mt-4">
