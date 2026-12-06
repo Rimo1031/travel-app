@@ -104,6 +104,24 @@ describe("Google 로그인 흐름", () => {
     expect(invite.usedAt).not.toBeNull();
   });
 
+  test("초대 하나로 7일 동안 여러 사람이 합류한다 (마지막으로 쓴 사람을 기록)", async () => {
+    const family = await prisma.family.create({ data: { name: "김씨네" } });
+    const { code } = await createInvite({ familyId: family.id, userId: null });
+    const dad: GoogleIdentity = {
+      sub: "g-dad",
+      email: "dad@gmail.com",
+      emailVerified: true,
+      name: "아빠",
+      picture: null,
+    };
+    expect((await signIn(mom, code)).location).toBe("/");
+    expect((await signIn(dad, code)).location).toBe("/");
+    const members = await prisma.appUser.findMany({ where: { familyId: family.id } });
+    expect(members.map((m) => m.displayName).sort()).toEqual(["아빠", "엄마"]);
+    const invite = await prisma.invite.findFirstOrThrow();
+    expect(invite.usedById).toBe(members.find((m) => m.displayName === "아빠")?.id);
+  });
+
   test("이미 가입한 계정은 초대 없이 로그인된다", async () => {
     const family = await prisma.family.create({ data: { name: "김씨네" } });
     await prisma.appUser.create({
@@ -125,10 +143,8 @@ describe("Google 로그인 흐름", () => {
     expect(session).toBeUndefined();
   });
 
-  test("이미 쓴 초대·만료된 초대·형식이 틀린 초대는 invite_invalid", async () => {
+  test("만료된 초대·형식이 틀린 초대는 invite_invalid", async () => {
     const family = await prisma.family.create({ data: { name: "김씨네" } });
-    const { code } = await createInvite({ familyId: family.id, userId: null });
-    await signIn(mom, code);
     const dad: GoogleIdentity = {
       sub: "g-dad",
       email: "dad@gmail.com",
@@ -136,8 +152,6 @@ describe("Google 로그인 흐름", () => {
       name: "아빠",
       picture: null,
     };
-    expect((await signIn(dad, code)).location).toBe("/login?error=invite_invalid");
-
     const old = await createInvite(
       { familyId: family.id, userId: null },
       new Date(Date.now() - INVITE_TTL_MS - 1000),

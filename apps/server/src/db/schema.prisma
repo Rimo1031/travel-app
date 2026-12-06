@@ -139,7 +139,9 @@ model Invite {
   codeHash    String    @unique @map("code_hash")
   createdById String?   @map("created_by_id") @db.Uuid
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// 이때까지 여러 사람이 쓸 수 있다 (만든 지 7일)
   expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  /// 마지막으로 이 초대로 가입한 시각·사람 (초대는 여러 번 쓸 수 있다)
   usedAt      DateTime? @map("used_at") @db.Timestamptz(3)
   usedById    String?   @map("used_by_id") @db.Uuid
   family      Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)

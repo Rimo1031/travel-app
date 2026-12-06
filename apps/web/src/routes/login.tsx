@@ -16,8 +16,8 @@ const errorCopy: Record<
   },
   invite_invalid: {
     tone: "warning",
-    title: "초대 링크가 만료됐거나 이미 사용됐어요",
-    body: "가족에게 새 초대 링크를 받아 주세요.",
+    title: "초대 링크가 만료됐거나 올바르지 않아요",
+    body: "초대 링크는 만든 지 7일까지 쓸 수 있어요. 가족에게 새 초대 링크를 받아 주세요.",
   },
   cancelled: {
     tone: "info",

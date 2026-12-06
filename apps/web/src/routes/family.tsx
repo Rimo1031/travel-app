@@ -188,7 +188,8 @@ function InviteSection() {
         가족 초대
       </h2>
       <p className="mt-1 text-label text-ink-3">
-        초대 링크는 7일 동안 한 번만 쓸 수 있어요. 초대할 사람마다 하나씩 만들어 보내 주세요.
+        초대 링크 하나로 7일 동안 여러 사람이 가족에 들어올 수 있어요. 가족 단톡방에 한 번 보내면
+        돼요.
       </p>
 
       {invite ? (
