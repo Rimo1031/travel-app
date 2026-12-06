@@ -41,7 +41,6 @@ async function inTrip(
       : local.hour >= 20 && !isLastDay
         ? "tomorrow_preview"
         : "today";
-  const dayDate = focus === "tomorrow_preview" ? addDays(local.date, 1) : local.date;
 
   return {
     state: "in_trip",
@@ -49,7 +48,8 @@ async function inTrip(
     dayCount: daysBetween(trip.startDate, trip.endDate) + 1,
     clock: { time: local.time, diffMinutes: diffFromHome(trip.timeZone, now) },
     focus,
-    day: await loadDay(trip, dayDate),
+    today: await loadDay(trip, local.date),
+    tomorrow: isLastDay ? null : await loadDay(trip, addDays(local.date, 1)),
     stay: await stayFor(trip, local.date),
     spentToday: await spentOn(trip, local.date),
   };

@@ -95,3 +95,13 @@ export function pickNowNext(
     reachedId: started ? (reachedId ?? null) : null,
   };
 }
+
+/**
+ * 오늘 일정을 다 돌았는지: 마지막 일정까지 들렀고 남은 일정이 없으며,
+ * 마지막 장소를 떠났거나(이동 중) 숙소에 있다. 마지막 장소에 아직 있으면 진행 중으로 본다.
+ */
+export function isDayDone(r: NowNext): boolean {
+  return (
+    r.reachedId !== null && r.next === null && (r.current === null || r.current.category === "stay")
+  );
+}

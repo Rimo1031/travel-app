@@ -4,8 +4,10 @@ import {
   type HomeDay,
   type HomeView,
   homeViewSchema,
+  isDayDone,
   type LocalClock as LocalClockData,
   NEAR_METERS,
+  type NowNext as NowNextResult,
   pickNowNext,
   type TripItem,
   type TripWeather,
@@ -39,7 +41,7 @@ import { ApiError, apiGet } from "../api.ts";
 import { Button, buttonClass } from "../ui/button.tsx";
 import { cn } from "../ui/cn.ts";
 import { Badge, EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
-import { useHere, useReachedItem } from "../ui/geolocation.ts";
+import { type HereState, useHere, useReachedItem } from "../ui/geolocation.ts";
 import {
   CategoryIcon,
   directionsHref,
@@ -51,7 +53,8 @@ import {
 
 /*
  * 메인 화면. 서버(/api/home)가 여행지 현지 시각으로 상황과 시간대를 정해 준다.
- * - 여행 중: 00–08시 오늘 미리보기, 08–20시 오늘 일정(현재 위치로 진행 중·다음 일정), 20–24시 내일 미리보기(마지막 날은 오늘 일정)
+ * - 여행 중: 00–08시 오늘 미리보기, 그 뒤로는 오늘 일정(현재 위치로 진행 중·다음 일정).
+ *   오늘 일정을 다 돌면(위치가 없으면 20시부터) 오늘 마무리: 숙소 길찾기 + 내일 미리보기
  * - 여행 전: D-day, 일정 없는 날, 출발 전날 20시 이후에는 첫날 미리보기
  * - 여행 없음: 첫 여행 만들기
  */
@@ -85,7 +88,10 @@ export function HomePage() {
           인터넷 연결을 확인한 뒤 다시 시도해 주세요.
         </Notice>
       )}
-      {home.data?.state === "in_trip" && <InTripCard view={home.data} />}
+      {home.data?.state === "in_trip" && (
+        // 날짜가 바뀌면 들른 일정 기억(여행·날짜별)을 새로 읽는다
+        <InTripCard key={home.data.today.date} view={home.data} />
+      )}
       {home.data?.state === "upcoming" && <UpcomingCard view={home.data} />}
       {home.data?.state === "none" && (
         <EmptyState
@@ -120,23 +126,48 @@ export function HomePage() {
 
 /* ── 여행 중 ─────────────────────────────────────────────────────── */
 
-const focusTitle = {
-  today_preview: "오늘 미리보기",
-  today: "오늘 일정",
-  tomorrow_preview: "내일 미리보기",
-} as const;
+/**
+ * 여행 중 화면의 아래쪽 내용.
+ * - morning: 08시 전, 오늘 미리보기 + 오늘 묵는 곳
+ * - today: 현재 위치로 진행 중·다음 일정 (위치가 없으면 오늘 일정 전체)
+ * - wrapup: 오늘 마무리 — 숙소 길찾기 + 내일 미리보기.
+ *   위치가 있으면 오늘 일정을 다 돌았을 때(isDayDone), 없으면 20시부터(서버의 focus).
+ */
+type InTripMode = "morning" | "today" | "wrapup";
 
 function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> }) {
-  const { trip, day, focus, stay, clock, dayCount, spentToday } = view;
-  const todayIndex = focus === "tomorrow_preview" ? day.dayIndex - 1 : day.dayIndex;
-  const todayDate = focus === "tomorrow_preview" ? shiftDate(day.date, -1) : day.date;
+  const { trip, today, tomorrow, focus, stay, clock, dayCount, spentToday } = view;
+  const todayIndex = today.dayIndex;
   const weather = useTripWeather(trip.id);
   const todayForecast = weather?.available
-    ? weather.daily.find((d) => d.date === todayDate)
+    ? weather.daily.find((d) => d.date === today.date)
     : undefined;
-  const dayForecast = weather?.available
-    ? weather.daily.find((d) => d.date === day.date)
-    : undefined;
+  const tomorrowForecast =
+    weather?.available && tomorrow
+      ? weather.daily.find((d) => d.date === tomorrow.date)
+      : undefined;
+
+  const here = useHere();
+  const [reachedId, setReachedId] = useReachedItem(trip.id, today.date);
+  const picked =
+    here.state.status === "on" && today.items.length > 0
+      ? pickNowNext(today.items, here.state.here, reachedId, stay)
+      : null;
+  const pickedReached = picked?.reachedId ?? null;
+  useEffect(() => {
+    if (picked && pickedReached !== reachedId) setReachedId(pickedReached);
+  }, [picked, pickedReached, reachedId, setReachedId]);
+
+  const mode: InTripMode =
+    focus === "today_preview"
+      ? "morning"
+      : picked
+        ? isDayDone(picked)
+          ? "wrapup"
+          : "today"
+        : focus === "tomorrow_preview"
+          ? "wrapup"
+          : "today";
 
   return (
     <section aria-labelledby="home-trip" className="rounded-xl border border-line p-5">
@@ -145,11 +176,11 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
           {trip.name}
         </h1>
         <p className="tabular mt-0.5 text-label text-ink-3">
-          {todayIndex}일차 / {dayCount}일 · {formatDate(todayDate)}
+          {todayIndex}일차 / {dayCount}일 · {formatDate(today.date)}
         </p>
         {(clock.diffMinutes !== 0 || weather?.available) && (
           <div className="mt-2 flex flex-col gap-1">
-            {weather?.available && focus !== "tomorrow_preview" && (
+            {weather?.available && mode !== "wrapup" && (
               <WeatherLine
                 kind={weather.current.kind}
                 main={`${Math.round(weather.current.tempC)}°`}
@@ -167,29 +198,50 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
       </header>
 
       <div className="mt-5 border-t border-line pt-4">
-        <h2 className="text-subtitle font-semibold text-ink">
-          {focusTitle[focus]}
-          {focus === "tomorrow_preview" && (
-            <span className="tabular ml-1.5 text-label font-normal text-ink-3">
-              · {day.dayIndex}일차
-            </span>
-          )}
-        </h2>
-        {focus === "tomorrow_preview" && dayForecast && (
-          <div className="mt-2">
-            <WeatherLine
-              kind={dayForecast.kind}
-              main={`${Math.round(dayForecast.highC)}° / ${Math.round(dayForecast.lowC)}°`}
-              detail={[dayForecast.description, rainText(dayForecast.pop)]}
-            />
-          </div>
+        {mode === "morning" && (
+          <>
+            <h2 className="text-subtitle font-semibold text-ink">오늘 미리보기</h2>
+            <DayPreview day={today} />
+            {stay && <StayLine stay={stay} />}
+          </>
         )}
-        {focus === "today" ? (
-          <NowNext key={day.date} tripId={trip.id} day={day} stay={stay} />
-        ) : (
-          <DayPreview day={day} />
+        {mode === "today" && (
+          <>
+            <h2 className="text-subtitle font-semibold text-ink">오늘 일정</h2>
+            <NowNext day={today} here={here.state} onStart={here.start} picked={picked} />
+          </>
         )}
-        {focus === "today_preview" && stay && <StayLine stay={stay} />}
+        {mode === "wrapup" && (
+          <>
+            <h2 className="text-subtitle font-semibold text-ink">오늘 마무리</h2>
+            {stay && <GoToStayCard stay={stay} />}
+            {tomorrow ? (
+              <div className="mt-5">
+                <h3 className="text-body font-semibold text-ink">
+                  내일 미리보기
+                  <span className="tabular ml-1.5 text-label font-normal text-ink-3">
+                    · {tomorrow.dayIndex}일차
+                  </span>
+                </h3>
+                {tomorrowForecast && (
+                  <div className="mt-2">
+                    <WeatherLine
+                      kind={tomorrowForecast.kind}
+                      main={`${Math.round(tomorrowForecast.highC)}° / ${Math.round(tomorrowForecast.lowC)}°`}
+                      detail={[tomorrowForecast.description, rainText(tomorrowForecast.pop)]}
+                    />
+                  </div>
+                )}
+                <DayPreview day={tomorrow} />
+              </div>
+            ) : (
+              <p className="mt-3 text-label text-ink-3">
+                여행 마지막 날이에요. 오늘 일정을 모두 마쳤어요.
+              </p>
+            )}
+            <ShowTodayToggle day={today} highlight={picked?.current?.id ?? null} />
+          </>
+        )}
       </div>
 
       <Link
@@ -227,42 +279,49 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
 }
 
 /**
- * 낮: 현재 위치로 "진행 중"·"다음 일정"만 보여 준다 (규칙은 shared의 pickNowNext).
+ * 낮: 현재 위치로 "진행 중"·"다음 일정"만 보여 준다 (규칙은 shared의 pickNowNext, 위치는 InTripCard가 받는다).
  * 위치를 아직 안 켰거나 못 받으면 오늘 일정 전체 목록. 전체 목록은 언제든 펼쳐 볼 수 있다.
  */
-function NowNext({ tripId, day, stay }: { tripId: string; day: HomeDay; stay: TripItem | null }) {
-  const { state, start } = useHere();
-  const [reachedId, setReachedId] = useReachedItem(tripId, day.date);
-  const [showAll, setShowAll] = useState(false);
-  const picked = state.status === "on" ? pickNowNext(day.items, state.here, reachedId, stay) : null;
-
-  useEffect(() => {
-    if (picked && picked.reachedId !== reachedId) setReachedId(picked.reachedId);
-  }, [picked, reachedId, setReachedId]);
-
+function NowNext({
+  day,
+  here,
+  onStart,
+  picked,
+}: {
+  day: HomeDay;
+  here: HereState;
+  onStart: () => void;
+  picked: NowNextResult | null;
+}) {
   if (day.items.length === 0) return <EmptyDay />;
 
   if (!picked) {
     return (
       <>
-        {state.status === "off" && (
-          <Button variant="secondary" size="sm" icon={LocateFixed} onClick={start} className="mt-3">
+        {here.status === "off" && (
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={LocateFixed}
+            onClick={onStart}
+            className="mt-3"
+          >
             내 위치로 지금 일정 보기
           </Button>
         )}
-        {state.status === "locating" && (
+        {here.status === "locating" && (
           <p role="status" className="mt-3 flex items-center gap-1.5 text-label text-ink-3">
             <LoaderCircle size={16} aria-hidden className="animate-spin" />
             현재 위치를 확인하는 중이에요
           </p>
         )}
-        {state.status === "denied" && (
+        {here.status === "denied" && (
           <p className="mt-3 text-label text-ink-3">
             위치 권한이 꺼져 있어 오늘 일정 전체를 보여 드려요. 브라우저 설정에서 위치를 허용하면
             지금 일정과 다음 일정을 골라 드려요.
           </p>
         )}
-        {state.status === "unavailable" && (
+        {here.status === "unavailable" && (
           <p className="mt-3 text-label text-ink-3">
             현재 위치를 알 수 없어 오늘 일정 전체를 보여 드려요.
           </p>
@@ -290,28 +349,70 @@ function NowNext({ tripId, day, stay }: { tripId: string; day: HomeDay; stay: Tr
         ) : (
           <p className="text-label text-ink-3">오늘 남은 일정이 없어요.</p>
         )}
-        {state.status === "on" && state.accuracy > NEAR_METERS && (
+        {here.status === "on" && here.accuracy > NEAR_METERS && (
           <p className="text-caption text-ink-3">
-            위치 오차가 커서(약 {Math.round(state.accuracy)}m) 정확하지 않을 수 있어요.
+            위치 오차가 커서(약 {Math.round(here.accuracy)}m) 정확하지 않을 수 있어요.
           </p>
         )}
       </div>
+      <ShowTodayToggle day={day} highlight={current?.id ?? null} />
+    </>
+  );
+}
+
+/** '오늘 일정 모두 보기' 펼치기 (자동으로 고른 화면이 틀렸을 때 바로 확인) */
+function ShowTodayToggle({ day, highlight }: { day: HomeDay; highlight: string | null }) {
+  const [open, setOpen] = useState(false);
+  if (day.items.length === 0) return null;
+  return (
+    <>
       <button
         type="button"
-        aria-expanded={showAll}
-        onClick={() => setShowAll((v) => !v)}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
         className="-mx-2 mt-2 flex items-center gap-1 rounded-sm px-2 py-1.5 text-label font-semibold text-ink-3 transition-colors duration-150 hover:bg-subtle hover:text-ink-2"
       >
         <ChevronDown
           size={16}
           aria-hidden
-          className={cn("transition-transform duration-150", showAll && "rotate-180")}
+          className={cn("transition-transform duration-150", open && "rotate-180")}
         />
         오늘 일정 모두 보기
         <span className="tabular font-normal">({day.items.length})</span>
       </button>
-      {showAll && <DayList day={day} highlight={current?.id ?? null} />}
+      {open && <DayList day={day} highlight={highlight} />}
     </>
+  );
+}
+
+/** 오늘 마무리: 오늘 묵는 곳으로 가는 길찾기 (현위치 → 숙소)를 크게 */
+function GoToStayCard({ stay }: { stay: TripItem }) {
+  const directions = directionsHref(stay);
+  return (
+    <div className="mt-3 rounded-lg border border-line px-4 py-3">
+      <div className="flex items-center gap-3">
+        <BedDouble size={20} aria-hidden className="shrink-0 text-ink-3" />
+        <div className="min-w-0 flex-1">
+          <p className="text-caption text-ink-3">오늘 묵는 곳</p>
+          <p className="text-body font-semibold text-ink">{stay.placeName ?? stay.title}</p>
+        </div>
+        {!directions && <PlaceLinks item={stay} />}
+      </div>
+      {directions && (
+        <a
+          href={directions}
+          target="_blank"
+          rel="noreferrer"
+          className={cn(buttonClass({ size: "md", block: true }), "mt-3")}
+        >
+          <Navigation size={18} aria-hidden />
+          숙소로 길찾기
+          <span className="sr-only">
+            : 현위치에서 {stay.placeName ?? stay.title}까지 대중교통 (구글 지도, 새 창)
+          </span>
+        </a>
+      )}
+    </div>
   );
 }
 
@@ -610,10 +711,6 @@ function HomeSkeleton() {
 }
 
 /* ── 형식 ────────────────────────────────────────────────────────── */
-
-function shiftDate(date: string, days: number): string {
-  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-}
 
 /** -480 → "한국보다 8시간 느림", 30 → "한국보다 30분 빠름" */
 function diffText(minutes: number): string {

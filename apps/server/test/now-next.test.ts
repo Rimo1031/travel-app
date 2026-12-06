@@ -1,4 +1,4 @@
-import { distanceMeters, NEAR_METERS, pickNowNext, type TripItem } from "@travel/shared";
+import { distanceMeters, isDayDone, NEAR_METERS, pickNowNext, type TripItem } from "@travel/shared";
 import { describe, expect, test } from "vitest";
 
 // 고베 하루 일정 (숙소는 목록 끝). 위도 0.001° ≈ 111m
@@ -112,6 +112,20 @@ describe("현재 위치로 진행 중·다음 일정 고르기", () => {
       leftFrom: null,
       reached: "호텔",
     });
+  });
+
+  test("하루를 다 돌았는지: 마지막 장소를 떠났거나 숙소에 있을 때만", () => {
+    const noHotel = [shrine, kitano, harbor];
+    // 마지막 장소에 아직 있으면 진행 중
+    expect(isDayDone(pickNowNext(noHotel, at(harbor), kitano.id))).toBe(false);
+    // 마지막 장소를 떠나 이동 중
+    expect(isDayDone(pickNowNext(noHotel, at(harbor, -2000), harbor.id))).toBe(true);
+    // 숙소가 마지막 일정이고 숙소에 도착
+    expect(isDayDone(pickNowNext(day, at(hotel), harbor.id))).toBe(true);
+    // 메리켄 파크를 떠났지만 숙소(마지막 일정)가 남았다
+    expect(isDayDone(pickNowNext(day, at(harbor, -2000), harbor.id))).toBe(false);
+    // 아침에 숙소: 아직 시작 전
+    expect(isDayDone(pickNowNext(day, at(hotel), null))).toBe(false);
   });
 
   test("들른 일정이 목록에서 사라졌으면 처음부터 본다", () => {
