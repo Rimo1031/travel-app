@@ -93,9 +93,6 @@ function useFamilyMembers(): FamilyMember[] {
   return family.data?.members ?? [];
 }
 
-type Filter = "all" | "mine" | "shared";
-const filterLabels: Record<Filter, string> = { all: "전체", mine: "내 것", shared: "공용" };
-
 type ImportNotice = { tone: "success" | "info"; text: string };
 
 /** 초기화할 출처와 문장에 넣을 이름 ("가족 기본 목록으로") */
@@ -115,7 +112,8 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
   const template = usePackingTemplate();
   const members = useFamilyMembers();
   const me = members.find((m) => m.isMe);
-  const [filter, setFilter] = useState<Filter>("all");
+  // 내 준비물만 보기 (기본 켬): 챙길 사람이 공용이거나 나인 것만
+  const [mineOnly, setMineOnly] = useState(true);
   const [editing, setEditing] = useState<PackingItem | null>(null);
   // 지난 여행 고르기 시트: add = 덧붙이기(빈 목록), reset = 초기화
   const [pickingTrip, setPickingTrip] = useState<"add" | "reset" | null>(null);
@@ -258,13 +256,12 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
   // 돌아올 때는 '할 일'을 빼고 물건만
   const inLeg = leg === "return" ? all.filter(packingOnReturn) : all;
   const checked = inLeg.filter((i) => checkedIn(i, leg)).length;
-  const shown = inLeg.filter((i) =>
-    filter === "all"
-      ? true
-      : filter === "mine"
-        ? i.assigneeId === me?.userId
-        : i.assigneeId === null,
-  );
+  // 가족이 혼자면 모두 내 것이라 거르지 않는다
+  const filtering = mineOnly && members.length > 1;
+  const shown = filtering
+    ? inLeg.filter((i) => i.assigneeId === null || i.assigneeId === me?.userId)
+    : inLeg;
+  const hidden = inLeg.length - shown.length;
   const memberOf = (id: string | null) => (id ? members.find((m) => m.userId === id) : undefined);
   const templateCount = template.data?.length ?? 0;
 
@@ -446,35 +443,12 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
         <>
           <PackingProgress
             label={leg === "out" ? "준비 완료" : "다시 챙긴 짐"}
-            checked={checked}
-            total={inLeg.length}
+            checked={shown.filter((i) => checkedIn(i, leg)).length}
+            total={shown.length}
           />
 
           {members.length > 1 && (
-            <div
-              role="radiogroup"
-              aria-label="누구 것을 볼까요"
-              className="mt-4 flex w-full gap-1 rounded-md bg-subtle p-1 sm:w-72"
-            >
-              {(Object.keys(filterLabels) as Filter[]).map((f) => (
-                <label
-                  key={f}
-                  className={cn(
-                    "inline-flex h-9 flex-1 items-center justify-center rounded-sm text-label font-semibold transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary",
-                    filter === f ? "bg-bg text-ink shadow-raised" : "text-ink-3 hover:text-ink",
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="packing-filter"
-                    className="sr-only"
-                    checked={filter === f}
-                    onChange={() => setFilter(f)}
-                  />
-                  {filterLabels[f]}
-                </label>
-              ))}
-            </div>
+            <MineOnlySwitch checked={mineOnly} onChange={setMineOnly} hidden={hidden} />
           )}
 
           {checkFailed && (
@@ -489,9 +463,8 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
             </p>
           ) : shown.length === 0 ? (
             <p className="mt-6 rounded-md bg-subtle px-4 py-3 text-label text-ink-2">
-              {filter === "mine"
-                ? "나에게 맡겨진 준비물이 없어요. 준비물을 눌러 챙길 사람을 정할 수 있어요."
-                : "모든 준비물에 챙길 사람이 정해져 있어요."}
+              공용이거나 내가 챙길 준비물이 없어요. 다른 가족의 준비물은 '내 준비물만 보기'를 끄면
+              보여요.
             </p>
           ) : (
             packingCategories.map((c) => {
@@ -533,9 +506,7 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
         </>
       )}
 
-      {!packing.isError && (
-        <QuickAdd tripId={trip.id} assigneeId={filter === "mine" ? (me?.userId ?? null) : null} />
-      )}
+      {!packing.isError && <QuickAdd tripId={trip.id} />}
 
       <PackingItemSheet
         tripId={trip.id}
@@ -700,6 +671,54 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
   );
 }
 
+/** 내 준비물만 보기 스위치 (공용 + 내가 챙길 것). 켜져 있으면 숨긴 개수를 알려 준다 */
+function MineOnlySwitch({
+  checked,
+  onChange,
+  hidden,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  hidden: number;
+}) {
+  return (
+    <label className="mt-4 flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-md px-1 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary">
+      <span className="min-w-0">
+        <span className="block text-label font-semibold text-ink">내 준비물만 보기</span>
+        <span className="block text-caption text-ink-3">
+          {checked
+            ? hidden > 0
+              ? `공용과 내가 챙길 것만 보여요 · 다른 가족 것 ${hidden}개 숨김`
+              : "공용과 내가 챙길 것만 보여요"
+            : "가족 모두의 준비물을 보여요"}
+        </span>
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        aria-checked={checked}
+        className="sr-only"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span
+        aria-hidden
+        className={cn(
+          "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-150",
+          checked ? "bg-primary" : "bg-line-control",
+        )}
+      >
+        <span
+          className={cn(
+            "absolute left-0.5 size-6 rounded-full bg-white shadow-raised transition-transform duration-150",
+            checked && "translate-x-5",
+          )}
+        />
+      </span>
+    </label>
+  );
+}
+
 function PackingProgress({
   label,
   checked,
@@ -808,8 +827,8 @@ function PackingRow({
   );
 }
 
-/** 목록 아래 빠른 추가: 이름 + 분류, 수량은 1 (고치려면 항목을 눌러 시트에서) */
-function QuickAdd({ tripId, assigneeId }: { tripId: string; assigneeId: string | null }) {
+/** 목록 아래 빠른 추가: 이름 + 분류, 수량 1·공용 (고치려면 항목을 눌러 시트에서) */
+function QuickAdd({ tripId }: { tripId: string }) {
   const queryClient = useQueryClient();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -833,7 +852,7 @@ function QuickAdd({ tripId, assigneeId }: { tripId: string; assigneeId: string |
     e.preventDefault();
     const t = title.trim();
     if (!t) return;
-    add.mutate({ title: t, category: fromCategoryValue(category), assigneeId });
+    add.mutate({ title: t, category: fromCategoryValue(category) });
   }
 
   return (
