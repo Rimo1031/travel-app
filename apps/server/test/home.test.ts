@@ -97,6 +97,28 @@ describe("여행 중: 현지 시각으로 맨 위가 바뀐다", () => {
     expect(home).toMatchObject({ state: "in_trip", focus: "today", day: { dayIndex: 4 } });
   });
 
+  test("오늘 쓴 돈: 여행지 날짜 기준 원화 합계와 건수", async () => {
+    const scope = await makeScope();
+    await seedJeju(scope);
+    const trip = await prisma.trip.findFirstOrThrow({ where: { familyId: scope.familyId } });
+    const base = {
+      tripId: trip.id,
+      currency: "KRW",
+      fxRate: 1,
+      title: "x",
+      payment: "cash" as const,
+    };
+    await prisma.expense.createMany({
+      data: [
+        { ...base, date: new Date("2027-03-02"), amount: 12000, krwAmount: 12000 },
+        { ...base, date: new Date("2027-03-02"), amount: 3000, krwAmount: 3000 },
+        { ...base, date: new Date("2027-03-01"), amount: 50000, krwAmount: 50000 },
+      ],
+    });
+    const home = await getHome(scope, kst("2027-03-02T12:00:00"));
+    expect(home.state === "in_trip" && home.spentToday).toEqual({ krw: 15000, count: 2 });
+  });
+
   test("오늘 숙소가 없으면 그 전 가장 가까운 숙소", async () => {
     const scope = await makeScope();
     await seedJeju(scope);

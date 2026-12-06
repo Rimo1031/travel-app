@@ -50,6 +50,7 @@ async function inTrip(
     focus,
     day: await loadDay(trip, dayDate),
     stay: await stayFor(trip, local.date),
+    spentToday: await spentOn(trip, local.date),
   };
 }
 
@@ -82,6 +83,16 @@ async function loadDay(trip: Trip, date: string): Promise<HomeDay> {
     orderBy: [{ position: "asc" }, { createdAt: "asc" }],
   });
   return { date, dayIndex: daysBetween(trip.startDate, date) + 1, items: rows.map(toTripItem) };
+}
+
+/** 그날 쓴 돈 (원화 합계·건수) */
+async function spentOn(trip: Trip, date: string) {
+  const r = await prisma.expense.aggregate({
+    where: { tripId: trip.id, date: toDbDate(date) },
+    _sum: { krwAmount: true },
+    _count: true,
+  });
+  return { krw: r._sum.krwAmount ?? 0, count: r._count };
 }
 
 /** 그날의 숙소, 없으면 그 전 날들 중 가장 가까운 숙소 */

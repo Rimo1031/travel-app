@@ -285,6 +285,8 @@ export const homeViewSchema = z.discriminatedUnion("state", [
     day: homeDaySchema,
     /** 오늘 묵는 곳: 오늘의 숙소 일정, 없으면 그 전 가장 가까운 날의 숙소 */
     stay: tripItemSchema.nullable(),
+    /** 오늘(여행지 날짜) 쓴 돈: 원화 합계와 건수 */
+    spentToday: z.object({ krw: z.int().min(0), count: z.int().min(0) }),
   }),
 ]);
 export type HomeView = z.infer<typeof homeViewSchema>;

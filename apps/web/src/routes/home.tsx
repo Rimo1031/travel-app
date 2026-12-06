@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import {
+  formatMoney,
   type HomeDay,
   type HomeView,
   homeViewSchema,
@@ -25,6 +26,7 @@ import {
   Navigation,
   Plus,
   Sun,
+  WalletCards,
 } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { ApiError, apiGet } from "../api.ts";
@@ -110,7 +112,7 @@ const focusTitle = {
 } as const;
 
 function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> }) {
-  const { trip, day, focus, stay, clock, dayCount } = view;
+  const { trip, day, focus, stay, clock, dayCount, spentToday } = view;
   const todayIndex = focus === "tomorrow_preview" ? day.dayIndex - 1 : day.dayIndex;
   const todayDate = focus === "tomorrow_preview" ? shiftDate(day.date, -1) : day.date;
   const weather = useTripWeather(trip.id);
@@ -172,8 +174,28 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
       </div>
 
       <Link
-        to={`/trips/${trip.id}`}
+        to={`/trips/${trip.id}/expenses/day/${todayIndex}`}
         className="-mx-2 mt-3 flex items-center justify-between rounded-md px-2 py-2.5 text-label font-semibold text-ink-2 transition-colors duration-150 hover:bg-subtle hover:text-ink"
+      >
+        <span className="flex items-center gap-2">
+          <WalletCards size={18} aria-hidden className="text-ink-3" />
+          오늘 쓴 돈
+        </span>
+        <span className="tabular flex items-center gap-1 text-ink">
+          {spentToday.count > 0 ? (
+            <>
+              {formatMoney(spentToday.krw, "KRW")}
+              <span className="font-normal text-ink-3">· {spentToday.count}건</span>
+            </>
+          ) : (
+            <span className="font-normal text-ink-3">기록하기</span>
+          )}
+          <ChevronRight size={18} aria-hidden className="text-ink-3" />
+        </span>
+      </Link>
+      <Link
+        to={`/trips/${trip.id}`}
+        className="-mx-2 flex items-center justify-between rounded-md px-2 py-2.5 text-label font-semibold text-ink-2 transition-colors duration-150 hover:bg-subtle hover:text-ink"
       >
         <span className="flex items-center gap-2">
           <CalendarDays size={18} aria-hidden className="text-ink-3" />
