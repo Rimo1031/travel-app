@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { currencySchema, MAX_MINOR } from "./money.ts";
-import { tripIdSchema } from "./trip.ts";
+import { type ItemCategory, tripIdSchema } from "./trip.ts";
 
 /* 여행 경비 (docs/expenses.md). 금액은 통화의 최소 단위 정수, 원화 금액은 원 단위 정수. */
 
@@ -17,6 +17,18 @@ export const expenseCategorySchema = z.enum([
 export type ExpenseCategory = z.infer<typeof expenseCategorySchema>;
 /** 준비 경비에서만 고르는 분류 (여행 중 기록에는 보이지 않는다) */
 export const prepOnlyCategories: ExpenseCategory[] = ["flight", "insurance", "telecom"];
+
+/** 일정 항목에서 경비를 기록할 때 미리 고를 경비 분류 (카페는 식비, 체험은 관광·입장) */
+export function expenseCategoryOfItem(category: ItemCategory | null): ExpenseCategory | null {
+  switch (category) {
+    case "cafe":
+      return "meal";
+    case "activity":
+      return "sight";
+    default:
+      return category;
+  }
+}
 
 export const paymentMethodSchema = z.enum(["cash", "card"]);
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>;

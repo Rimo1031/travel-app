@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  daySummarySchema,
   formatMoney,
   type HomeDay,
   type HomeView,
@@ -34,7 +33,6 @@ import {
   type LucideIcon,
   Navigation,
   Plus,
-  Sparkles,
   Sun,
   WalletCards,
 } from "lucide-react";
@@ -43,6 +41,7 @@ import { Link, Navigate, useNavigate } from "react-router";
 import { ApiError, apiGet, apiSend } from "../api.ts";
 import { Button, buttonClass } from "../ui/button.tsx";
 import { cn } from "../ui/cn.ts";
+import { DaySummaryCard, hasSummaryItems } from "../ui/day-summary.tsx";
 import { Badge, EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
 import { type HereState, useHere } from "../ui/geolocation.ts";
 import {
@@ -483,51 +482,6 @@ function DayList({ day, highlight = null }: { day: HomeDay; highlight?: string |
   );
 }
 
-/**
- * 하루 일정의 AI 요약 (GET /api/trips/:id/days/:date/summary). 처음엔 만드는 데 몇 초 걸릴 수 있다.
- * 요약이 없거나 실패하면 아무것도 그리지 않는다.
- */
-function DaySummaryCard({
-  tripId,
-  date,
-  loadingText = "AI가 오늘 일정을 요약하는 중이에요",
-}: {
-  tripId: string;
-  date: string;
-  loadingText?: string;
-}) {
-  const q = useQuery({
-    queryKey: ["day-summary", tripId, date],
-    queryFn: () => apiGet(`/api/trips/${tripId}/days/${date}/summary`, daySummarySchema),
-    // 서버가 일정이 바뀌었는지 보고 다시 만든다: 다시 열 때 확인해도 바뀌지 않았으면 바로 온다
-    staleTime: 60_000,
-    retry: false,
-  });
-  if (q.isPending) {
-    return (
-      <div role="status" className="mt-3 rounded-md bg-ai-soft px-4 py-3">
-        <p className="flex items-center gap-1.5 text-caption font-semibold text-ai">
-          <Sparkles size={14} aria-hidden />
-          {loadingText}
-        </p>
-        <Skeleton className="mt-2 h-4 w-full" />
-        <Skeleton className="mt-1.5 h-4 w-2/3" />
-      </div>
-    );
-  }
-  const summary = q.data?.summary;
-  if (!summary) return null;
-  return (
-    <div className="mt-3 rounded-md bg-ai-soft px-4 py-3">
-      <p className="flex items-center gap-1.5 text-caption font-semibold text-ai">
-        <Sparkles size={14} aria-hidden />
-        AI 요약
-      </p>
-      <p className="mt-1 text-body text-pretty text-ink">{summary}</p>
-    </div>
-  );
-}
-
 /** 미리보기: 일정 수와 순서대로 이어 쓴 제목. */
 function DayPreview({ day }: { day: HomeDay }) {
   if (day.items.length === 0) return <EmptyDay />;
@@ -647,7 +601,7 @@ function DayPreviewSection({
         label={`${dayWord} 여행지 날씨`}
       />
       {/* 요약은 관광 일정으로만 만든다 (서버의 day-summaries) */}
-      {day.items.some((i) => i.category === "sight") && (
+      {hasSummaryItems(day.items) && (
         <DaySummaryCard
           tripId={tripId}
           date={day.date}

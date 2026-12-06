@@ -107,12 +107,21 @@ describe("Google Places 클라이언트", () => {
   test.each([
     [["lodging", "hotel"], "stay"],
     [["restaurant", "food", "point_of_interest"], "meal"],
-    [["cafe"], "meal"],
+    [["cafe", "coffee_shop", "food", "store"], "cafe"],
+    [["bakery", "food"], "cafe"],
+    [["cafe", "italian_restaurant", "food"], "meal"],
+    [["wine_bar", "food"], "meal"],
+    [["barber_shop"], null],
     [["airport"], "transport"],
     [["train_station", "transit_station"], "transport"],
     [["museum", "tourist_attraction"], "sight"],
+    [["theme_park", "amusement_park", "tourist_attraction"], "activity"],
+    [["public_bath", "spa"], "activity"],
+    [["market", "tourist_attraction"], "shopping"],
+    [["shopping_mall", "point_of_interest"], "shopping"],
+    [["clothing_store", "store"], "shopping"],
     [["hotel", "restaurant"], "stay"],
-    [["store"], null],
+    [["establishment"], null],
   ] as const)("장소 유형 %j → 분류 %s", (types, category) => {
     expect(categoryFromTypes([...types])).toBe(category);
   });

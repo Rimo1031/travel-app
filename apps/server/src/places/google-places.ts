@@ -139,7 +139,9 @@ export function mapsUrl(name: string, placeId: string): string {
 }
 
 /**
- * 구글 장소 유형 → 일정 분류. 앞의 규칙이 먼저 (숙소 > 이동 > 식사 > 관광). 모르면 null(기타).
+ * 구글 장소 유형 → 일정 분류. 앞의 규칙이 먼저 (숙소 > 이동 > 식사 > 카페 > 체험 > 쇼핑 > 관광). 모르면 null(기타).
+ * 식당 유형이 있으면 카페 유형이 함께 있어도 식사, 관광 명소이면서 시장·테마파크인 곳은 쇼핑·체험으로 본다.
+ * 유형 일부(bar, pub 등)가 다른 유형(barber_shop, public_bath)에 들어 있으므로 단어 단위로 맞춘다.
  * https://developers.google.com/maps/documentation/places/web-service/place-types
  */
 export function categoryFromTypes(types: string[]): ItemCategory | null {
@@ -158,13 +160,32 @@ export function categoryFromTypes(types: string[]): ItemCategory | null {
     return "transport";
   if (
     has(
-      /(restaurant|cafe|coffee_shop|bakery|bar|food|meal_takeaway|meal_delivery|diner|dessert_shop|ice_cream_shop|tea_house|pub|food_court|brunch|steak_house|ramen|sushi)/,
+      /restaurant|(^|_)(bar|pub|diner|food_court|meal_takeaway|meal_delivery|brunch|steak_house|ramen|sushi|izakaya|bistro)($|_)/,
     )
   )
     return "meal";
   if (
     has(
-      /^(tourist_attraction|museum|park|national_park|amusement_park|aquarium|zoo|art_gallery|beach|church|hindu_temple|mosque|synagogue|historical_landmark|monument|cultural_landmark|plaza|garden|botanical_garden|hiking_area|observation_deck|scenic_spot|water_park|theme_park|castle|landmark|natural_feature|point_of_interest)$/,
+      /^(cafe|coffee_shop|coffee_stand|coffee_roastery|cat_cafe|dog_cafe|tea_house|bakery|dessert_shop|ice_cream_shop|juice_shop|donut_shop|bagel_shop|cake_shop|pastry_shop|confectionery|chocolate_shop|chocolate_factory)$/,
+    )
+  )
+    return "cafe";
+  if (has(/^food$/)) return "meal";
+  if (
+    has(
+      /^(amusement_park|theme_park|water_park|amusement_center|adventure_sports_center|go_karting_venue|paintball_center|video_arcade|bowling_alley|karaoke|escape_room|ski_resort|ice_skating_rink|swimming_pool|golf_course|spa|sauna|public_bath|massage|wellness_center|movie_theater|performing_arts_theater|concert_hall|opera_house|philharmonic_hall|amphitheatre|comedy_club|casino|night_club|stadium|arena|event_venue|cycling_park|skateboard_park|fishing_pond|wildlife_park|planetarium|cultural_center)$/,
+    )
+  )
+    return "activity";
+  if (
+    has(
+      /^(store|shopping_mall|department_store|market|supermarket|hypermarket|flea_market|farmers_market|outlet_mall|gift_shop|discount_store|warehouse_store)$|_store$/,
+    )
+  )
+    return "shopping";
+  if (
+    has(
+      /^(tourist_attraction|museum|park|national_park|aquarium|zoo|art_gallery|beach|church|hindu_temple|buddhist_temple|shinto_shrine|mosque|synagogue|historical_landmark|historical_place|monument|cultural_landmark|plaza|garden|botanical_garden|hiking_area|observation_deck|scenic_spot|castle|landmark|natural_feature|point_of_interest)$/,
     )
   )
     return "sight";
