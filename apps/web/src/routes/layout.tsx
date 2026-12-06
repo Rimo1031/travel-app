@@ -12,7 +12,7 @@ import { Dialog } from "../ui/dialog.tsx";
 
 const nav = [
   { to: "/", label: "홈", Icon: House, end: true },
-  { to: "/trips", label: "일정", Icon: CalendarDays, end: false },
+  { to: "/trips", label: "여행", Icon: CalendarDays, end: false },
   { to: "/chat", label: "AI 비서", Icon: MessageCircle, end: false },
 ];
 
