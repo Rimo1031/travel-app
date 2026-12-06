@@ -259,12 +259,12 @@ model Expense {
 }
 
 enum PackingCategory {
-  documents // 서류: 여권·신분증·예약 확인서
+  todo // 할 일: 예약·확인처럼 떠나기 전에 해 둘 일
+  essentials // 필수품
   clothing // 의류
-  toiletries // 세면
+  toiletries // 위생용품
   electronics // 전자기기
-  medicine // 약
-  kids // 아이
+  extras // 있으면 좋은 것
 
   @@map("packing_category")
 }

@@ -449,15 +449,15 @@ export function PackingView({ trip }: { trip: Trip }) {
 function PackingProgress({ checked, total }: { checked: number; total: number }) {
   const ratio = total === 0 ? 0 : checked / total;
   return (
-    <section aria-label="챙긴 준비물" className="rounded-lg bg-subtle px-5 py-4">
-      <p className="text-label font-semibold text-ink-2">챙긴 준비물</p>
+    <section aria-label="준비 완료" className="rounded-lg bg-subtle px-5 py-4">
+      <p className="text-label font-semibold text-ink-2">준비 완료</p>
       <p className="tabular mt-1 text-headline font-bold text-ink">
         {checked}
         <span className="text-title font-semibold text-ink-3"> / {total}</span>
       </p>
       <div
         role="progressbar"
-        aria-label="챙긴 비율"
+        aria-label="준비한 비율"
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={checked}
@@ -497,7 +497,7 @@ function PackingRow({
           className="sr-only"
           checked={checked}
           onChange={(e) => onToggle(e.target.checked)}
-          aria-label={`${item.title}${item.quantity > 1 ? ` ${item.quantity}개` : ""} 챙김`}
+          aria-label={`${item.title}${item.quantity > 1 ? ` ${item.quantity}개` : ""} ${item.category === "todo" ? "완료" : "챙김"}`}
         />
         <span
           aria-hidden

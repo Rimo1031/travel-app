@@ -8,23 +8,23 @@ export const MAX_PACKING_ITEMS = 200;
 export const MAX_PACKING_QUANTITY = 99;
 
 export const packingCategorySchema = z.enum([
-  "documents",
+  "todo",
+  "essentials",
   "clothing",
   "toiletries",
   "electronics",
-  "medicine",
-  "kids",
+  "extras",
 ]);
 export type PackingCategory = z.infer<typeof packingCategorySchema>;
 
-/** 화면에 보이는 분류 순서와 이름 (null = 기타, 맨 끝) */
+/** 화면에 보이는 분류 순서와 이름 (null = 기타, 맨 끝). '할 일'은 물건이 아니라 떠나기 전에 해 둘 일 */
 export const packingCategoryLabels: Record<PackingCategory, string> = {
-  documents: "서류",
+  todo: "할 일",
+  essentials: "필수품",
   clothing: "의류",
-  toiletries: "세면",
+  toiletries: "위생용품",
   electronics: "전자기기",
-  medicine: "약",
-  kids: "아이",
+  extras: "있으면 좋은 것",
 };
 
 const title = z.string().trim().min(1).max(100);
@@ -85,32 +85,44 @@ export const packingOrderSchema = z.object({
 });
 
 /**
- * 앱에 들어 있는 추천 준비물. 가족 기본 목록이 비었을 때 시작점으로 쓴다 (가족 화면에서 더하기,
- * 여행 준비물로 바로 가져오기). 여행마다 다른 것(아이 용품, 옷 수량)은 넣지 않는다.
+ * 앱에 들어 있는 추천 준비물 (분류 순서대로, 수량 1). 가족 기본 목록이 비었을 때 시작점으로 쓴다
+ * (가족 화면에서 채우기, 여행 준비물로 바로 가져오기).
  */
 export const recommendedPacking: ReadonlyArray<{
   title: string;
   category: PackingCategory | null;
 }> = [
-  { title: "여권", category: "documents" },
-  { title: "신분증", category: "documents" },
-  { title: "항공권·숙소 예약 확인", category: "documents" },
-  { title: "카드·현금", category: "documents" },
-  { title: "갈아입을 옷", category: "clothing" },
-  { title: "속옷·양말", category: "clothing" },
+  { title: "항공권 예약", category: "todo" },
+  { title: "숙소 예약", category: "todo" },
+  { title: "여권 남은 기간 확인", category: "todo" },
+  { title: "비자 확인", category: "todo" },
+  { title: "여행자 보험 가입", category: "todo" },
+  { title: "eSIM/로밍 준비", category: "todo" },
+  { title: "환전", category: "todo" },
+  { title: "여권", category: "essentials" },
+  { title: "바우처", category: "essentials" },
+  { title: "트래블카드", category: "essentials" },
+  { title: "현금", category: "essentials" },
+  { title: "보조배터리", category: "essentials" },
+  { title: "돼지코", category: "essentials" },
+  { title: "상비약", category: "essentials" },
+  { title: "속옷/양말", category: "clothing" },
   { title: "잠옷", category: "clothing" },
   { title: "겉옷", category: "clothing" },
-  { title: "칫솔·치약", category: "toiletries" },
-  { title: "세안용품", category: "toiletries" },
+  { title: "신발", category: "clothing" },
+  { title: "모자", category: "clothing" },
+  { title: "세면도구", category: "toiletries" },
+  { title: "칫솔/치약", category: "toiletries" },
+  { title: "화장품", category: "toiletries" },
   { title: "선크림", category: "toiletries" },
-  { title: "휴대폰 충전기", category: "electronics" },
-  { title: "보조배터리", category: "electronics" },
-  { title: "멀티 어댑터", category: "electronics" },
-  { title: "상비약 (해열·소화·지사제)", category: "medicine" },
-  { title: "밴드", category: "medicine" },
-  { title: "우산", category: null },
-  { title: "물티슈", category: null },
-  { title: "지퍼백·비닐봉지", category: null },
+  { title: "물티슈", category: "toiletries" },
+  { title: "손 소독제", category: "toiletries" },
+  { title: "이어폰", category: "electronics" },
+  { title: "충전기", category: "electronics" },
+  { title: "지퍼백", category: "extras" },
+  { title: "우산", category: "extras" },
+  { title: "장바구니", category: "extras" },
+  { title: "펜/수첩", category: "extras" },
 ];
 
 /** 가져오기: 가족 기본 목록, 앱의 추천 목록, 또는 같은 가족의 다른 여행에서 */

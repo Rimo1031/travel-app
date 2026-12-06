@@ -53,12 +53,12 @@ async function setup() {
 describe("준비물 API", () => {
   test("추가: 수량은 기본 1, 1–99만, 목록 끝에 붙는다", async () => {
     const { add, list } = await setup();
-    const a = await add({ title: " 여권 ", category: "documents" });
+    const a = await add({ title: " 여권 ", category: "essentials" });
     expect(a.statusCode).toBe(201);
     expect(a.json()).toMatchObject({
       title: "여권",
       quantity: 1,
-      category: "documents",
+      category: "essentials",
       memo: null,
       assigneeId: null,
       checkedAt: null,
@@ -210,12 +210,12 @@ describe("준비물 API", () => {
         payload: { items },
       });
     const r = await put([
-      { title: "여권", category: "documents" },
+      { title: "여권", category: "essentials" },
       { title: "양말", quantity: 4 },
     ]);
     expect(r.statusCode).toBe(200);
     expect(r.json().items).toMatchObject([
-      { title: "여권", quantity: 1, category: "documents", position: 0 },
+      { title: "여권", quantity: 1, category: "essentials", position: 0 },
       { title: "양말", quantity: 4, category: null, position: 1 },
     ]);
     expect((await put([{ title: "여권" }, { title: " 여권" }])).statusCode).toBe(400);
@@ -232,7 +232,7 @@ describe("준비물 API", () => {
       headers: kim.h,
       payload: {
         items: [
-          { title: "Passport", category: "documents" },
+          { title: "Passport", category: "essentials" },
           { title: "양말", quantity: 4, category: "clothing", memo: "두꺼운 것" },
         ],
       },
@@ -312,7 +312,10 @@ describe("준비물 API", () => {
     expect(items).toHaveLength(recommendedPacking.length);
     expect(items.slice(1).every((i: { quantity: number }) => i.quantity === 1)).toBe(true);
     expect(items.find((i: { title: string }) => i.title === "보조배터리")).toMatchObject({
-      category: "electronics",
+      category: "essentials",
+    });
+    expect(items.find((i: { title: string }) => i.title === "환전")).toMatchObject({
+      category: "todo",
     });
   });
 

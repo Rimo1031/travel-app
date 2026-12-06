@@ -5,28 +5,28 @@ import {
   packingCategorySchema,
 } from "@travel/shared";
 import {
-  Baby,
-  FileText,
+  Lightbulb,
+  ListTodo,
   type LucideIcon,
   Minus,
   Package,
-  Pill,
   Plug,
   Plus,
   Shirt,
   ShowerHead,
+  Star,
 } from "lucide-react";
 import { IconButton } from "./button.tsx";
 
 /* 준비물 화면들이 함께 쓰는 분류 아이콘·수량 입력 (docs/packing.md) */
 
 const icons: Record<PackingCategory, LucideIcon> = {
-  documents: FileText,
+  todo: ListTodo,
+  essentials: Star,
   clothing: Shirt,
   toiletries: ShowerHead,
   electronics: Plug,
-  medicine: Pill,
-  kids: Baby,
+  extras: Lightbulb,
 };
 
 /** 화면에 보이는 분류 순서. null(기타)은 맨 끝 */
