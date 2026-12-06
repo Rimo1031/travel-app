@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-05T11:39:51+00:00",
-  "title": "Design System: 가족 여행",
+  "generatedAt": "2026-12-06T12:01:38+00:00",
+  "title": "Design System: Tripin",
   "extensions": {
     "colorMeta": {
       "primary": {
@@ -336,19 +336,19 @@
       {
         "name": "raised",
         "value": "0 1px 2px rgb(25 31 40 / 0.04), 0 2px 8px rgb(25 31 40 / 0.06)",
-        "purpose": "대화 위에 얹히는 카드(변경 내역)."
+        "purpose": "바탕 위에 살짝 떠 있는 요소. segmented(일정 | 경비, 숙소 추가 탭)의 고른 칸, 지도 핀."
       },
       {
         "name": "overlay",
         "value": "0 4px 12px rgb(25 31 40 / 0.08), 0 16px 40px rgb(25 31 40 / 0.12)",
-        "purpose": "팝오버, 바텀시트용. 아직 이를 쓰는 컴포넌트는 없다."
+        "purpose": "화면 위 레이어. Menu·SelectMenu 팝업, 장소 검색 결과, Sheet·Dialog, 끌고 있는 일정 행."
       }
     ],
     "motion": [
       {
         "name": "ease-out-expo",
         "value": "cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "버튼 배경·변형 전환(150ms)."
+        "purpose": "등장·상태 전환 공통 이징."
       },
       {
         "name": "duration-state",
@@ -361,14 +361,29 @@
         "purpose": "버튼 눌림."
       },
       {
+        "name": "enter",
+        "value": "260ms ease-out-expo, translateY(6px) + fade",
+        "purpose": "새로 나타난 내용(바뀐 날짜의 목록)이 제자리로 올라앉는다."
+      },
+      {
+        "name": "sheet",
+        "value": "280ms ease-out-expo, 24px (모바일 아래에서, md 이상 오른쪽에서)",
+        "purpose": "Sheet 등장. 가운데 Dialog는 scale(0.97)에서."
+      },
+      {
+        "name": "menu",
+        "value": "160ms ease-out-expo, translateY(-4px) scale(0.98), 오른쪽 위 기준",
+        "purpose": "버튼 아래 팝업 메뉴 펼침."
+      },
+      {
         "name": "skeleton",
         "value": "skeleton 1.4s ease-in-out infinite (opacity 1 → 0.55)",
         "purpose": "로딩 스켈레톤 맥박."
       },
       {
         "name": "reduced-motion",
-        "value": "animation/transition 0.01ms",
-        "purpose": "prefers-reduced-motion에서 모든 움직임 정지."
+        "value": "이동·크기 변화를 빼고 150–200ms 페이드만",
+        "purpose": "prefers-reduced-motion. 의미 있는 색·투명도 변화는 남긴다."
       }
     ],
     "breakpoints": [
@@ -427,17 +442,17 @@
       "name": "Top Navigation",
       "kind": "nav",
       "refersTo": "nav-item-active",
-      "description": "md 이상 상단 내비. md 미만은 64px 하단 탭 바.",
-      "html": "<nav class=\"ds-nav\"><span class=\"ds-nav-brand\">가족 여행</span><span class=\"ds-nav-links\"><a class=\"ds-nav-item\" href=\"#\">홈</a><a class=\"ds-nav-item is-active\" href=\"#\" aria-current=\"page\">일정</a><a class=\"ds-nav-item\" href=\"#\">AI 비서</a></span></nav>",
+      "description": "md 이상 상단 내비(홈 · 여행). md 미만은 같은 두 항목의 64px 하단 탭 바.",
+      "html": "<nav class=\"ds-nav\"><span class=\"ds-nav-brand\">Tripin</span><span class=\"ds-nav-links\"><a class=\"ds-nav-item\" href=\"#\">홈</a><a class=\"ds-nav-item is-active\" href=\"#\" aria-current=\"page\">여행</a></span></nav>",
       "css": ".ds-nav{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 20px;border-bottom:1px solid var(--color-line, #e5e8eb);background:var(--color-bg, #ffffff);font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;}.ds-nav-brand{font-size:1.125rem;font-weight:700;color:var(--color-ink, #191f28);}.ds-nav-links{display:flex;gap:4px;}.ds-nav-item{padding:6px 12px;border-radius:8px;font-size:0.875rem;font-weight:600;color:var(--color-ink-2, #4e5968);text-decoration:none;transition:background-color 150ms,color 150ms;}.ds-nav-item:hover{background:var(--color-subtle, #f3f5f7);color:var(--color-ink, #191f28);}.ds-nav-item.is-active{background:var(--color-primary-soft, #f1edfe);color:var(--color-primary-ink, #5432c8);}.ds-nav-item:focus-visible{outline:2px solid var(--color-primary, #6b4ce6);outline-offset:2px;}"
     },
     {
       "name": "Badges",
       "kind": "chip",
       "refersTo": "badge-neutral",
-      "description": "일정 상태(완료 neutral / 진행 중 strong / 다음 primary)와 AI 수정 여부.",
-      "html": "<div class=\"ds-badges\"><span class=\"ds-badge ds-badge-neutral\">완료</span><span class=\"ds-badge ds-badge-strong\">진행 중</span><span class=\"ds-badge ds-badge-primary\">다음</span><span class=\"ds-badge ds-badge-ai\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/></svg>AI 수정</span><span class=\"ds-badge ds-badge-warning\">예약 필요</span></div>",
-      "css": ".ds-badges{display:flex;flex-wrap:wrap;gap:8px;}.ds-badge{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:8px;font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;font-size:0.8125rem;line-height:1.125rem;font-weight:600;white-space:nowrap;}.ds-badge-neutral{background:var(--color-subtle, #f3f5f7);color:var(--color-ink-2, #4e5968);}.ds-badge-strong{background:var(--color-primary, #6b4ce6);color:#fff;}.ds-badge-primary{background:var(--color-primary-soft, #f1edfe);color:var(--color-primary-ink, #5432c8);}.ds-badge-ai{background:var(--color-ai-soft, #e3f5f3);color:var(--color-ai, #0b7a75);}.ds-badge-warning{background:var(--color-warning-soft, #fff4e0);color:var(--color-warning, #a35200);}"
+      "description": "옅은 바탕 + 같은 계열 진한 글자. strong은 지금 진행 중인 것 하나에만.",
+      "html": "<div class=\"ds-badges\"><span class=\"ds-badge ds-badge-strong\">진행 중</span><span class=\"ds-badge ds-badge-primary\">D-12</span><span class=\"ds-badge ds-badge-success\">모든 날 일정 있음</span><span class=\"ds-badge ds-badge-warning\">일정 없는 날 2</span><span class=\"ds-badge ds-badge-neutral\">완료</span><span class=\"ds-badge ds-badge-ai\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/></svg>AI</span></div>",
+      "css": ".ds-badges{display:flex;flex-wrap:wrap;gap:8px;}.ds-badge{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:8px;font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;font-size:0.8125rem;line-height:1.125rem;font-weight:600;white-space:nowrap;}.ds-badge-neutral{background:var(--color-subtle, #f3f5f7);color:var(--color-ink-2, #4e5968);}.ds-badge-strong{background:var(--color-primary, #6b4ce6);color:#fff;}.ds-badge-primary{background:var(--color-primary-soft, #f1edfe);color:var(--color-primary-ink, #5432c8);}.ds-badge-ai{background:var(--color-ai-soft, #e3f5f3);color:var(--color-ai, #0b7a75);}.ds-badge-warning{background:var(--color-warning-soft, #fff4e0);color:var(--color-warning, #a35200);}.ds-badge-success{background:var(--color-success-soft, #e6f6ef);color:var(--color-success, #0f7a54);}"
     },
     {
       "name": "Day Tabs",
@@ -450,37 +465,44 @@
     {
       "name": "Itinerary Rows",
       "kind": "custom",
+      "refersTo": "itinerary-row",
+      "description": "하루 일정 행. 시각 없이 순서 번호 | 분류 타일 | 제목·장소·메모 | 지도·길찾기. 행 사이 hairline, 숙소 앞뒤 줄은 번호 없이 ink-2.",
+      "html": "<ol class=\"ds-rows\"><li class=\"ds-item ds-bookend\"><div class=\"ds-row\"><span class=\"ds-row-n\"></span><span class=\"ds-tile\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8\"/><path d=\"M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4\"/><path d=\"M12 4v6\"/><path d=\"M2 18h20\"/></svg></span><span class=\"ds-row-b\"><span class=\"ds-row-title is-muted\">숙소에서 출발</span><span class=\"ds-row-sub\">애월 바다 펜션</span></span></div><span class=\"ds-links\"><a class=\"ds-link\" href=\"#\" title=\"지도\" aria-label=\"지도에서 보기\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"/><path d=\"M15 5.764v15\"/><path d=\"M9 3.236v15\"/></svg></a><a class=\"ds-link\" href=\"#\" title=\"길찾기\" aria-label=\"길찾기\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polygon points=\"3 11 22 2 13 21 11 13 3 11\"/></svg></a></span></li><li class=\"ds-item\"><button class=\"ds-row\"><span class=\"ds-row-n is-mapped\">1</span><span class=\"ds-tile\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg></span><span class=\"ds-row-b\"><span class=\"ds-row-title\">한림공원</span><span class=\"ds-row-sub\">야자수길과 동굴을 함께 둘러보는 식물원</span></span></button><span class=\"ds-links\"><a class=\"ds-link\" href=\"#\" title=\"지도\" aria-label=\"지도에서 보기\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"/><path d=\"M15 5.764v15\"/><path d=\"M9 3.236v15\"/></svg></a><a class=\"ds-link\" href=\"#\" title=\"길찾기\" aria-label=\"길찾기\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polygon points=\"3 11 22 2 13 21 11 13 3 11\"/></svg></a></span></li><li class=\"ds-item\"><button class=\"ds-row\"><span class=\"ds-row-n is-mapped\">2</span><span class=\"ds-tile\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2\"/><path d=\"M7 2v20\"/><path d=\"M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 3 2h3Zm0 0v7\"/></svg></span><span class=\"ds-row-b\"><span class=\"ds-row-title\">점심</span><span class=\"ds-row-sub\">애월 흑돼지 거리</span><span class=\"ds-row-memo\">줄이 길면 옆 가게</span></span></button><span class=\"ds-links\"><a class=\"ds-link\" href=\"#\" title=\"지도\" aria-label=\"지도에서 보기\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"/><path d=\"M15 5.764v15\"/><path d=\"M9 3.236v15\"/></svg></a><a class=\"ds-link\" href=\"#\" title=\"길찾기\" aria-label=\"길찾기\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polygon points=\"3 11 22 2 13 21 11 13 3 11\"/></svg></a></span></li><li class=\"ds-item\"><button class=\"ds-row\"><span class=\"ds-row-n\">3</span><span class=\"ds-tile\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg></span><span class=\"ds-row-b\"><span class=\"ds-row-title\">협재 해변</span><span class=\"ds-row-sub\">제주시 한림읍 협재리</span></span></button><span class=\"ds-links\"><a class=\"ds-link\" href=\"#\" title=\"지도\" aria-label=\"지도에서 보기\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"/><path d=\"M15 5.764v15\"/><path d=\"M9 3.236v15\"/></svg></a><a class=\"ds-link\" href=\"#\" title=\"길찾기\" aria-label=\"길찾기\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polygon points=\"3 11 22 2 13 21 11 13 3 11\"/></svg></a></span></li></ol>",
+      "css": ".ds-rows{list-style:none;margin:0;padding:0;font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;max-width:560px;}.ds-item{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--color-line, #e5e8eb);}.ds-item:last-child{border-bottom:0;}.ds-row{display:flex;flex:1;min-width:0;align-items:flex-start;gap:12px;padding:12px 4px;border:0;border-radius:12px;background:transparent;text-align:left;font:inherit;transition:background-color 150ms;}button.ds-row:hover{background:var(--color-subtle, #f3f5f7);}button.ds-row:focus-visible{outline:2px solid var(--color-primary, #6b4ce6);outline-offset:2px;}.ds-row-n{width:20px;flex-shrink:0;margin-top:6px;text-align:right;font-size:0.8125rem;line-height:1.125rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--color-ink-3, #636d7b);}.ds-row-n.is-mapped{color:var(--color-primary-ink, #5432c8);}.ds-tile{margin-top:2px;display:flex;align-items:center;justify-content:center;width:32px;height:32px;flex-shrink:0;border-radius:12px;background:var(--color-subtle, #f3f5f7);color:var(--color-ink-2, #4e5968);}.ds-row-b{flex:1;min-width:0;display:flex;flex-direction:column;}.ds-row-title{font-size:1rem;line-height:1.5rem;font-weight:600;color:var(--color-ink, #191f28);}.ds-row-title.is-muted{color:var(--color-ink-2, #4e5968);}.ds-row-sub{margin-top:2px;font-size:0.875rem;line-height:1.25rem;color:var(--color-ink-3, #636d7b);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}.ds-row-memo{margin-top:4px;font-size:0.875rem;line-height:1.25rem;color:var(--color-ink-2, #4e5968);}.ds-links{display:flex;flex-shrink:0;}.ds-link{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;color:var(--color-primary-ink, #5432c8);transition:background-color 150ms;}.ds-link:hover{background:var(--color-primary-soft, #f1edfe);}.ds-link:focus-visible{outline:2px solid var(--color-primary, #6b4ce6);outline-offset:2px;}"
+    },
+    {
+      "name": "Now / Next Cards",
+      "kind": "card",
       "refersTo": "itinerary-row-now",
-      "description": "시각 | 제목·장소 | 배지. 진행 중은 primary-soft 바탕 + strong 배지, AI가 바꾼 행은 ai-soft.",
-      "html": "<ol class=\"ds-rows\"><li><button class=\"ds-row is-done\"><span class=\"ds-row-t\">08:30</span><span class=\"ds-row-b\"><span class=\"ds-row-title\">아침 · 전복죽</span></span><span class=\"ds-badge ds-badge-neutral\">완료</span></button></li><li><button class=\"ds-row is-now\" aria-current=\"step\"><span class=\"ds-row-t\">10:00</span><span class=\"ds-row-b\"><span class=\"ds-row-title\">한림공원</span><span class=\"ds-row-place\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/></svg>제주시 한림읍 한림로 300</span></span><span class=\"ds-badge ds-badge-strong\">진행 중</span></button></li><li><button class=\"ds-row is-ai\"><span class=\"ds-row-t\">19:00</span><span class=\"ds-row-b\"><span class=\"ds-row-title\">저녁 · 흑돼지</span><span class=\"ds-row-place\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/></svg>애월 흑돼지 거리</span></span><span class=\"ds-badge ds-badge-ai\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/></svg>AI 수정</span></button></li></ol>",
-      "css": ".ds-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;max-width:520px;}.ds-row{display:flex;align-items:flex-start;gap:16px;width:100%;padding:14px 16px;border:0;border-radius:12px;background:transparent;text-align:left;font:inherit;cursor:pointer;transition:background-color 150ms;}.ds-row:hover{background:var(--color-subtle, #f3f5f7);}.ds-row:focus-visible{outline:2px solid var(--color-primary, #6b4ce6);outline-offset:2px;}.ds-row-t{width:48px;flex-shrink:0;font-size:1rem;line-height:1.5rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--color-ink, #191f28);}.ds-row-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}.ds-row-title{font-size:1rem;line-height:1.5rem;font-weight:600;color:var(--color-ink, #191f28);}.ds-row-place{display:flex;align-items:center;gap:4px;font-size:0.875rem;line-height:1.25rem;color:var(--color-ink-3, #636d7b);}.ds-row.is-done .ds-row-t,.ds-row.is-done .ds-row-title{color:var(--color-ink-3, #636d7b);}.ds-row.is-now{background:var(--color-primary-soft, #f1edfe);}.ds-row.is-now:hover{background:var(--color-primary-soft-hover, #e6dffd);}.ds-row.is-now .ds-row-t{color:var(--color-primary-ink, #5432c8);}.ds-row.is-ai,.ds-row.is-ai:hover{background:var(--color-ai-soft, #e3f5f3);}.ds-badge{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:8px;font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;font-size:0.8125rem;line-height:1.125rem;font-weight:600;white-space:nowrap;}.ds-badge-neutral{background:var(--color-subtle, #f3f5f7);color:var(--color-ink-2, #4e5968);}.ds-badge-strong{background:var(--color-primary, #6b4ce6);color:#fff;}.ds-badge-primary{background:var(--color-primary-soft, #f1edfe);color:var(--color-primary-ink, #5432c8);}.ds-badge-ai{background:var(--color-ai-soft, #e3f5f3);color:var(--color-ai, #0b7a75);}"
+      "description": "홈 '오늘 일정'의 진행 중(primary-soft + strong 배지)과 다음 일정(line 테두리 + 전체 폭 길찾기).",
+      "html": "<div class=\"ds-nn\"><div class=\"ds-card is-now\" aria-current=\"step\"><span class=\"ds-badge-strong\">진행 중</span><div class=\"ds-card-row\"><span class=\"ds-tile\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg></span><div class=\"ds-card-b\"><p class=\"ds-card-title\">한림공원</p><p class=\"ds-card-sub\">야자수길과 동굴을 함께 둘러보는 식물원</p></div><span class=\"ds-links\"><a class=\"ds-link\" href=\"#\" title=\"지도\" aria-label=\"지도에서 보기\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"/><path d=\"M15 5.764v15\"/><path d=\"M9 3.236v15\"/></svg></a><a class=\"ds-link\" href=\"#\" title=\"길찾기\" aria-label=\"길찾기\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polygon points=\"3 11 22 2 13 21 11 13 3 11\"/></svg></a></span></div></div><div class=\"ds-card\"><p class=\"ds-card-k\">다음 일정</p><div class=\"ds-card-row\"><span class=\"ds-tile\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2\"/><path d=\"M7 2v20\"/><path d=\"M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 3 2h3Zm0 0v7\"/></svg></span><div class=\"ds-card-b\"><p class=\"ds-card-title\">점심</p><p class=\"ds-card-sub\">애월 흑돼지 거리</p></div></div><a class=\"ds-go\" href=\"#\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polygon points=\"3 11 22 2 13 21 11 13 3 11\"/></svg>길찾기</a></div></div>",
+      "css": ".ds-nn{display:flex;flex-direction:column;gap:12px;max-width:440px;font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;}.ds-card{padding:12px 16px;border-radius:16px;border:1px solid var(--color-line, #e5e8eb);background:var(--color-bg, #fff);}.ds-card.is-now{border-color:transparent;background:var(--color-primary-soft, #f1edfe);}.ds-badge-strong{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:8px;background:var(--color-primary, #6b4ce6);color:#fff;font-size:0.8125rem;line-height:1.125rem;font-weight:600;}.ds-card-k{margin:0;font-size:0.8125rem;line-height:1.125rem;font-weight:600;color:var(--color-ink-3, #636d7b);}.ds-card-row{display:flex;align-items:flex-start;gap:12px;margin-top:6px;}.ds-card-b{flex:1;min-width:0;}.ds-card-title{margin:0;font-size:1rem;line-height:1.5rem;font-weight:600;color:var(--color-ink, #191f28);}.ds-card-sub{margin:2px 0 0;font-size:0.875rem;line-height:1.25rem;color:var(--color-ink-3, #636d7b);}.ds-tile{display:flex;align-items:center;justify-content:center;width:32px;height:32px;flex-shrink:0;border-radius:12px;background:var(--color-subtle, #f3f5f7);color:var(--color-ink-2, #4e5968);}.ds-links{display:flex;flex-shrink:0;}.ds-link{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;color:var(--color-primary-ink, #5432c8);transition:background-color 150ms;}.ds-link:hover{background:var(--color-primary-soft, #f1edfe);}.ds-link:focus-visible{outline:2px solid var(--color-primary, #6b4ce6);outline-offset:2px;}.ds-go{display:flex;align-items:center;justify-content:center;gap:8px;height:40px;margin-top:12px;border-radius:12px;background:var(--color-primary, #6b4ce6);color:#fff;font-size:0.875rem;line-height:1.25rem;font-weight:600;text-decoration:none;transition:background-color 150ms,transform 150ms;}.ds-go:hover{background:var(--color-primary-hover, #5d3fd8);}.ds-go:active{transform:scale(0.98);}.ds-go:focus-visible{outline:2px solid var(--color-primary, #6b4ce6);outline-offset:2px;}"
     },
     {
-      "name": "Chat Bubbles",
+      "name": "Hourly Weather Strip",
       "kind": "custom",
-      "refersTo": "bubble-me",
-      "description": "사용자는 primary-soft, AI 비서는 흰 바탕 + line 테두리 + ai 아바타.",
-      "html": "<div class=\"ds-chat\"><div class=\"ds-msg is-me\"><div class=\"ds-bubble\">오늘 저녁 한 시간 늦춰 줘</div><span class=\"ds-time\">09:42</span></div><div class=\"ds-msg-row\"><span class=\"ds-avatar\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/></svg></span><div class=\"ds-msg\"><div class=\"ds-bubble is-ai\">오늘(3월 2일) 일정을 이렇게 바꿨어요.</div><span class=\"ds-time\">09:42</span></div></div></div>",
-      "css": ".ds-chat{display:flex;flex-direction:column;gap:16px;padding:20px;background:var(--color-subtle, #f3f5f7);font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;max-width:400px;}.ds-msg{display:flex;flex-direction:column;gap:4px;max-width:80%;}.ds-msg.is-me{align-self:flex-end;align-items:flex-end;}.ds-msg-row{display:flex;gap:10px;}.ds-bubble{padding:10px 16px;border-radius:20px 20px 8px 20px;background:var(--color-primary-soft, #f1edfe);color:var(--color-ink, #191f28);font-size:1rem;line-height:1.5rem;}.ds-bubble.is-ai{border-radius:20px 20px 20px 8px;background:var(--color-bg, #ffffff);border:1px solid var(--color-line, #e5e8eb);}.ds-avatar{display:flex;align-items:center;justify-content:center;width:32px;height:32px;flex-shrink:0;border-radius:9999px;background:var(--color-ai-soft, #e3f5f3);color:var(--color-ai, #0b7a75);}.ds-time{padding:0 4px;font-size:0.8125rem;line-height:1.125rem;font-variant-numeric:tabular-nums;color:var(--color-ink-3, #636d7b);}"
+      "description": "홈 미리보기·오늘 일정의 1시간 단위 날씨. subtle 칸 가로 스크롤, 강수 확률 50% 이상만 primary-ink로.",
+      "html": "<section class=\"ds-w\"><h3 class=\"ds-w-h\">오늘 여행지 날씨</h3><ol class=\"ds-w-l\"><li class=\"ds-h\"><span class=\"ds-h-t\">13시</span><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2\"/><path d=\"M12 20v2\"/><path d=\"m4.93 4.93 1.41 1.41\"/><path d=\"m17.66 17.66 1.41 1.41\"/><path d=\"M2 12h2\"/><path d=\"M20 12h2\"/><path d=\"m6.34 17.66-1.41 1.41\"/><path d=\"m19.07 4.93-1.41 1.41\"/></svg><span class=\"ds-h-c\">18°</span><span class=\"ds-h-p\">0%</span></li><li class=\"ds-h\"><span class=\"ds-h-t\">14시</span><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2\"/><path d=\"M12 20v2\"/><path d=\"m4.93 4.93 1.41 1.41\"/><path d=\"m17.66 17.66 1.41 1.41\"/><path d=\"M2 12h2\"/><path d=\"M20 12h2\"/><path d=\"m6.34 17.66-1.41 1.41\"/><path d=\"m19.07 4.93-1.41 1.41\"/></svg><span class=\"ds-h-c\">19°</span><span class=\"ds-h-p\">10%</span></li><li class=\"ds-h\"><span class=\"ds-h-t\">15시</span><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z\"/></svg><span class=\"ds-h-c\">18°</span><span class=\"ds-h-p\">30%</span></li><li class=\"ds-h\"><span class=\"ds-h-t\">16시</span><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242\"/><path d=\"M16 14v6\"/><path d=\"M8 14v6\"/><path d=\"M12 16v6\"/></svg><span class=\"ds-h-c\">16°</span><span class=\"ds-h-p is-high\">60%</span></li><li class=\"ds-h\"><span class=\"ds-h-t\">17시</span><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242\"/><path d=\"M16 14v6\"/><path d=\"M8 14v6\"/><path d=\"M12 16v6\"/></svg><span class=\"ds-h-c\">15°</span><span class=\"ds-h-p is-high\">70%</span></li><li class=\"ds-h\"><span class=\"ds-h-t\">18시</span><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z\"/></svg><span class=\"ds-h-c\">14°</span><span class=\"ds-h-p\">40%</span></li></ol></section>",
+      "css": ".ds-w{max-width:440px;font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;}.ds-w-h{margin:0;font-size:0.875rem;line-height:1.25rem;font-weight:600;color:var(--color-ink-2, #4e5968);}.ds-w-l{list-style:none;display:flex;gap:4px;margin:8px 0 0;padding:0 0 4px;overflow-x:auto;scroll-snap-type:x mandatory;}.ds-h{display:flex;flex:1;min-width:56px;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border-radius:12px;background:var(--color-subtle, #f3f5f7);scroll-snap-align:start;color:var(--color-ink-2, #4e5968);}.ds-h-t{font-size:0.8125rem;line-height:1.125rem;font-variant-numeric:tabular-nums;color:var(--color-ink-3, #636d7b);}.ds-h-c{font-size:0.875rem;line-height:1.25rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--color-ink, #191f28);}.ds-h-p{font-size:0.8125rem;line-height:1.125rem;font-variant-numeric:tabular-nums;color:var(--color-ink-3, #636d7b);}.ds-h-p.is-high{font-weight:600;color:var(--color-primary-ink, #5432c8);}"
     },
     {
-      "name": "AI Notice",
+      "name": "AI Summary",
       "kind": "custom",
       "refersTo": "notice-ai",
-      "description": "화면 안 안내의 ai 톤. 같은 모양으로 info/success/warning/danger.",
-      "html": "<div class=\"ds-notice\" role=\"status\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/></svg><div><p class=\"ds-notice-t\">AI 비서가 일정 3건을 바꿨어요</p><p class=\"ds-notice-b\">바뀐 항목은 청록색으로 표시됩니다.</p></div></div>",
-      "css": ".ds-notice{display:flex;gap:12px;padding:12px 16px;border-radius:12px;background:var(--color-ai-soft, #e3f5f3);color:var(--color-ai, #0b7a75);font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;max-width:440px;}.ds-notice svg{flex-shrink:0;margin-top:2px;}.ds-notice-t{margin:0;font-size:0.875rem;line-height:1.25rem;font-weight:600;}.ds-notice-b{margin:2px 0 0;font-size:0.875rem;line-height:1.25rem;}"
+      "description": "하루 일정의 AI 요약 상자. ai-soft 바탕 + Sparkles·'AI 요약' 표식. 청록은 AI가 만든 내용에만.",
+      "html": "<div class=\"ds-ai\"><p class=\"ds-ai-k\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/></svg>AI 요약</p><p class=\"ds-ai-b\">오전엔 한림공원에서 식물원과 동굴을 걷고, 점심 뒤 협재 해변에서 노을까지 머무는 느긋한 하루예요.</p></div>",
+      "css": ".ds-ai{max-width:440px;padding:12px 16px;border-radius:12px;background:var(--color-ai-soft, #e3f5f3);font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;}.ds-ai-k{display:flex;align-items:center;gap:6px;margin:0;font-size:0.8125rem;line-height:1.125rem;font-weight:600;color:var(--color-ai, #0b7a75);}.ds-ai-b{margin:4px 0 0;font-size:1rem;line-height:1.5rem;color:var(--color-ink, #191f28);text-wrap:pretty;word-break:keep-all;}"
     }
   ],
   "narrative": {
     "northStar": "조용한 일정표 (The Quiet Itinerary)",
-    "overview": "카테고리 표준을 정공법으로 따르는 시스템이다. 흰 바탕과 차가운 회색 단계 위에 보라 한 계열이 포인트를 맡는다. 진한 보라는 주요 동작·선택·'지금'을 가리키고, 연보라는 넓은 면(진행 중 행, 보조 버튼, 사용자 말풍선)을 부드럽게 물들인다. 나머지는 모두 물러선다. 장식이나 말장난 대신 여백, 정밀한 글자 크기 단계, 고정폭 숫자로 정리된 시각 열이 완성도를 만든다. 품질 기준은 토스, 트리플·마이리얼트립 수준이다.\n\n정보는 카드가 아니라 목록으로 놓인다. 하루 일정은 \"시각 | 제목·장소·메모 | 상태 배지\" 순서로 읽히는 평평한 행의 나열이고, 상태는 행의 옅은 틴트와 작은 배지로만 표시된다. 깊이는 대부분 회색 면(`subtle`)과 1px 선(`line`)의 층으로 표현하며, 그림자는 화면 위에 떠 있는 요소에만 붙는다.\n\nAI 비서가 만든 변화는 청록 계열 하나로 구분한다. 포인트 보라와 색상환에서 멀리 떨어진 색이라 두 신호가 섞이지 않는다. 사용자가 눈으로 \"무엇이 바뀌었는지\"를 즉시 찾을 수 있도록, 청록은 AI가 관여한 내용에만 쓰인다.",
+    "overview": "**Creative North Star: \"조용한 일정표 (The Quiet Itinerary)\"**\n\n카테고리 표준을 정공법으로 따르는 시스템이다. 흰 바탕과 차가운 회색 단계 위에 보라 한 계열이 포인트를 맡는다. 진한 보라는 주요 동작·선택·'지금'을 가리키고, 연보라는 넓은 면(진행 중 행, 보조 버튼)을 부드럽게 물들인다. 나머지는 모두 물러선다. 장식이나 말장난 대신 여백, 정밀한 글자 크기 단계, 고정폭 숫자로 줄이 맞는 순서 번호 열이 완성도를 만든다. 품질 기준은 토스, 트리플·마이리얼트립 수준이다.\n\n정보는 카드가 아니라 목록으로 놓인다. 하루 일정은 \"순서 번호 | 분류 아이콘 | 제목·장소·메모 | 지도·길찾기\" 순서로 읽히는 평평한 행의 나열이다(일정에는 시각이 없고 순서만 있다). '진행 중'·'다음' 같은 상태는 홈에서 옅은 틴트와 작은 배지로만 표시된다. 깊이는 대부분 회색 면(`subtle`)과 1px 선(`line`)의 층으로 표현하며, 그림자는 화면 위에 떠 있는 요소에만 붙는다.\n\nAI가 만든 내용(장소 설명, 하루 요약)은 청록 계열 하나로 구분한다. 포인트 보라와 색상환에서 멀리 떨어진 색이라 두 신호가 섞이지 않는다. 사람이 쓴 내용과 AI가 쓴 내용을 눈으로 바로 가를 수 있도록, 청록은 AI가 만든 내용에만 쓰인다.",
     "keyCharacteristics": [
       "흰 바탕, 차가운 회색 중립 단계, 단일 보라 포인트(진한 보라 + 연보라)",
-      "카드보다 목록, 시각이 앞서는 일정 행",
-      "Pretendard 한 서체, 시각·날짜는 고정폭 숫자",
+      "카드보다 목록, 순서 번호가 앞서는 일정 행",
+      "Pretendard 한 서체, 순서·날짜·금액은 고정폭 숫자",
       "12–16px 모서리, 평평한 면, 그림자는 떠 있는 요소에만",
-      "AI가 바꾼 것은 청록 틴트와 \"AI 수정\" 배지로 드러난다",
+      "AI가 만든 내용은 청록 틴트로 드러난다",
       "Tailwind 기본 팔레트를 비워 토큰 밖의 색은 쓸 수 없다"
     ],
     "rules": [
@@ -491,7 +513,7 @@
       },
       {
         "name": "The 청록은 AI만 Rule",
-        "body": "`ai`와 `ai-soft`는 AI 비서가 만들거나 바꾼 것에만 쓴다. 사람의 편집이나 일반 강조에 청록을 쓰면 이 신호가 무너진다.",
+        "body": "`ai`와 `ai-soft`는 AI가 만든 내용에만 쓴다. 사람의 편집이나 일반 강조에 청록을 쓰면 이 신호가 무너진다.",
         "section": "colors"
       },
       {
@@ -501,36 +523,36 @@
       },
       {
         "name": "The 고정폭 숫자 Rule",
-        "body": "시각, 날짜, 기간, 숫자 상세는 `tabular`(tabular-nums, 자간 0)로 쓴다. 일정 행의 시각 열은 48px 폭으로 고정되어 세로로 줄이 맞는다.",
+        "body": "순서 번호, 날짜, 기간, 금액, 기온, 숫자 상세는 `tabular`(tabular-nums, 자간 0)로 쓴다. 일정 행의 순서 번호 열은 20px 폭에 오른쪽 정렬로 고정되어 세로로 줄이 맞는다.",
         "section": "typography"
       },
       {
-        "name": "The 시각 먼저 Rule",
-        "body": "일정 행은 시각이 맨 앞에 온다. 시간이 정해지지 않은 항목도 자리를 비우지 않고 대시로 채워 열을 지킨다.",
+        "name": "The 순서 먼저 Rule",
+        "body": "일정에는 시각이 없고 순서만 있다. 일정 행은 순서 번호가 맨 앞에 오며, 이 번호는 지도 핀 번호와 같다. 시각 열이나 '몇 시' 표시를 새로 만들지 않는다. 번호가 없는 표시 전용 줄(숙소 앞뒤 줄)도 번호 열 폭을 비워 두어 열을 지킨다.",
         "section": "typography"
       },
       {
         "name": "The 떠 있는 것만 Rule",
-        "body": "목록 행, 입력칸, 탭, 버튼, 안내 문구는 그림자가 없다. 상태는 그림자가 아니라 틴트로 표시한다.",
+        "body": "목록 행, 입력칸, 탭, 버튼, 안내 문구는 그림자가 없다(끌어서 들어 올린 행만 잠시 overlay). 상태는 그림자가 아니라 틴트로 표시한다.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "**Do** 색은 `src/index.css`의 토큰 이름(`bg-subtle`, `text-ink-3`, `bg-primary-soft`)으로만 쓴다.",
-      "**Do** 일정은 카드 묶음이 아니라 평평한 행 목록으로, 시각을 맨 앞에 tabular로 둔다.",
-      "**Do** 상태는 옅은 틴트(`primary-soft`, `ai-soft`)와 배지로 표시한다. 진한 바탕 배지(strong)는 '진행 중' 하나뿐이다.",
-      "**Do** AI가 바꾼 것은 `ai-soft` 틴트, 'AI 수정' 배지, 변경 내역 카드로 무엇이 바뀌었는지 보이게 한다.",
-      "**Do** 영역마다 primary 버튼은 하나로 둔다. 나머지는 secondary나 ghost.",
-      "**Do** 필드 라벨은 항상 입력칸 위에 보이게 두고, 오류 문구는 고치는 방법까지 말한다.",
-      "**Do** 안내와 오류는 화면 안의 Notice로 보여 준다."
+      "Do 색은 `src/index.css`의 토큰 이름(`bg-subtle`, `text-ink-3`, `bg-primary-soft`)으로만 쓴다.",
+      "Do 일정은 카드 묶음이 아니라 평평한 행 목록으로, 순서 번호를 맨 앞에 tabular로 둔다.",
+      "Do 상태는 옅은 틴트(`primary-soft`, `ai-soft`)와 배지로 표시한다. 진한 바탕 배지(strong)는 '진행 중' 하나뿐이다.",
+      "Do AI가 만든 내용은 `ai-soft` 틴트와 `ai` 표식으로 사람이 쓴 내용과 구분되게 한다.",
+      "Do 영역마다 primary 버튼은 하나로 둔다. 나머지는 secondary나 ghost.",
+      "Do 필드 라벨은 항상 입력칸 위에 보이게 두고, 오류 문구는 고치는 방법까지 말한다.",
+      "Do 안내와 오류는 화면 안의 Notice로 보여 준다."
     ],
     "donts": [
-      "**Don't** Tailwind 기본 팔레트(slate, sky, gray 등)나 임의의 hex를 쓰지 않는다. 기본 팔레트는 비워져 있다.",
-      "**Don't** `primary` 보라(진한 보라, 연보라 모두)를 장식, 제목, 일반 강조에 쓰지 않는다.",
-      "**Don't** 청록(`ai`, `ai-soft`)을 AI와 관계없는 내용에 쓰지 않는다.",
-      "**Don't** 목록 행, 입력칸, 탭, 버튼에 그림자를 넣지 않는다. 그림자는 raised/overlay 두 가지뿐이다.",
-      "**Don't** 두 번째 서체를 들이지 않는다. 위계는 Pretendard의 굵기와 색 단계로 만든다.",
-      "**Don't** 안내나 오류를 모달로 띄우지 않는다."
+      "Don't Tailwind 기본 팔레트(slate, sky, gray 등)나 임의의 hex를 쓰지 않는다. 기본 팔레트는 비워져 있다.",
+      "Don't `primary` 보라(진한 보라, 연보라 모두)를 장식, 제목, 일반 강조에 쓰지 않는다.",
+      "Don't 청록(`ai`, `ai-soft`)을 AI와 관계없는 내용에 쓰지 않는다.",
+      "Don't 목록 행, 입력칸, 탭, 버튼에 그림자를 넣지 않는다. 그림자는 raised/overlay 두 가지뿐이다.",
+      "Don't 두 번째 서체를 들이지 않는다. 위계는 Pretendard의 굵기와 색 단계로 만든다.",
+      "Don't 안내나 오류를 모달로 띄우지 않는다."
     ]
   }
 }
