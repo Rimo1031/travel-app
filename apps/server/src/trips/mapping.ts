@@ -61,6 +61,8 @@ export function toStay(r: StayRecord): Stay {
     lat: r.lat,
     lng: r.lng,
     mapUrl: r.mapUrl,
+    checkIn: r.checkIn ? fromDbDate(r.checkIn) : null,
+    checkOut: r.checkOut ? fromDbDate(r.checkOut) : null,
     createdAt: r.createdAt.toISOString(),
   };
 }

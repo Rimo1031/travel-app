@@ -2,7 +2,7 @@ import { guessCurrency, type Trip, type TripInput, type TripSummary } from "@tra
 import type { FamilyScope } from "../auth/index.ts";
 import { prisma } from "../db/index.ts";
 import { toDbDate, toTrip } from "./mapping.ts";
-import { stayData } from "./stays.ts";
+import { assertStayInTrip, stayData } from "./stays.ts";
 
 // 모든 쿼리는 scope.familyId로 한정한다. 다른 가족의 여행 ID를 받으면 '없음'(null/false)으로 답한다.
 
@@ -22,6 +22,7 @@ export async function getTrip(scope: FamilyScope, tripId: string): Promise<Trip 
 }
 
 export async function createTrip(scope: FamilyScope, input: TripInput): Promise<Trip> {
+  for (const stay of input.stays ?? []) assertStayInTrip(input, stay);
   const row = await prisma.trip.create({
     data: {
       familyId: scope.familyId,

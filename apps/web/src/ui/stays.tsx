@@ -13,7 +13,9 @@ import { ArrowRight, BedDouble, Link2, MapPin, Pencil, Plus, Search, Trash2 } fr
 import { type ReactNode, useState } from "react";
 import { ApiError, apiGet, apiSend } from "../api.ts";
 import { Button, IconButton } from "./button.tsx";
+import { daysBetween } from "./calendar.tsx";
 import { cn } from "./cn.ts";
+import { type DateRange, DateRangeField, type RangeWords, rangeText } from "./date-range.tsx";
 import { Notice } from "./feedback.tsx";
 import { TextField } from "./field.tsx";
 import {
@@ -117,6 +119,54 @@ export function StayPresets({
   );
 }
 
+/* ── 묵는 기간 ──────────────────────────────────────────────────── */
+
+/** 묵는 기간을 고를 수 있는 범위: 여행 첫날~마지막 날 */
+export type StayBounds = { min: string; max: string };
+
+const stayWords: RangeWords = { title: "묵는 기간", start: "체크인 날", end: "체크아웃 날" };
+const nightsOnly = (r: DateRange) => `${daysBetween(r.start, r.end)}박`;
+
+/** "3월 1일 (토) – 3월 3일 (월) · 2박" */
+export function stayPeriodText(s: { checkIn?: string | null; checkOut?: string | null }) {
+  if (!s.checkIn || !s.checkOut) return null;
+  const r = { start: s.checkIn, end: s.checkOut };
+  return `${rangeText(r)} · ${nightsOnly(r)}`;
+}
+
+/** 묵는 기간 고르기 (선택, 1박 이상, 여행 기간 안) */
+function StayPeriodField({
+  bounds,
+  value,
+  onChange,
+}: {
+  bounds: StayBounds;
+  value: DateRange | null;
+  onChange: (v: DateRange | null) => void;
+}) {
+  return (
+    <DateRangeField
+      label="묵는 기간"
+      value={value}
+      onChange={onChange}
+      onClear={() => onChange(null)}
+      min={bounds.min}
+      max={bounds.max}
+      minNights={1}
+      words={stayWords}
+      countText={nightsOnly}
+      hint="정하면 일정 화면에서 그날 묵는 숙소로 출발·돌아가기를 보여 줘요."
+    />
+  );
+}
+
+const periodOf = (s: { checkIn?: string | null; checkOut?: string | null }): DateRange | null =>
+  s.checkIn && s.checkOut ? { start: s.checkIn, end: s.checkOut } : null;
+const periodInput = (p: DateRange | null) => ({
+  checkIn: p?.start ?? null,
+  checkOut: p?.end ?? null,
+});
+
 /** 목록·칩·일정 제목에 보일 숙소 이름: 별칭이 있으면 별칭 */
 export function stayLabel(stay: { name: string; alias?: string | null }): string {
   return stay.alias?.trim() || stay.name;
@@ -124,18 +174,23 @@ export function stayLabel(stay: { name: string; alias?: string | null }): string
 
 type StayRowValue = StayInput & { key: string };
 
-/** 숙소 목록: 별칭 바꾸기(onAlias를 줄 때)·지도·지우기 */
+/** 숙소 고치기 값: 별칭(null이면 지우기)과, 기간을 고를 수 있을 때 묵는 기간(둘 다 null이면 지우기) */
+export type StayEdit = { alias: string | null; checkIn?: string | null; checkOut?: string | null };
+
+/** 숙소 목록: 고치기(onEdit를 줄 때: 별칭, bounds가 있으면 묵는 기간)·지도·지우기 */
 export function StayList({
   stays,
   onRemove,
-  onAlias,
+  onEdit,
+  bounds,
   removingKey,
   savingKey,
 }: {
   stays: StayRowValue[];
   onRemove: (key: string) => void;
-  /** 별칭 바꾸기 (null이면 지우기) */
-  onAlias?: (key: string, alias: string | null) => void;
+  onEdit?: (key: string, edit: StayEdit) => void;
+  /** 묵는 기간을 고를 수 있는 범위 (없으면 별칭만 고친다) */
+  bounds?: StayBounds | null;
   removingKey?: string | null;
   savingKey?: string | null;
 }) {
@@ -145,8 +200,9 @@ export function StayList({
         <StayRow
           key={s.key}
           stay={s}
+          bounds={bounds ?? null}
           onRemove={() => onRemove(s.key)}
-          onAlias={onAlias && ((alias) => onAlias(s.key, alias))}
+          onEdit={onEdit && ((edit) => onEdit(s.key, edit))}
           removing={removingKey === s.key}
           saving={savingKey === s.key}
         />
@@ -157,35 +213,41 @@ export function StayList({
 
 function StayRow({
   stay: s,
+  bounds,
   onRemove,
-  onAlias,
+  onEdit,
   removing,
   saving,
 }: {
   stay: StayRowValue;
+  bounds: StayBounds | null;
   onRemove: () => void;
-  onAlias?: (alias: string | null) => void;
+  onEdit?: (edit: StayEdit) => void;
   removing: boolean;
   saving: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const [period, setPeriod] = useState<DateRange | null>(null);
   const label = stayLabel(s);
+  const periodText = stayPeriodText(s);
 
   function save() {
-    onAlias?.(draft.trim() || null);
+    onEdit?.({ alias: draft.trim() || null, ...(bounds ? periodInput(period) : {}) });
     setEditing(false);
   }
 
-  return (
-    <li className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-subtle text-ink-2">
-        <BedDouble size={18} aria-hidden />
-      </span>
-      {editing ? (
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <input
-            // biome-ignore lint/a11y/noAutofocus: 별칭 바꾸기를 누른 직후 바로 입력
+  if (editing) {
+    return (
+      <li className="flex items-start gap-3 border-b border-line py-3 last:border-b-0">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-subtle text-ink-2">
+          <BedDouble size={18} aria-hidden />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <p className="truncate text-body font-semibold text-ink">{s.name}</p>
+          <TextField
+            label="별칭"
+            optional
             autoFocus
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -201,57 +263,65 @@ function StayRow({
             }}
             maxLength={50}
             placeholder={`예: 첫날 숙소 (${s.name})`}
-            aria-label={`${s.name} 별칭`}
-            className="h-10 min-w-0 flex-1 rounded-md border border-line-control bg-bg px-3 text-body text-ink placeholder:text-ink-3 focus:border-primary focus:outline-none"
           />
-          <Button size="sm" onClick={save}>
-            저장
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-            취소
-          </Button>
-        </div>
-      ) : (
-        <>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-body font-semibold text-ink">{label}</p>
-            {s.alias?.trim() ? (
-              <p className="truncate text-caption text-ink-3">{s.name}</p>
-            ) : (
-              s.address && <p className="truncate text-caption text-ink-3">{s.address}</p>
-            )}
+          {bounds && <StayPeriodField bounds={bounds} value={period} onChange={setPeriod} />}
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              취소
+            </Button>
+            <Button size="sm" onClick={save}>
+              저장
+            </Button>
           </div>
-          {s.mapUrl && (
-            <a
-              href={s.mapUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="shrink-0 rounded-sm px-2 py-1 text-caption font-semibold text-primary-ink hover:underline"
-            >
-              지도
-            </a>
-          )}
-          {onAlias && (
-            <IconButton
-              label={`${label} 별칭 ${s.alias ? "바꾸기" : "정하기"}`}
-              icon={Pencil}
-              size="sm"
-              disabled={saving}
-              onClick={() => {
-                setDraft(s.alias ?? "");
-                setEditing(true);
-              }}
-            />
-          )}
-          <IconButton
-            label={`${label} 지우기`}
-            icon={Trash2}
-            size="sm"
-            disabled={removing}
-            onClick={onRemove}
-          />
-        </>
+        </div>
+      </li>
+    );
+  }
+
+  return (
+    <li className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-subtle text-ink-2">
+        <BedDouble size={18} aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-body font-semibold text-ink">{label}</p>
+        {s.alias?.trim() ? (
+          <p className="truncate text-caption text-ink-3">{s.name}</p>
+        ) : (
+          s.address && <p className="truncate text-caption text-ink-3">{s.address}</p>
+        )}
+        {periodText && <p className="tabular truncate text-caption text-ink-2">{periodText}</p>}
+      </div>
+      {s.mapUrl && (
+        <a
+          href={s.mapUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="shrink-0 rounded-sm px-2 py-1 text-caption font-semibold text-primary-ink hover:underline"
+        >
+          지도
+        </a>
       )}
+      {onEdit && (
+        <IconButton
+          label={`${label} 고치기`}
+          icon={Pencil}
+          size="sm"
+          disabled={saving}
+          onClick={() => {
+            setDraft(s.alias ?? "");
+            setPeriod(periodOf(s));
+            setEditing(true);
+          }}
+        />
+      )}
+      <IconButton
+        label={`${label} 지우기`}
+        icon={Trash2}
+        size="sm"
+        disabled={removing}
+        onClick={onRemove}
+      />
     </li>
   );
 }
@@ -263,16 +333,25 @@ type Mode = "search" | "link";
  */
 export function StayAddForm({
   tripId,
+  bounds,
   onAdd,
   pending = false,
   error,
 }: {
   /** 이 여행의 여행지 근처 결과를 먼저 */
   tripId?: TripId;
+  /** 묵는 기간을 고를 수 있는 범위 (여행 기간). 없으면 기간 칸을 보이지 않는다 */
+  bounds?: StayBounds | null;
   onAdd: (stay: StayInput) => void;
   pending?: boolean;
   error?: ReactNode;
 }) {
+  // 검색에서 고르면 바로 추가되므로 기간은 먼저 고른다 (추가한 뒤 비운다)
+  const [period, setPeriod] = useState<DateRange | null>(null);
+  const withPeriod = (stay: StayInput): StayInput => ({
+    ...stay,
+    ...(bounds ? periodInput(period) : {}),
+  });
   const [mode, setMode] = useState<Mode>("search");
   const [searchOff, setSearchOff] = useState<SearchUnavailable | null>(null);
   const [link, setLink] = useState("");
@@ -301,8 +380,9 @@ export function StayAddForm({
       setNameError(true);
       return;
     }
-    onAdd({ name: name.trim(), alias: alias.trim() || null, address: null, ...found });
+    onAdd(withPeriod({ name: name.trim(), alias: alias.trim() || null, address: null, ...found }));
     setAlias("");
+    setPeriod(null);
     setFound(null);
     setLink("");
     setName("");
@@ -329,6 +409,7 @@ export function StayAddForm({
 
   return (
     <div className="flex flex-col gap-3">
+      {bounds && <StayPeriodField bounds={bounds} value={period} onChange={setPeriod} />}
       <div className="flex gap-1 rounded-md bg-subtle p-1">
         {tab("search", Search, "검색")}
         {tab("link", Link2, "구글 지도 링크")}
@@ -346,13 +427,16 @@ export function StayAddForm({
             placeholder="호텔·펜션 이름 검색"
             onPick={(p) => {
               if (p.placeLat == null || p.placeLng == null) return;
-              onAdd({
-                name: p.placeName,
-                address: p.address,
-                lat: p.placeLat,
-                lng: p.placeLng,
-                mapUrl: p.mapUrl,
-              });
+              onAdd(
+                withPeriod({
+                  name: p.placeName,
+                  address: p.address,
+                  lat: p.placeLat,
+                  lng: p.placeLng,
+                  mapUrl: p.mapUrl,
+                }),
+              );
+              setPeriod(null);
             }}
             onUnavailable={setSearchOff}
           />
@@ -490,13 +574,16 @@ export function StaysSheet({
       queryClient.setQueryData<Stay[]>(key, (list) => [...(list ?? []), stay]);
     },
   });
+  const bounds = { min: trip.startDate, max: trip.endDate };
   const rename = useMutation({
-    mutationFn: (v: { id: string; alias: string | null }) =>
-      apiSend("PATCH", `/api/stays/${v.id}`, { alias: v.alias }, staySchema),
+    mutationFn: (v: { id: string; edit: StayEdit }) =>
+      apiSend("PATCH", `/api/stays/${v.id}`, v.edit, staySchema),
     onSuccess: (stay) => {
       queryClient.setQueryData<Stay[]>(key, (list) =>
         list?.map((s) => (s.id === stay.id ? stay : s)),
       );
+      // 일정 화면의 숙소 출발·돌아가기가 바뀐다
+      void queryClient.invalidateQueries({ queryKey: key });
     },
   });
   const remove = useMutation({
@@ -536,7 +623,8 @@ export function StaysSheet({
                 stays={list.map((s) => ({ ...s, key: s.id }))}
                 removingKey={remove.isPending ? remove.variables : null}
                 savingKey={rename.isPending ? rename.variables.id : null}
-                onAlias={(id, alias) => rename.mutate({ id, alias })}
+                bounds={bounds}
+                onEdit={(id, edit) => rename.mutate({ id, edit })}
                 onRemove={(id) => remove.mutate(id)}
               />
             </div>
@@ -545,7 +633,11 @@ export function StaysSheet({
             <p className="mt-2 text-caption text-danger-ink">숙소를 지우지 못했어요.</p>
           )}
           {rename.isError && (
-            <p className="mt-2 text-caption text-danger-ink">별칭을 저장하지 못했어요.</p>
+            <p className="mt-2 text-caption text-danger-ink">
+              {rename.error instanceof ApiError
+                ? rename.error.message
+                : "숙소를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."}
+            </p>
           )}
         </section>
 
@@ -560,6 +652,7 @@ export function StaysSheet({
           ) : (
             <StayAddForm
               tripId={trip.id}
+              bounds={bounds}
               pending={add.isPending}
               onAdd={(input) => add.mutate(input)}
               error={

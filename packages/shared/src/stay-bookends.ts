@@ -4,7 +4,8 @@ import type { Stay, TripItem } from "./trip.ts";
  * 하루 일정의 앞뒤에 기본으로 보여 주는 숙소 줄 ("숙소에서 출발" / "숙소로 돌아가기"). DB에 저장하지 않는다.
  * - 첫날: 끝에 돌아가기만 / 중간 날: 앞에 출발, 끝에 돌아가기 / 마지막 날: 앞에 출발만
  * - 그날 첫(마지막) 일정이 이미 숙소 일정이면 그 쪽 줄은 붙이지 않는다. 일정이 없는 날은 붙이지 않는다.
- * - 그 밤의 숙소: 그날이나 그 전 날의 가장 가까운 숙소 일정 → 없으면 여행의 첫 숙소 일정
+ * - 그 밤의 숙소: 묵는 기간(체크인 ≤ 그 밤 < 체크아웃)에 그 밤이 들어가는 저장한 숙소
+ *   → 그날이나 그 전 날의 가장 가까운 숙소 일정 → 없으면 여행의 첫 숙소 일정
  *   → 없으면 저장한 숙소가 하나뿐일 때 그 숙소 → 그래도 모르면 null (숙소 미정)
  */
 
@@ -56,6 +57,11 @@ function fromStay(s: Stay): StayPlace {
 
 /** 그 밤(night 날짜)에 묵는 숙소. 모르면 null */
 export function stayForNight(night: string, items: TripItem[], stays: Stay[]): StayPlace | null {
+  // 기간이 정해진 숙소가 먼저 (여러 곳이 겹치면 먼저 저장한 숙소)
+  const booked = stays.find(
+    (s) => s.checkIn !== null && s.checkOut !== null && s.checkIn <= night && night < s.checkOut,
+  );
+  if (booked) return fromStay(booked);
   const stayItems = items
     .filter((i) => i.category === "stay" && hasPlace(i))
     .sort((a, b) => (a.date === b.date ? a.position - b.position : a.date < b.date ? -1 : 1));

@@ -80,6 +80,8 @@ export function TripForm({
   const [editZone, setEditZone] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [stays, setStays] = useState<Array<StayInput & { key: string }>>([]);
+  // 숙소의 묵는 기간은 여행 기간을 고른 뒤에 고른다
+  const stayBounds = startDate && endDate ? { min: startDate, max: endDate } : null;
 
   // 여행지를 고르면 그 좌표의 시간대를 찾는다 (모르면 직접 고른다)
   const zone = useQuery({
@@ -239,6 +241,14 @@ export function TripForm({
         onChange={(r) => {
           setStartDate(r.start);
           setEndDate(r.end);
+          // 새 여행 기간 밖이 된 숙소 기간은 지운다 (숙소는 그대로)
+          setStays((list) =>
+            list.map((s) =>
+              s.checkIn && s.checkOut && (s.checkIn < r.start || s.checkOut > r.end)
+                ? { ...s, checkIn: null, checkOut: null }
+                : s,
+            ),
+          );
         }}
         maxDays={MAX_DAYS}
         error={err("dates")}
@@ -286,14 +296,16 @@ export function TripForm({
           {stays.length > 0 && (
             <StayList
               stays={stays}
+              bounds={stayBounds}
               onRemove={(key) => setStays((list) => list.filter((s) => s.key !== key))}
-              onAlias={(key, alias) =>
-                setStays((list) => list.map((s) => (s.key === key ? { ...s, alias } : s)))
+              onEdit={(key, edit) =>
+                setStays((list) => list.map((s) => (s.key === key ? { ...s, ...edit } : s)))
               }
             />
           )}
           {stays.length < MAX_STAYS && (
             <StayAddForm
+              bounds={stayBounds}
               onAdd={(s) => setStays((list) => [...list, { ...s, key: crypto.randomUUID() }])}
             />
           )}

@@ -452,14 +452,28 @@ export const MAX_STAYS = 20;
 /** 숙소 별칭: 가족이 부르는 이름. 빈 글자는 없음(null)으로 저장한다 */
 const stayAlias = z.string().trim().max(50);
 
-export const stayInputSchema = z.object({
-  name: z.string().trim().min(1).max(200),
-  alias: stayAlias.nullish(),
-  address: z.string().max(300).nullish(),
-  lat: latitude,
-  lng: longitude,
-  mapUrl: z.url().max(2000).nullish(),
-});
+/** 묵는 기간이 맞는지: 둘 다 있거나 둘 다 없고, 체크아웃이 체크인보다 뒤 (여행 기간 안인지는 서버가 본다) */
+function periodOk(v: { checkIn?: string | null; checkOut?: string | null }): boolean {
+  const a = v.checkIn ?? null;
+  const b = v.checkOut ?? null;
+  return (a === null) === (b === null) && (a === null || b === null || b > a);
+}
+const periodMessage = "체크아웃은 체크인 다음 날 이후로, 둘을 함께 골라 주세요";
+
+export const stayInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    alias: stayAlias.nullish(),
+    address: z.string().max(300).nullish(),
+    lat: latitude,
+    lng: longitude,
+    mapUrl: z.url().max(2000).nullish(),
+    /** 묵는 기간 (선택): 체크인 날 */
+    checkIn: z.iso.date().nullish(),
+    /** 체크아웃 날 (체크인보다 뒤) */
+    checkOut: z.iso.date().nullish(),
+  })
+  .refine(periodOk, { message: periodMessage, path: ["checkOut"] });
 export type StayInput = z.infer<typeof stayInputSchema>;
 
 export const staySchema = z.object({
@@ -471,14 +485,31 @@ export const staySchema = z.object({
   lat: z.number(),
   lng: z.number(),
   mapUrl: z.string().nullable(),
+  /** 묵는 기간 (없으면 둘 다 null). 체크인 날 밤부터 체크아웃 전날 밤까지 묵는다 */
+  checkIn: z.iso.date().nullable(),
+  checkOut: z.iso.date().nullable(),
   createdAt: z.iso.datetime(),
 });
 export type Stay = z.infer<typeof staySchema>;
 
 export const stayListSchema = z.object({ stays: z.array(staySchema) });
 
-/** 숙소 고치기: 지금은 별칭만 (null이나 빈 글자면 지우기) */
-export const stayPatchSchema = z.object({ alias: stayAlias.nullable() });
+/**
+ * 숙소 고치기: 별칭(null이나 빈 글자면 지우기)·묵는 기간. 빠진 필드는 그대로.
+ * 기간은 체크인·체크아웃을 함께 보낸다 (둘 다 null이면 기간 지우기).
+ */
+export const stayPatchSchema = z
+  .object({
+    alias: stayAlias.nullable(),
+    checkIn: z.iso.date().nullable(),
+    checkOut: z.iso.date().nullable(),
+  })
+  .partial()
+  .refine((v) => (v.checkIn === undefined) === (v.checkOut === undefined), {
+    message: "체크인과 체크아웃은 함께 보내야 해요",
+    path: ["checkOut"],
+  })
+  .refine(periodOk, { message: periodMessage, path: ["checkOut"] });
 export type StayPatch = z.infer<typeof stayPatchSchema>;
 
 /** 구글 지도 링크(공유 짧은 링크 포함)에서 꺼낸 장소. 이름이 링크에 없으면 null — 화면에서 입력한다 */

@@ -34,6 +34,8 @@ const stay = (name: string, over: Partial<Stay> = {}): Stay => ({
   lat: 34.7,
   lng: 135.2,
   mapUrl: `https://www.google.com/maps/search/?api=1&query=x&query_place_id=ChIJ-${name}`,
+  checkIn: null,
+  checkOut: null,
   createdAt: "2027-01-01T00:00:00.000Z",
   ...over,
 });
@@ -101,6 +103,19 @@ describe("하루 앞뒤의 기본 숙소 줄", () => {
         dayBookends({ ...trip, date: "2027-03-02", dayItems: noStay, allItems: noStay, stays: [] }),
       ),
     ).toEqual({ depart: "미정", return: "미정" });
+  });
+
+  test("묵는 기간이 정해진 숙소가 먼저: 체크인 날 밤부터 체크아웃 전날 밤까지", () => {
+    const osaka = stay("osaka", { checkIn: "2027-03-01", checkOut: "2027-03-02" });
+    const kobe = stay("kobe", { checkIn: "2027-03-02", checkOut: "2027-03-03" });
+    const stays = [osaka, kobe];
+    // 숙소 일정(오사카 호텔)이 있어도 기간이 정해진 숙소를 쓴다
+    expect(stayForNight("2027-03-01", all, stays)?.placeName).toBe("osaka");
+    expect(stayForNight("2027-03-02", all, stays)?.placeName).toBe("kobe");
+    // 기간 밖의 밤은 기존 규칙 (숙소 일정)
+    expect(stayForNight("2027-03-03", all, stays)?.title).toBe("오사카 호텔");
+    // 중간 날: 전날 밤 숙소에서 출발해 그날 밤 숙소로 돌아간다
+    expect(on("2027-03-02", d2, stays)).toEqual({ depart: "osaka", return: "kobe" });
   });
 
   test("장소 정보가 없는 숙소 일정(이름만)은 건너뛴다", () => {

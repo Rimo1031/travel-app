@@ -215,6 +215,100 @@ describe("숙소 API", () => {
     expect((await prisma.stay.findUniqueOrThrow({ where: { id: stay.id } })).alias).toBeNull();
   });
 
+  test("묵는 기간: 만들 때·추가할 때 주고, 바꾸고, 지운다. 별칭만 고치면 기간은 그대로", async () => {
+    const kim = await user("kim");
+    const long = { ...trip, endDate: "2027-03-04" };
+    const tripId = (
+      await app.inject({
+        method: "POST",
+        url: "/api/trips",
+        headers: kim.h,
+        payload: { ...long, stays: [{ ...inn, checkIn: "2027-03-01", checkOut: "2027-03-03" }] },
+      })
+    ).json().id;
+    const [first] = (await app.inject({ url: `/api/trips/${tripId}/stays`, headers: kim.h })).json()
+      .stays;
+    expect(first).toMatchObject({ checkIn: "2027-03-01", checkOut: "2027-03-03" });
+
+    const added = await app.inject({
+      method: "POST",
+      url: `/api/trips/${tripId}/stays`,
+      headers: kim.h,
+      payload: {
+        name: "제주 호텔",
+        lat: 33.5,
+        lng: 126.5,
+        checkIn: "2027-03-03",
+        checkOut: "2027-03-04",
+      },
+    });
+    expect(added.json()).toMatchObject({ checkIn: "2027-03-03", checkOut: "2027-03-04" });
+    // 기간 없이도 추가할 수 있다
+    const plain = await app.inject({
+      method: "POST",
+      url: `/api/trips/${tripId}/stays`,
+      headers: kim.h,
+      payload: { name: "게스트하우스", lat: 33.5, lng: 126.5 },
+    });
+    expect(plain.json()).toMatchObject({ checkIn: null, checkOut: null });
+
+    const patch = (payload: object) =>
+      app.inject({ method: "PATCH", url: `/api/stays/${first.id}`, headers: kim.h, payload });
+    expect((await patch({ checkIn: "2027-03-02", checkOut: "2027-03-04" })).json()).toMatchObject({
+      checkIn: "2027-03-02",
+      checkOut: "2027-03-04",
+      alias: null,
+    });
+    expect((await patch({ alias: "바다 숙소" })).json()).toMatchObject({
+      alias: "바다 숙소",
+      checkIn: "2027-03-02",
+      checkOut: "2027-03-04",
+    });
+    expect((await patch({ checkIn: null, checkOut: null })).json()).toMatchObject({
+      alias: "바다 숙소",
+      checkIn: null,
+      checkOut: null,
+    });
+  });
+
+  test("묵는 기간은 여행 기간 안, 체크아웃은 체크인 뒤, 둘을 함께 (아니면 400)", async () => {
+    const kim = await user("kim");
+    const tripId = (
+      await app.inject({ method: "POST", url: "/api/trips", headers: kim.h, payload: trip })
+    ).json().id;
+    const add = (period: object) =>
+      app.inject({
+        method: "POST",
+        url: `/api/trips/${tripId}/stays`,
+        headers: kim.h,
+        payload: { ...inn, ...period },
+      });
+    const outside = await add({ checkIn: "2027-02-28", checkOut: "2027-03-01" });
+    expect(outside.statusCode).toBe(400);
+    expect(outside.json()).toMatchObject({ error: "stay_out_of_range" });
+    expect((await add({ checkIn: "2027-03-01", checkOut: "2027-03-03" })).statusCode).toBe(400);
+    expect((await add({ checkIn: "2027-03-02", checkOut: "2027-03-01" })).statusCode).toBe(400);
+    expect((await add({ checkIn: "2027-03-01", checkOut: "2027-03-01" })).statusCode).toBe(400);
+    expect((await add({ checkIn: "2027-03-01" })).statusCode).toBe(400);
+
+    const ok = await add({ checkIn: "2027-03-01", checkOut: "2027-03-02" });
+    expect(ok.statusCode).toBe(201);
+    const patch = (payload: object) =>
+      app.inject({ method: "PATCH", url: `/api/stays/${ok.json().id}`, headers: kim.h, payload });
+    expect((await patch({ checkIn: "2027-03-01" })).statusCode).toBe(400);
+    expect((await patch({ checkIn: "2027-03-01", checkOut: "2027-03-05" })).statusCode).toBe(400);
+
+    // 여행을 만들 때 함께 보낸 숙소도 같은 규칙 (여행도 만들어지지 않는다)
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/trips",
+      headers: kim.h,
+      payload: { ...trip, stays: [{ ...inn, checkIn: "2027-03-01", checkOut: "2027-03-09" }] },
+    });
+    expect(created.statusCode).toBe(400);
+    expect(await prisma.trip.count()).toBe(1);
+  });
+
   test("수정(PUT)에 숙소를 보내도 무시한다", async () => {
     const kim = await user("kim");
     const tripId = (

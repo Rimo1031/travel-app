@@ -95,6 +95,9 @@ model Stay {
   lat       Float
   lng       Float
   mapUrl    String?  @map("map_url")
+  /// 묵는 기간 (선택): 체크인 날 ~ 체크아웃 날. 둘 다 있거나 둘 다 없다 (DB CHECK). 여행 기간 안 (trips 모듈에서 검증)
+  checkIn   DateTime? @map("check_in") @db.Date
+  checkOut  DateTime? @map("check_out") @db.Date
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
 
