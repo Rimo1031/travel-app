@@ -1,11 +1,31 @@
-import { CalendarPlus, Ellipsis, MapPinned, Plus, RefreshCw, Share2, Trash2 } from "lucide-react";
+import type { TripItem } from "@travel/shared";
+import {
+  ArrowUpDown,
+  BedDouble,
+  CalendarPlus,
+  CalendarSync,
+  Check,
+  Cloud,
+  CloudRain,
+  EllipsisVertical,
+  GripVertical,
+  type LucideIcon,
+  Navigation,
+  Plus,
+  RefreshCw,
+  Share2,
+  Sparkles,
+  Sun,
+  Trash2,
+  Undo2,
+} from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Button, IconButton } from "../ui/button.tsx";
+import { Button, buttonClass, IconButton } from "../ui/button.tsx";
 import { cn } from "../ui/cn.ts";
 import { Badge, EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
 import { Select, TextArea, TextField } from "../ui/field.tsx";
-import { type ItineraryItemView, ItineraryList, ItineraryRow } from "../ui/itinerary.tsx";
 import { DayTabs } from "../ui/tabs.tsx";
+import { CategoryIcon, ItemPlaceLine, PlaceLinks } from "../ui/trip-item.tsx";
 
 /* ── 샘플 데이터 (합성) ───────────────────────────────────────────── */
 
@@ -18,78 +38,99 @@ const days = [
 
 const dayTitles: Record<string, string> = {
   d1: "3월 1일 월요일",
-  d2: "3월 2일 화요일 · 오늘",
+  d2: "3월 2일 화요일",
   d3: "3월 3일 수요일",
   d4: "3월 4일 목요일",
 };
 
-const itemsByDay: Record<string, ItineraryItemView[]> = {
+/** 샘플 일정 하나 (화면 표시에 쓰는 필드만 채운다) */
+function sample(
+  id: string,
+  fields: Pick<TripItem, "title" | "category"> & Partial<TripItem>,
+): TripItem {
+  return {
+    id,
+    tripId: "sample",
+    date: "2027-03-02",
+    position: 0,
+    placeName: null,
+    address: null,
+    placeLat: null,
+    placeLng: null,
+    mapUrl: null,
+    placeId: null,
+    placeDescription: null,
+    memo: null,
+    visitedAt: null,
+    updatedAt: "2027-03-01T00:00:00.000Z",
+    ...fields,
+  };
+}
+
+const stay = { title: "애월 해안 펜션", lat: 33.4637, lng: 126.3105 };
+
+const itemsByDay: Record<string, TripItem[]> = {
   d1: [
-    {
-      id: "1a",
-      time: "10:30",
+    sample("1a", {
       title: "제주공항 도착",
-      place: "제주국제공항 1층 렌터카 셔틀",
-      status: "done",
-    },
-    { id: "1b", time: "12:00", title: "점심 · 고기국수", place: "자매국수 본점", status: "done" },
-    {
-      id: "1c",
-      time: "15:00",
-      title: "숙소 체크인",
-      place: "애월 해안 펜션",
-      memo: "현관 비밀번호는 문자로 옴",
-      status: "done",
-    },
+      category: "transport",
+      placeName: "제주국제공항",
+      placeLat: 33.5104,
+      placeLng: 126.4914,
+      memo: "1층 렌터카 셔틀 타는 곳",
+    }),
+    sample("1b", {
+      title: "점심",
+      category: "meal",
+      placeName: "자매국수 본점",
+      placeLat: 33.5005,
+      placeLng: 126.5163,
+    }),
   ],
   d2: [
-    {
-      id: "2a",
-      time: "08:30",
-      title: "아침 · 전복죽",
-      place: "애월 해안 펜션 근처",
-      status: "done",
-    },
-    {
-      id: "2b",
-      time: "10:00",
+    sample("2a", {
       title: "한림공원",
-      place: "제주시 한림읍 한림로 300",
+      category: "sight",
+      placeName: "한림공원",
+      placeLat: 33.3893,
+      placeLng: 126.2393,
+      placeDescription: "야자수길과 용암 동굴을 함께 걸을 수 있는 아열대 식물원",
       memo: "입장권 4인 현장 구매",
-      status: "now",
-    },
-    {
-      id: "2c",
-      time: "13:00",
-      title: "점심 · 협재 해변 카페",
-      place: "협재해수욕장",
-      status: "next",
-    },
-    {
-      id: "2d",
-      time: "15:30",
+    }),
+    sample("2b", {
+      title: "점심 · 해변 카페",
+      category: "meal",
+      placeName: "협재해수욕장",
+      placeLat: 33.394,
+      placeLng: 126.2397,
+    }),
+    sample("2c", {
       title: "오설록 티뮤지엄",
-      place: "서귀포시 안덕면",
-      status: "upcoming",
-    },
-    {
-      id: "2e",
-      time: "19:00",
-      title: "저녁 · 흑돼지",
-      place: "애월 흑돼지 거리",
-      status: "upcoming",
-    },
+      category: "sight",
+      placeName: "오설록 티뮤지엄",
+      placeLat: 33.3059,
+      placeLng: 126.2894,
+      placeDescription: "녹차밭 사이에 있는 차 박물관. 2층 전망대에서 차밭이 내려다보인다",
+    }),
+    sample("2d", { title: "저녁 · 흑돼지", category: "meal", placeName: "애월 흑돼지 거리" }),
   ],
   d3: [],
   d4: [
-    {
-      id: "4a",
-      time: "16:40",
+    sample("4a", {
       title: "제주공항 출발",
-      place: "제주국제공항 3층 출발장",
-      status: "upcoming",
-    },
+      category: "transport",
+      placeName: "제주국제공항",
+      placeLat: 33.5104,
+      placeLng: 126.4914,
+    }),
   ],
+};
+
+/** 하루 앞뒤 숙소 줄 (실제 규칙은 shared의 dayBookends) */
+const bookendsByDay: Record<string, { depart: boolean; return: boolean }> = {
+  d1: { depart: false, return: true },
+  d2: { depart: true, return: true },
+  d4: { depart: true, return: false },
 };
 
 /* ── 페이지 ──────────────────────────────────────────────────────── */
@@ -122,14 +163,14 @@ export function DesignPage() {
 
       <Section
         title="글자"
-        description="Pretendard 한 가지 서체로 모든 위계를 만듭니다. 시각과 날짜는 고정폭 숫자(tabular)로 정렬합니다."
+        description="Pretendard 한 가지 서체로 모든 위계를 만듭니다. 순서 번호, 날짜, 금액, 기온은 고정폭 숫자(tabular)로 정렬합니다."
       >
         <TypeScale />
       </Section>
 
       <Section
         title="모서리와 그림자"
-        description="그림자는 떠 있는 요소(변경 내역, 팝오버, 시트)에만 씁니다. 목록 행과 입력칸은 평평합니다."
+        description="그림자는 떠 있는 요소(메뉴, 시트, 끌고 있는 행)에만 씁니다. 목록 행과 입력칸은 평평합니다."
       >
         <Shape />
       </Section>
@@ -150,7 +191,7 @@ export function DesignPage() {
 
       <Section
         title="상태 표시"
-        description="배지는 일정의 시간상 상태와 AI 수정 여부를 나타냅니다. 안내 문구는 화면 안에 놓고, 모달로 띄우지 않습니다."
+        description="진한 배지는 지금 진행 중인 것 하나에만 씁니다. 안내 문구는 화면 안에 놓고, 모달로 띄우지 않습니다."
       >
         <StatusShowcase />
       </Section>
@@ -183,81 +224,305 @@ function Section({
   );
 }
 
-/* ── 조립 예시: 하루 일정 ──────────────────────────────────────── */
+/* ── 조립 예시: 일정 화면 + 홈 '오늘 일정' ─────────────────────────── */
 
 function AssembledExample() {
+  return (
+    <div className="mt-10 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <TripDayExample />
+      <HomeTodayExample />
+    </div>
+  );
+}
+
+function TripDayExample() {
   const [day, setDay] = useState("d2");
-  const [added, setAdded] = useState<Record<string, ItineraryItemView[]>>({});
+  const [moving, setMoving] = useState(false);
+  const [added, setAdded] = useState<Record<string, TripItem[]>>({});
   const items = [...(itemsByDay[day] ?? []), ...(added[day] ?? [])];
+  const bookends = items.length > 0 ? bookendsByDay[day] : undefined;
   const addItem = () =>
     setAdded((prev) => {
       const list = prev[day] ?? [];
-      const item: ItineraryItemView = {
-        id: `${day}-new-${list.length}`,
+      const item = sample(`${day}-new-${list.length}`, {
         title: "새 일정",
-        memo: "시간과 장소를 정해 주세요",
-        status: "upcoming",
-      };
+        category: null,
+        memo: "눌러서 장소를 골라 주세요",
+      });
       return { ...prev, [day]: [...list, item] };
     });
 
   return (
-    <div className="mt-10 overflow-hidden rounded-xl border border-line">
-      {/* 일정 */}
-      <section aria-labelledby="ex-trip-title" className="min-w-0 p-5 md:p-6">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 id="ex-trip-title" className="text-title font-bold text-ink">
-              제주 가족여행
-            </h2>
-            <p className="tabular mt-0.5 text-label text-ink-3">2027. 3. 1 – 3. 4 · 4명</p>
-          </div>
-          <div className="flex shrink-0 gap-1">
-            <IconButton label="지도에서 보기" icon={MapPinned} />
-            <IconButton label="공유" icon={Share2} />
-            <IconButton label="더 보기" icon={Ellipsis} />
-          </div>
+    <section
+      aria-labelledby="ex-trip-title"
+      className="min-w-0 rounded-xl border border-line p-5 md:p-6"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="ex-trip-title" className="text-headline font-bold text-ink">
+            제주 가족여행
+          </h2>
+          <p className="tabular mt-0.5 text-label text-ink-3">3월 1일 – 3월 4일 · 제주</p>
         </div>
-
-        <div className="mt-5">
-          <DayTabs tabs={days} value={day} onChange={setDay} idPrefix="ex" label="여행 날짜" />
+        <div className="flex shrink-0 items-center gap-1">
+          <Button variant="ghost" icon={BedDouble} aria-label="숙소 1곳">
+            숙소 <span className="tabular text-ink-3">1</span>
+          </Button>
+          <IconButton label="여행 관리" icon={EllipsisVertical} />
         </div>
+      </div>
 
-        <div
-          id={`ex-panel-${day}`}
-          role="tabpanel"
-          aria-labelledby={`ex-tab-${day}`}
-          className="mt-6"
-        >
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h3 className="text-subtitle font-semibold text-ink">{dayTitles[day]}</h3>
-            <Button icon={Plus} size="md" onClick={addItem}>
-              일정 추가
-            </Button>
-          </div>
-          {items.length > 0 ? (
-            <div key={day} className="animate-enter">
-              <ItineraryList label={`${dayTitles[day]} 일정`}>
-                {items.map((item) => (
-                  <ItineraryRow key={item.id} item={item} onSelect={() => {}} />
-                ))}
-              </ItineraryList>
-            </div>
-          ) : (
-            <EmptyState
-              icon={<CalendarPlus size={24} aria-hidden />}
-              title="이 날은 아직 일정이 없어요"
-              description="위의 '일정 추가'로 가고 싶은 곳을 넣어 보세요."
-              action={
-                <Button variant="secondary" icon={Plus} onClick={addItem}>
+      <div className="mt-5">
+        <DayTabs
+          tabs={days}
+          value={day}
+          onChange={(id) => {
+            setDay(id);
+            setMoving(false);
+          }}
+          idPrefix="ex"
+          label="여행 날짜"
+        />
+      </div>
+
+      <div
+        id={`ex-panel-${day}`}
+        role="tabpanel"
+        aria-labelledby={`ex-tab-${day}`}
+        className="mt-6"
+      >
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <h3 className="text-subtitle font-semibold whitespace-nowrap text-ink">
+            {dayTitles[day]}
+            {items.length > 0 && (
+              <span className="tabular ml-1.5 text-label font-normal text-ink-3">
+                · {items.length}개
+              </span>
+            )}
+          </h3>
+          <div className="ml-auto flex items-center gap-1">
+            {moving ? (
+              <Button icon={Check} onClick={() => setMoving(false)}>
+                완료
+              </Button>
+            ) : (
+              <>
+                {items.length > 0 && (
+                  <Button variant="ghost" icon={ArrowUpDown} onClick={() => setMoving(true)}>
+                    일정 옮기기
+                  </Button>
+                )}
+                <Button icon={Plus} onClick={addItem}>
                   일정 추가
                 </Button>
-              }
-            />
-          )}
+              </>
+            )}
+          </div>
         </div>
-      </section>
+        {moving && (
+          <p className="mb-2 text-caption text-ink-3" role="status">
+            손잡이를 끌어 순서를 바꾸고, 오른쪽 달력 버튼으로 다른 날로 옮겨요.
+          </p>
+        )}
+        {items.length > 0 ? (
+          <div key={day} className="animate-enter">
+            {bookends?.depart && <SampleBookend kind="depart" hideLinks={moving} />}
+            <ol aria-label={`${dayTitles[day]} 일정`} className="flex flex-col">
+              {items.map((item, i) => (
+                <SampleRow key={item.id} item={item} order={i + 1} moving={moving} />
+              ))}
+            </ol>
+            {bookends?.return && <SampleBookend kind="return" hideLinks={moving} />}
+          </div>
+        ) : (
+          <EmptyState
+            icon={<CalendarPlus size={24} aria-hidden />}
+            title="이 날은 아직 일정이 없어요"
+            description="위의 '일정 추가'로 가고 싶은 곳을 넣어 보세요."
+          />
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** 일정 화면의 한 줄 (trip-page의 SortableRow와 같은 모양, 끌기·편집은 없다) */
+function SampleRow({ item, order, moving }: { item: TripItem; order: number; moving: boolean }) {
+  return (
+    <li className="flex items-center gap-1 border-b border-line last:border-b-0">
+      {moving && (
+        <span
+          aria-hidden
+          className="flex h-12 w-8 shrink-0 items-center justify-center rounded-sm text-ink-3"
+        >
+          <GripVertical size={18} />
+        </span>
+      )}
+      <button
+        type="button"
+        disabled={moving}
+        className={cn(
+          "flex min-w-0 flex-1 items-start gap-3 rounded-md py-3 pr-1 text-left transition-colors duration-150",
+          moving ? "pl-0" : "pl-1 hover:bg-subtle",
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "tabular mt-1.5 w-5 shrink-0 whitespace-nowrap text-right text-caption font-semibold",
+            item.placeLat != null ? "text-primary-ink" : "text-ink-3",
+          )}
+        >
+          {order}
+        </span>
+        <span className="mt-0.5">
+          <CategoryIcon category={item.category} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body font-semibold text-ink">{item.title}</span>
+          <ItemPlaceLine item={item} />
+          {item.memo && (
+            <span className="mt-1 line-clamp-2 block text-label text-ink-2">{item.memo}</span>
+          )}
+        </span>
+      </button>
+      {moving ? (
+        <IconButton label={`${item.title} 다른 날로 옮기기`} icon={CalendarSync} />
+      ) : (
+        <PlaceLinks item={item} />
+      )}
+    </li>
+  );
+}
+
+/** 하루 앞뒤의 숙소 줄: 번호·편집 없이 지도·길찾기만 */
+function SampleBookend({ kind, hideLinks }: { kind: "depart" | "return"; hideLinks: boolean }) {
+  const title = kind === "depart" ? "숙소에서 출발" : "숙소로 돌아가기";
+  const asItem = sample(`${kind}-sample`, {
+    title: `${title}: ${stay.title}`,
+    category: "stay",
+    placeName: stay.title,
+    placeLat: stay.lat,
+    placeLng: stay.lng,
+  });
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-1 border-line",
+        kind === "depart" ? "border-b" : "border-t",
+      )}
+    >
+      <div className="flex min-w-0 flex-1 items-start gap-3 py-3 pr-1 pl-1">
+        <span aria-hidden className="w-5 shrink-0" />
+        <span className="mt-0.5">
+          <CategoryIcon category="stay" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body font-semibold text-ink-2">{title}</span>
+          <span className="mt-0.5 block truncate text-label text-ink-3">{stay.title}</span>
+        </span>
+      </div>
+      {!hideLinks && <PlaceLinks item={asItem} />}
     </div>
+  );
+}
+
+const sampleHours: Array<{
+  h: number;
+  Icon: LucideIcon;
+  label: string;
+  temp: number;
+  pop: number;
+}> = [
+  { h: 11, Icon: Sun, label: "맑음", temp: 17, pop: 0 },
+  { h: 12, Icon: Sun, label: "맑음", temp: 18, pop: 10 },
+  { h: 13, Icon: Cloud, label: "흐림", temp: 18, pop: 30 },
+  { h: 14, Icon: CloudRain, label: "비", temp: 16, pop: 60 },
+  { h: 15, Icon: CloudRain, label: "비", temp: 15, pop: 70 },
+  { h: 16, Icon: Cloud, label: "흐림", temp: 15, pop: 40 },
+];
+
+/** 홈의 여행 중 카드 '오늘 일정' (home.tsx의 InTripCard 모양) */
+function HomeTodayExample() {
+  const [now, next] = [itemsByDay.d2?.[0], itemsByDay.d2?.[1]];
+  if (!now || !next) return null;
+  return (
+    <section aria-labelledby="ex-home-title" className="rounded-xl border border-line p-5">
+      <header>
+        <h2 id="ex-home-title" className="text-title font-bold text-ink">
+          제주 가족여행
+        </h2>
+        <p className="tabular mt-0.5 text-label text-ink-3">2일차 / 4일 · 3월 2일 화요일</p>
+      </header>
+      <div className="mt-5 border-t border-line pt-4">
+        <h3 className="text-subtitle font-semibold text-ink">오늘 일정</h3>
+
+        <section aria-label="오늘 여행지 날씨" className="mt-4">
+          <h4 className="text-label font-semibold text-ink-2">오늘 여행지 날씨</h4>
+          <ol className="relative -mx-1 mt-2 flex snap-x gap-1 overflow-x-auto px-1 pb-1">
+            {sampleHours.map(({ h, Icon, label, temp, pop }) => (
+              <li
+                key={h}
+                className="flex min-w-14 flex-1 snap-start flex-col items-center gap-1 rounded-md bg-subtle px-1.5 py-2"
+              >
+                <span className="tabular text-caption text-ink-3">{h}시</span>
+                <Icon size={20} aria-hidden className="text-ink-2" />
+                <span className="sr-only">{label}</span>
+                <span className="tabular text-label font-semibold text-ink">{temp}°</span>
+                <span
+                  className={cn(
+                    "tabular text-caption",
+                    pop >= 50 ? "font-semibold text-primary-ink" : "text-ink-3",
+                  )}
+                >
+                  <span className="sr-only">강수 확률 </span>
+                  {pop}%
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <div className="mt-3 flex flex-col gap-3">
+          <div aria-current="step" className="rounded-lg bg-primary-soft px-4 py-3">
+            <Badge tone="strong">진행 중</Badge>
+            <div className="mt-1.5 flex items-start gap-3">
+              <CategoryIcon category={now.category} />
+              <div className="min-w-0 flex-1">
+                <p className="text-body font-semibold text-ink">{now.title}</p>
+                <ItemPlaceLine item={now} />
+              </div>
+              <PlaceLinks item={now} />
+            </div>
+          </div>
+          <div className="rounded-lg border border-line px-4 py-3">
+            <p className="text-caption font-semibold text-ink-3">다음 일정</p>
+            <div className="mt-1.5 flex items-start gap-3">
+              <CategoryIcon category={next.category} />
+              <div className="min-w-0 flex-1">
+                <p className="text-body font-semibold text-ink">{next.title}</p>
+                <ItemPlaceLine item={next} />
+              </div>
+            </div>
+            <button type="button" className={cn(buttonClass({ size: "md", block: true }), "mt-3")}>
+              <Navigation size={18} aria-hidden />
+              길찾기
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-3 rounded-md bg-ai-soft px-4 py-3">
+          <p className="flex items-center gap-1.5 text-caption font-semibold text-ai">
+            <Sparkles size={14} aria-hidden />
+            AI 요약
+          </p>
+          <p className="mt-1 text-body text-pretty text-ink">
+            오전엔 한림공원 동굴과 야자수길을 걷고, 점심 뒤 오설록 차밭에서 쉬어 가는 느긋한
+            하루예요.
+          </p>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -320,7 +585,7 @@ const colorGroups: Array<{ title: string; swatches: Swatch[] }> = [
     title: "중립",
     swatches: [
       { name: "bg", value: "#ffffff", use: "기본 바탕" },
-      { name: "subtle", value: "#f3f5f7", use: "보조 면, 사이드 패널" },
+      { name: "subtle", value: "#f3f5f7", use: "보조 면, 분류 타일" },
       { name: "muted", value: "#e9ecef", use: "눌림, 스켈레톤" },
       { name: "line", value: "#e5e8eb", use: "구분선, 카드 테두리" },
       { name: "line-control", value: "#848e9b", use: "입력칸 테두리", dark: true },
@@ -344,7 +609,7 @@ const colorGroups: Array<{ title: string; swatches: Swatch[] }> = [
       { name: "warning", value: "#a35200", use: "주의", dark: true },
       { name: "danger", value: "#d43f17", use: "삭제, 오류", dark: true },
       { name: "ai", value: "#0b7a75", use: "AI가 만든 내용", dark: true },
-      { name: "ai-soft", value: "#e3f5f3", use: "AI 수정 행 바탕" },
+      { name: "ai-soft", value: "#e3f5f3", use: "AI 요약 상자 바탕" },
     ],
   },
 ];
@@ -411,7 +676,7 @@ const typeSteps = [
     cls: "text-caption",
     name: "caption",
     spec: "13 / 18 · Regular",
-    sample: "09:42 · 마지막 수정",
+    sample: "일정 4개 · 3월 2일 화요일",
   },
 ];
 
@@ -430,8 +695,8 @@ function TypeScale() {
       ))}
       <div className="grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-4 py-4 sm:grid-cols-[120px_160px_minmax(0,1fr)]">
         <dt className="text-label font-semibold text-ink">tabular</dt>
-        <dd className="hidden text-caption text-ink-3 sm:block">시각·날짜·금액</dd>
-        <dd className="tabular text-body text-ink">08:30 · 10:00 · 13:00 · 19:00</dd>
+        <dd className="hidden text-caption text-ink-3 sm:block">순서·날짜·금액·기온</dd>
+        <dd className="tabular text-body text-ink">1 2 3 4 · 3.2 화 · 12,400원 · 18°</dd>
       </div>
     </dl>
   );
@@ -441,8 +706,8 @@ function Shape() {
   const radii = [
     { name: "sm", px: "8px", cls: "rounded-sm", use: "배지, 작은 버튼" },
     { name: "md", px: "12px", cls: "rounded-md", use: "버튼, 입력, 목록 행" },
-    { name: "lg", px: "16px", cls: "rounded-lg", use: "떠 있는 카드" },
-    { name: "xl", px: "20px", cls: "rounded-xl", use: "말풍선, 큰 컨테이너" },
+    { name: "lg", px: "16px", cls: "rounded-lg", use: "메뉴, 진행 중·다음 상자" },
+    { name: "xl", px: "20px", cls: "rounded-xl", use: "홈 카드, 지도, 시트" },
   ];
   return (
     <div className="grid gap-10 lg:grid-cols-2">
@@ -461,12 +726,12 @@ function Shape() {
         <li>
           <div className="h-16 rounded-lg bg-bg shadow-raised" aria-hidden />
           <p className="mt-3 text-label font-semibold text-ink">raised</p>
-          <p className="text-caption text-ink-3">변경 내역, 카드</p>
+          <p className="text-caption text-ink-3">segmented 고른 칸, 지도 핀</p>
         </li>
         <li>
           <div className="h-16 rounded-lg bg-bg shadow-overlay" aria-hidden />
           <p className="mt-3 text-label font-semibold text-ink">overlay</p>
-          <p className="text-caption text-ink-3">팝오버, 바텀시트</p>
+          <p className="text-caption text-ink-3">메뉴, 시트, 끌고 있는 행</p>
         </li>
       </ul>
     </div>
@@ -536,7 +801,12 @@ function Fields() {
   return (
     <div className="grid max-w-3xl gap-x-6 gap-y-6 md:grid-cols-2">
       <TextField label="일정 이름" placeholder="예: 한림공원" defaultValue="한림공원" />
-      <TextField label="시작 시각" type="time" defaultValue="10:00" className="tabular" />
+      <TextField
+        label="별칭"
+        optional
+        placeholder="예: 첫날 숙소"
+        hint="정하면 목록과 일정 제목에 숙소 이름 대신 보여요."
+      />
       <TextField
         label="장소"
         optional
@@ -572,23 +842,32 @@ function StatusShowcase() {
   return (
     <div className="grid gap-10 lg:grid-cols-2">
       <div className="divide-y divide-line border-y border-line">
-        <Row label="일정 상태">
-          <Badge tone="neutral">완료</Badge>
+        <Row label="진행 · 예정">
           <Badge tone="strong">진행 중</Badge>
-          <Badge tone="primary">다음</Badge>
+          <Badge tone="strong">2일차</Badge>
+          <Badge tone="primary">D-12</Badge>
+          <Badge tone="primary">나</Badge>
         </Row>
-        <Row label="기타">
+        <Row label="일정 채우기">
+          <Badge tone="success">모든 날 일정 있음</Badge>
+          <Badge tone="warning">일정 없는 날 1</Badge>
+        </Row>
+        <Row label="AI">
           <Badge tone="ai">AI 요약</Badge>
-          <Badge tone="warning">예약 필요</Badge>
-          <Badge tone="danger">취소됨</Badge>
         </Row>
       </div>
       <div className="flex flex-col gap-3">
-        <Notice tone="ai" title="AI가 오늘 일정을 요약했어요">
-          AI가 만든 내용은 청록색으로 표시됩니다.
-        </Notice>
-        <Notice tone="warning" title="오설록 티뮤지엄은 17:00에 입장 마감이에요">
-          15:30 도착이면 관람 시간이 1시간 반 정도예요.
+        <Notice
+          tone="success"
+          title="'협재 해변'을(를) 3일차로 옮겼어요"
+          action={
+            <Button size="sm" variant="ghost" icon={Undo2}>
+              되돌리기
+            </Button>
+          }
+        />
+        <Notice tone="warning" title="3일차에 일정이 없어요">
+          일정 화면에서 가고 싶은 곳을 넣어 보세요.
         </Notice>
         <Notice
           tone="danger"
@@ -635,8 +914,9 @@ function LoadingAndEmpty() {
       >
         <span className="sr-only">일정을 불러오는 중입니다</span>
         {[0, 1, 2].map((i) => (
-          <div key={i} className="flex items-start gap-4 px-4 py-3.5">
-            <Skeleton className="h-5 w-12" />
+          <div key={i} className="flex items-start gap-3 border-b border-line py-3 last:border-b-0">
+            <Skeleton className="mt-1 h-4 w-5" />
+            <Skeleton className="size-8 rounded-md" />
             <div className="flex-1 space-y-2">
               <Skeleton className="h-5 w-2/3" />
               <Skeleton className="h-4 w-1/2" />
