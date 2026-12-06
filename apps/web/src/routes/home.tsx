@@ -325,7 +325,7 @@ function NowNext({
 }
 
 /**
- * 일정 하나를 방문함으로 체크한다 (PUT /api/items/:id/visit, 멱등). 같은 일정은 한 번만 부르고,
+ * 일정 하나를 방문함으로 체크한다 (PUT /api/items/:id/visit, 멱등 — 그날 앞순서의 체크 안 된 일정도 함께). 같은 일정은 한 번만 부르고,
  * 실패하면 다음 위치 갱신 때 다시 시도한다. 결과는 홈 화면 데이터에 바로 반영한다.
  */
 function useAutoVisit(tripId: string, itemId: string | null) {
@@ -345,6 +345,8 @@ function useAutoVisit(tripId: string, itemId: string | null) {
             }
           : v,
       );
+      // 서버가 앞순서의 체크 안 된 일정도 함께 체크한다: 홈·일정 목록을 다시 불러온다
+      void queryClient.invalidateQueries({ queryKey: ["home"] });
       void queryClient.invalidateQueries({ queryKey: ["trip-items", tripId] });
     },
     onError: (_err, id) => {

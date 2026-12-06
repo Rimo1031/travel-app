@@ -968,16 +968,23 @@ function EditForm({
   });
 
   // 방문함: 저장 버튼과 따로 바로 반영한다 (체크 PUT·해제 DELETE, 둘 다 멱등)
-  // 해제하면 서버가 그날 뒷순서 일정의 방문함도 함께 해제한다: 그런 일정이 있으면 먼저 묻는다
+  // 서버는 체크하면 그날 앞순서의 체크 안 된 일정도, 해제하면 뒷순서의 체크된 일정도 함께 바꾼다:
+  // 그런 일정이 있으면 먼저 묻는다
   const [visitedAt, setVisitedAt] = useState(editing.visitedAt);
-  const [confirmUnvisit, setConfirmUnvisit] = useState<TripItem[] | null>(null);
-  /** 이 일정보다 뒷순서이면서 방문함인 같은 날 일정 (목록 순서 = 서버 정렬) */
-  function laterVisited(): TripItem[] {
+  const [confirmVisit, setConfirmVisit] = useState<{
+    visited: boolean;
+    items: TripItem[];
+  } | null>(null);
+  /** 함께 바뀔 같은 날 일정: 체크면 앞순서의 체크 안 된 것, 해제면 뒷순서의 체크된 것 (목록 순서 = 서버 정렬) */
+  function alsoChanged(visited: boolean): TripItem[] {
     const day = (queryClient.getQueryData<TripItem[]>(itemsKey(trip.id)) ?? []).filter(
       (i) => i.date === editing.date,
     );
-    const from = day.findIndex((i) => i.id === editing.id);
-    return from < 0 ? [] : day.slice(from + 1).filter((i) => i.visitedAt !== null);
+    const at = day.findIndex((i) => i.id === editing.id);
+    if (at < 0) return [];
+    return visited
+      ? day.slice(0, at).filter((i) => i.visitedAt === null)
+      : day.slice(at + 1).filter((i) => i.visitedAt !== null);
   }
   const visit = useMutation({
     mutationFn: (visited: boolean) =>
@@ -1028,24 +1035,28 @@ function EditForm({
         pending={visit.isPending}
         failed={visit.isError}
         onChange={(visited) => {
-          const later = visited ? [] : laterVisited();
-          if (later.length > 0) setConfirmUnvisit(later);
+          const items = alsoChanged(visited);
+          if (items.length > 0) setConfirmVisit({ visited, items });
           else visit.mutate(visited);
         }}
       />
       <Dialog
-        open={confirmUnvisit !== null}
-        onClose={() => setConfirmUnvisit(null)}
-        label="방문함 해제 확인"
+        open={confirmVisit !== null}
+        onClose={() => setConfirmVisit(null)}
+        label={confirmVisit?.visited ? "방문함 체크 확인" : "방문함 해제 확인"}
       >
-        {confirmUnvisit && (
+        {confirmVisit && (
           <div className="pt-2">
-            <p className="pr-8 text-title font-bold text-ink">방문함을 해제할까요?</p>
+            <p className="pr-8 text-title font-bold text-ink">
+              {confirmVisit.visited ? "방문함으로 체크할까요?" : "방문함을 해제할까요?"}
+            </p>
             <p className="mt-2 text-body text-ink-2">
-              그날 뒤 일정 {confirmUnvisit.length}개의 방문함도 함께 해제돼요.
+              {confirmVisit.visited
+                ? `그날 앞 일정 ${confirmVisit.items.length}개도 함께 방문함으로 체크돼요.`
+                : `그날 뒤 일정 ${confirmVisit.items.length}개의 방문함도 함께 해제돼요.`}
             </p>
             <ul className="mt-3 flex flex-col gap-1 rounded-md bg-subtle px-4 py-3">
-              {confirmUnvisit.map((i) => (
+              {confirmVisit.items.map((i) => (
                 <li key={i.id} className="truncate text-label text-ink-2">
                   {i.title}
                 </li>
@@ -1056,13 +1067,14 @@ function EditForm({
                 block
                 size="lg"
                 onClick={() => {
-                  setConfirmUnvisit(null);
-                  visit.mutate(false);
+                  const { visited } = confirmVisit;
+                  setConfirmVisit(null);
+                  visit.mutate(visited);
                 }}
               >
-                함께 해제
+                {confirmVisit.visited ? "함께 체크" : "함께 해제"}
               </Button>
-              <Button variant="ghost" block onClick={() => setConfirmUnvisit(null)}>
+              <Button variant="ghost" block onClick={() => setConfirmVisit(null)}>
                 취소
               </Button>
             </div>

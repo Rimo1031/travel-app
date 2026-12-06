@@ -147,10 +147,11 @@ export async function updateItem(
 }
 
 /**
- * 방문함 체크(visited=true)·해제(false). 멱등: 이미 그 상태면 아무것도 바꾸지 않는다.
- * - 체크: 조건부 갱신 한 번이라 가족이 동시에 불러도 처음 체크한 시각·사람이 남는다.
+ * 방문함 체크(visited=true)·해제(false). 방문은 그날 순서대로라고 본다:
+ * - 체크: 이 일정과 그날 앞순서의 체크 안 된 일정을 함께 체크한다 (결과는 늘 "처음부터 이 일정까지 감").
  * - 해제: 이 일정과 그날 뒷순서 일정의 방문함을 함께 해제한다 (결과는 늘 "이 일정부터 끝까지 안 감").
- *   방문 순서상 뒤 일정만 체크된 채로 남지 않게 한다. 각 일정도 조건부 갱신이라 겹쳐 불러도 같다.
+ * 멱등: 이미 그 상태인 일정은 바꾸지 않는다. 일정마다 조건부 갱신이라 가족이 동시에 불러도
+ * 처음 체크한 시각·사람이 남고 서로 덮어쓰지 않는다.
  * 방문 표시는 일정 편집이 아니므로 updatedAt·updatedBy는 그대로 둔다. 항목이 없으면 null.
  */
 export async function setItemVisited(
@@ -163,19 +164,27 @@ export async function setItemVisited(
     select: { id: true, tripId: true, date: true, updatedAt: true },
   });
   if (!found) return null;
+  const day = await prisma.tripItem.findMany({
+    where: { tripId: found.tripId, date: found.date },
+    orderBy: itemOrder,
+    select: { id: true, updatedAt: true, visitedAt: true },
+  });
+  const at = day.findIndex((i) => i.id === found.id);
   if (visited) {
-    await prisma.tripItem.updateMany({
-      where: { id: found.id, visitedAt: null },
-      data: { visitedAt: new Date(), visitedById: scope.userId, updatedAt: found.updatedAt },
-    });
+    // 처음부터 이 일정까지 (아직 체크 안 된 것만)
+    const targets = day.slice(0, at + 1).filter((i) => i.visitedAt === null);
+    const now = new Date();
+    await prisma.$transaction(
+      targets.map((t) =>
+        prisma.tripItem.updateMany({
+          where: { id: t.id, visitedAt: null },
+          data: { visitedAt: now, visitedById: scope.userId, updatedAt: t.updatedAt },
+        }),
+      ),
+    );
   } else {
-    const day = await prisma.tripItem.findMany({
-      where: { tripId: found.tripId, date: found.date },
-      orderBy: itemOrder,
-      select: { id: true, updatedAt: true, visitedAt: true },
-    });
-    const from = day.findIndex((i) => i.id === found.id);
-    const targets = day.slice(Math.max(from, 0)).filter((i) => i.visitedAt !== null);
+    // 이 일정부터 끝까지 (체크된 것만)
+    const targets = day.slice(Math.max(at, 0)).filter((i) => i.visitedAt !== null);
     await prisma.$transaction(
       targets.map((t) =>
         prisma.tripItem.updateMany({

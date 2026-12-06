@@ -359,7 +359,13 @@ describe("방문함 체크·해제", () => {
       await add("2027-03-01", "d"),
     ];
     const other = await add("2027-03-02", "다음 날");
-    for (const i of [a, b, d, other]) await setItemVisited(scope, i.id, true);
+    // 중간(c)만 빠진 상태: 체크 API로는 앞 일정이 함께 체크돼 만들 수 없어 DB에 바로 넣는다
+    // (이 규칙 전에 체크됐거나 가족이 동시에 고친 경우에 생길 수 있다)
+    await prisma.tripItem.updateMany({
+      where: { id: { in: [a.id, b.id, d.id, other.id] } },
+      data: { visitedAt: new Date() },
+    });
+    const dBefore = await prisma.tripItem.findUniqueOrThrow({ where: { id: d.id } });
 
     const visitedTitles = async () =>
       (await listItems(scope, trip.id))?.filter((i) => i.visitedAt !== null).map((i) => i.title);
@@ -369,8 +375,8 @@ describe("방문함 체크·해제", () => {
     expect(result).toMatchObject({ title: "b", visitedAt: null });
     expect(await visitedTitles()).toEqual(["a", "다음 날"]);
     // 방문 표시는 편집이 아니다: 뒤 일정의 updatedAt도 그대로
-    const dNow = (await listItems(scope, trip.id))?.find((i) => i.id === d.id);
-    expect(dNow?.updatedAt).toBe(d.updatedAt);
+    const dNow = await prisma.tripItem.findUniqueOrThrow({ where: { id: d.id } });
+    expect(dNow.updatedAt).toEqual(dBefore.updatedAt);
 
     // 다시 해제해도 같다
     await setItemVisited(scope, b.id, false);
@@ -382,6 +388,51 @@ describe("방문함 체크·해제", () => {
     await setItemVisited(scope, c.id, true);
     await setItemVisited(scope, a.id, false);
     expect(await visitedTitles()).toEqual(["d", "다음 날"]);
+  });
+
+  test("체크하면 그날 앞순서의 체크 안 된 일정도 함께 체크된다 (뒤 일정·다른 날은 그대로)", async () => {
+    const mom = await makeScope("mom");
+    const dad = await familyMember(mom, "dad");
+    const trip = await createTrip(mom, jeju);
+    const items = [];
+    for (const t of ["a", "b", "c", "d"]) {
+      const i = await createItem(mom, trip.id, { date: "2027-03-01", title: t });
+      if (!i) throw new Error("item not created");
+      items.push(i);
+    }
+    const next = await createItem(mom, trip.id, { date: "2027-03-02", title: "다음 날" });
+    const [a, b, c] = items as [(typeof items)[0], (typeof items)[0], (typeof items)[0]];
+
+    await setItemVisited(dad, a.id, true);
+    const aAt = (await prisma.tripItem.findUniqueOrThrow({ where: { id: a.id } })).visitedAt;
+    await setItemVisited(mom, c.id, true);
+
+    const rows = await prisma.tripItem.findMany({
+      where: { tripId: trip.id },
+      orderBy: [{ date: "asc" }, { position: "asc" }],
+    });
+    expect(rows.map((r) => [r.title, r.visitedAt !== null])).toEqual([
+      ["a", true],
+      ["b", true],
+      ["c", true],
+      ["d", false],
+      ["다음 날", false],
+    ]);
+    // 이미 체크된 a는 처음 체크한 시각·사람 그대로, 새로 체크된 b·c는 같은 시각·사람
+    const byTitle = Object.fromEntries(rows.map((r) => [r.title, r]));
+    expect(byTitle.a?.visitedAt).toEqual(aAt);
+    expect(byTitle.a?.visitedById).toBe(dad.userId);
+    expect(byTitle.b?.visitedById).toBe(mom.userId);
+    expect(byTitle.b?.visitedAt).toEqual(byTitle.c?.visitedAt);
+    // 방문 표시는 편집이 아니다
+    expect(byTitle.b?.updatedAt.toISOString()).toBe(b.updatedAt);
+    expect(next?.visitedAt).toBeNull();
+
+    // 다시 체크해도 같다
+    await setItemVisited(mom, c.id, true);
+    expect((await prisma.tripItem.findUniqueOrThrow({ where: { id: c.id } })).visitedAt).toEqual(
+      byTitle.c?.visitedAt,
+    );
   });
 
   test("동시에 해제·체크가 겹쳐도 끝 상태가 하나로 정해진다", async () => {
