@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  daySummarySchema,
   formatMoney,
   type HomeDay,
   type HomeView,
@@ -33,6 +34,7 @@ import {
   type LucideIcon,
   Navigation,
   Plus,
+  Sparkles,
   Sun,
   WalletCards,
 } from "lucide-react";
@@ -54,7 +56,7 @@ import {
 
 /*
  * 메인 화면. 서버(/api/home)가 여행지 현지 시각으로 상황과 시간대를 정해 준다.
- * - 여행 중: 첫 일정 방문 전까지 오늘 미리보기, 그 뒤로는 진행 중·다음 일정(현재 위치),
+ * - 여행 중: 첫 일정 방문 전까지 오늘 미리보기(AI 요약), 그 뒤로는 진행 중·다음 일정(현재 위치),
  *   오늘 일정을 다 돌면(위치가 없으면 20시부터) 오늘 마무리: 숙소 길찾기 + 내일 미리보기
  * - 여행 전: D-day, 일정 없는 날, 출발 전날 20시 이후에는 첫날 미리보기
  * - 여행 없음: 첫 여행 만들기
@@ -146,7 +148,7 @@ function TripTitleLink({ tripId, name }: { tripId: string; name: string }) {
 
 /**
  * 여행 중 화면의 아래쪽 내용 (고르는 규칙은 shared의 pickHomeMode).
- * - preview: 첫 일정 방문 전까지 — 오늘 미리보기 + 오늘 묵는 곳
+ * - preview: 첫 일정 방문 전까지 — AI 요약 + 오늘 미리보기 + 오늘 묵는 곳
  * - today: 현재 위치로 진행 중·다음 일정 (위치가 없으면 오늘 일정 전체)
  * - wrapup: 오늘 마무리 — 숙소 길찾기 + 내일 미리보기
  */
@@ -205,6 +207,10 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
         {mode === "preview" && (
           <>
             <h2 className="text-subtitle font-semibold text-ink">오늘 미리보기</h2>
+            {/* 요약은 관광 일정으로만 만든다 (서버의 day-summaries) */}
+            {today.items.some((i) => i.category === "sight") && (
+              <DaySummaryCard tripId={trip.id} date={today.date} />
+            )}
             <DayPreview day={today} />
             {stay && <StayLine stay={stay} />}
           </>
@@ -523,6 +529,43 @@ function DayList({ day, highlight = null }: { day: HomeDay; highlight?: string |
         );
       })}
     </ol>
+  );
+}
+
+/**
+ * 하루 일정의 AI 요약 (GET /api/trips/:id/days/:date/summary). 처음엔 만드는 데 몇 초 걸릴 수 있다.
+ * 요약이 없거나 실패하면 아무것도 그리지 않는다.
+ */
+function DaySummaryCard({ tripId, date }: { tripId: string; date: string }) {
+  const q = useQuery({
+    queryKey: ["day-summary", tripId, date],
+    queryFn: () => apiGet(`/api/trips/${tripId}/days/${date}/summary`, daySummarySchema),
+    // 서버가 일정이 바뀌었는지 보고 다시 만든다: 다시 열 때 확인해도 바뀌지 않았으면 바로 온다
+    staleTime: 60_000,
+    retry: false,
+  });
+  if (q.isPending) {
+    return (
+      <div role="status" className="mt-3 rounded-md bg-ai-soft px-4 py-3">
+        <p className="flex items-center gap-1.5 text-caption font-semibold text-ai">
+          <Sparkles size={14} aria-hidden />
+          AI가 오늘 일정을 요약하는 중이에요
+        </p>
+        <Skeleton className="mt-2 h-4 w-full" />
+        <Skeleton className="mt-1.5 h-4 w-2/3" />
+      </div>
+    );
+  }
+  const summary = q.data?.summary;
+  if (!summary) return null;
+  return (
+    <div className="mt-3 rounded-md bg-ai-soft px-4 py-3">
+      <p className="flex items-center gap-1.5 text-caption font-semibold text-ai">
+        <Sparkles size={14} aria-hidden />
+        AI 요약
+      </p>
+      <p className="mt-1 text-body text-pretty text-ink">{summary}</p>
+    </div>
   );
 }
 

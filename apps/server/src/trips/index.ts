@@ -1,6 +1,7 @@
 // trips 모듈: 여행과 일정 항목. 모든 함수는 auth가 만든 FamilyScope를 받아 그 가족의 데이터만 다룬다.
 // chat 모듈과 이후 MCP 엔드포인트도 이 함수들을 재사용한다.
 export type { Trip, TripItem } from "@travel/shared";
+export { getDaySummary, type StoredDaySummary, saveDaySummary } from "./day-summaries.ts";
 export { TripsRuleError } from "./errors.ts";
 export {
   createExpense,

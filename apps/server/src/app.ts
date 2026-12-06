@@ -13,6 +13,7 @@ import {
   type ResolveUserId,
 } from "./auth/index.ts";
 import { env } from "./config/env.ts";
+import { type DaySummarizer, defaultDaySummarizer } from "./day-summaries/index.ts";
 import { defaultFxClient, type FxClient } from "./fx/index.ts";
 import { defaultPlaceDescriber, type PlaceDescriber } from "./place-descriptions/index.ts";
 import { defaultPlacesClient, type PlacesClient } from "./places/index.ts";
@@ -44,6 +45,8 @@ export type AppDeps = {
    * 기본은 OPENAI_API_KEY로 만든 것 (테스트 환경에서는 실제 API를 부르지 않게 null).
    */
   placeDescriber?: PlaceDescriber | null;
+  /** 하루 일정 AI 요약. null이면 요약 없이. 기본은 OPENAI_API_KEY로 만든 것 (테스트 환경에서는 null) */
+  daySummarizer?: DaySummarizer | null;
 };
 
 export function buildApp(options: FastifyServerOptions = {}, deps: AppDeps = {}) {
@@ -79,6 +82,12 @@ export function buildApp(options: FastifyServerOptions = {}, deps: AppDeps = {})
       : env.NODE_ENV === "test"
         ? null
         : defaultPlaceDescriber(app.log);
+  const daySummarizer =
+    deps.daySummarizer !== undefined
+      ? deps.daySummarizer
+      : env.NODE_ENV === "test"
+        ? null
+        : defaultDaySummarizer(app.log);
 
   app.register(
     tripRoutes({
@@ -86,6 +95,7 @@ export function buildApp(options: FastifyServerOptions = {}, deps: AppDeps = {})
       weather: deps.weather === undefined ? defaultWeatherClient : deps.weather,
       fx: deps.fx ?? defaultFxClient,
       placeDescriber,
+      daySummarizer,
     }),
     { prefix: "/api" },
   );

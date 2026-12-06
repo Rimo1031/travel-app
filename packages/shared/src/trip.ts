@@ -304,6 +304,10 @@ export const homeViewSchema = z.discriminatedUnion("state", [
 ]);
 export type HomeView = z.infer<typeof homeViewSchema>;
 
+/** 하루 관광 일정의 AI 요약 (홈 '오늘 미리보기'). 관광 일정이 없거나 만들지 못하면 null */
+export const daySummarySchema = z.object({ summary: z.string().nullable() });
+export type DaySummary = z.infer<typeof daySummarySchema>;
+
 /* ── 날씨 ─────────────────────────────────────────────────────────── */
 
 export const weatherKindSchema = z.enum([

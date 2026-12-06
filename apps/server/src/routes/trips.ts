@@ -1,6 +1,7 @@
 import {
   apiErrorSchema,
   currencySchema,
+  daySummarySchema,
   expenseInputSchema,
   expenseListSchema,
   expensePatchSchema,
@@ -30,6 +31,7 @@ import {
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { authenticate, getMe, type ResolveUserId, scopeOf } from "../auth/index.ts";
+import type { DaySummarizer } from "../day-summaries/index.ts";
 import type { FxClient } from "../fx/index.ts";
 import type { PlaceDescriber } from "../place-descriptions/index.ts";
 import {
@@ -77,6 +79,8 @@ export type TripRouteDeps = {
   fx: FxClient;
   /** 장소를 넣으면 장소 설명을 만든다 (null이면 안 만든다) */
   placeDescriber?: PlaceDescriber | null;
+  /** 하루 일정 AI 요약 (null이면 요약 없이) */
+  daySummarizer?: DaySummarizer | null;
 };
 
 export function tripRoutes({
@@ -84,6 +88,7 @@ export function tripRoutes({
   weather,
   fx,
   placeDescriber,
+  daySummarizer,
 }: TripRouteDeps): FastifyPluginAsyncZod {
   const market: MarketRate = (currency) => fx.toKrw(currency);
   /** 응답을 기다리게 하지 않는다: 설명은 뒤에서 만들고, 다음 조회부터 보인다 */
@@ -364,6 +369,27 @@ export function tripRoutes({
         // 장소나 분류를 바꿔 식사·이동 장소가 됐을 수 있다
         describeLater([item]);
         return item;
+      },
+    );
+
+    /** 하루 일정의 AI 요약. 그날 일정이 그대로면 저장된 요약, 바뀌었으면 새로 만든다 (몇 초 걸릴 수 있다) */
+    app.get(
+      "/trips/:tripId/days/:date/summary",
+      {
+        schema: {
+          params: tripParams.extend({ date: z.iso.date() }),
+          response: { 200: daySummarySchema, ...errors },
+        },
+      },
+      async (req, reply) => {
+        const scope = scopeOf(req);
+        if (!daySummarizer) {
+          return (await getTrip(scope, req.params.tripId))
+            ? { summary: null }
+            : reply.code(404).send(notFound);
+        }
+        const r = await daySummarizer.summarize(scope, req.params.tripId, req.params.date);
+        return r ?? reply.code(404).send(notFound);
       },
     );
 

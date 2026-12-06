@@ -78,6 +78,7 @@ model Trip {
   stays           Stay[]
   expenses        Expense[]
   messages        ChatMessage[]
+  daySummaries    DaySummary[]
 
   @@index([familyId, startDate])
   @@map("trip")
@@ -145,6 +146,20 @@ model TripItem {
 
   @@index([tripId, date, position])
   @@map("trip_item")
+}
+
+/// 하루 일정의 AI 요약 (홈 '오늘 미리보기'). 그날 일정이 바뀌면(itemsHash가 달라지면) 다시 만든다.
+model DaySummary {
+  tripId    String   @map("trip_id")
+  date      DateTime @db.Date
+  /// 요약을 만든 일정 내용의 SHA-256 (hex). 지금 일정과 다르면 다시 만든다
+  itemsHash String   @map("items_hash")
+  summary   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@id([tripId, date])
+  @@map("day_summary")
 }
 
 /// 장소 설명. 구글 장소 ID마다 하나. 가족과 무관한 공용 정보다 (일정에는 FK 없이 place_id로 이어 붙인다).
