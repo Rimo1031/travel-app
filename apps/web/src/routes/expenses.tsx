@@ -44,6 +44,7 @@ import { cn } from "../ui/cn.ts";
 import { DateField } from "../ui/date-field.tsx";
 import { EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
 import { TextField } from "../ui/field.tsx";
+import { groupedChange, groupedText } from "../ui/number-input.ts";
 import { SelectMenu } from "../ui/select-menu.tsx";
 import { Sheet } from "../ui/sheet.tsx";
 import { formatDate, formatShortDate } from "../ui/trip-item.tsx";
@@ -532,7 +533,12 @@ function ExpenseForm({
     expense?.currency ?? (date === null && !draft ? "KRW" : trip.currency),
   );
   const [amountText, setAmountText] = useState(
-    expense ? minorToText(expense.amount, expense.currency) : "",
+    expense
+      ? groupedText(
+          minorToText(expense.amount, expense.currency),
+          currencyInfo(expense.currency).digits,
+        )
+      : "",
   );
   const [title, setTitle] = useState(expense?.title ?? draft?.title ?? "");
   const [category, setCategory] = useState<ExpenseCategory | null>(
@@ -550,7 +556,9 @@ function ExpenseForm({
   const [rateText, setRateText] = useState("");
   const [editRate, setEditRate] = useState(false);
   // 원화 직접 고치기 (카드 실제 청구액, 편집 때만)
-  const [krwText, setKrwText] = useState(expense?.krwManual ? String(expense.krwAmount) : "");
+  const [krwText, setKrwText] = useState(
+    expense?.krwManual ? groupedText(expense.krwAmount, 0) : "",
+  );
   const [manualKrw, setManualKrw] = useState(expense?.krwManual ?? false);
   const [showErrors, setShowErrors] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -695,7 +703,7 @@ function ExpenseForm({
               inputMode={info.digits > 0 ? "decimal" : "numeric"}
               autoComplete="off"
               value={amountText}
-              onChange={(e) => setAmountText(e.target.value)}
+              onChange={(e) => groupedChange(e, amountText, info.digits, setAmountText)}
               placeholder="0"
               aria-invalid={err("amount") ? true : undefined}
               aria-describedby={`${amountId}-krw`}
@@ -879,8 +887,8 @@ function ExpenseForm({
                 label="실제 청구된 원화"
                 inputMode="numeric"
                 value={krwText}
-                onChange={(e) => setKrwText(e.target.value)}
-                placeholder="예: 11250"
+                onChange={(e) => groupedChange(e, krwText, 0, setKrwText)}
+                placeholder="예: 11,250"
                 error={err("krw")}
                 hint="환율과 상관없이 이 금액으로 합계를 내요."
               />
