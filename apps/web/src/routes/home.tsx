@@ -149,17 +149,13 @@ function TripTitleLink({ tripId, name }: { tripId: string; name: string }) {
 /**
  * 여행 중 화면의 아래쪽 내용 (고르는 규칙은 shared의 pickHomeMode).
  * - preview: 첫 일정 방문 전까지 — 오늘 날씨(1시간 단위) + AI 요약 + 첫 일정 길찾기 + 접어 둔 오늘 일정
- * - today: 현재 위치로 진행 중·다음 일정 (위치가 없으면 오늘 일정 전체)
+ * - today: 오늘 날씨(1시간 단위) + 현재 위치로 진행 중·다음 일정 (위치가 없으면 오늘 일정 전체)
  * - wrapup: 오늘 마무리 — 숙소로 길찾기 버튼 + 내일 날씨(3시간 단위) + 내일 미리보기(AI 요약만)
  */
 
 function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> }) {
   const { trip, today, tomorrow, focus, stay, clock, dayCount, spentToday } = view;
   const todayIndex = today.dayIndex;
-  const weather = useTripWeather(trip.id);
-  const todayForecast = weather?.available
-    ? weather.daily.find((d) => d.date === today.date)
-    : undefined;
 
   const here = useHere();
   const picked =
@@ -180,20 +176,9 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
         <p className="tabular mt-0.5 text-label text-ink-3">
           {todayIndex}일차 / {dayCount}일 · {formatDate(today.date)}
         </p>
-        {(clock.diffMinutes !== 0 || weather?.available) && (
-          <div className="mt-2 flex flex-col gap-1">
-            {weather?.available && mode !== "wrapup" && (
-              <WeatherLine
-                kind={weather.current.kind}
-                main={`${Math.round(weather.current.tempC)}°`}
-                detail={[
-                  weather.current.description,
-                  todayForecast &&
-                    `최고 ${Math.round(todayForecast.highC)}° 최저 ${Math.round(todayForecast.lowC)}°`,
-                  todayForecast && rainText(todayForecast.pop),
-                ]}
-              />
-            )}
+        {/* 날씨는 아래 각 화면의 시간별 날씨로 (헤더에는 현지 시각만) */}
+        {clock.diffMinutes !== 0 && (
+          <div className="mt-2">
             <LocalClock clock={clock} />
           </div>
         )}
@@ -219,6 +204,12 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
         {mode === "today" && (
           <>
             <h2 className="text-subtitle font-semibold text-ink">오늘 일정</h2>
+            <HourlyWeatherStrip
+              tripId={trip.id}
+              date={today.date}
+              step={1}
+              label="오늘 여행지 날씨"
+            />
             <NowNext day={today} here={here.state} onStart={here.start} picked={picked} />
           </>
         )}
@@ -801,26 +792,6 @@ const weatherIcon: Record<WeatherKind, LucideIcon> = {
   fog: CloudFog,
 };
 
-function WeatherLine({
-  kind,
-  main,
-  detail,
-}: {
-  kind: WeatherKind;
-  main: string;
-  detail: Array<string | false | null | undefined>;
-}) {
-  const Icon = weatherIcon[kind];
-  const rest = detail.filter(Boolean).join(" · ");
-  return (
-    <p className="flex flex-wrap items-center gap-x-1.5 text-label text-ink-2">
-      <Icon size={16} aria-hidden className="shrink-0 text-ink-3" />
-      <span className="tabular font-semibold text-ink">{main}</span>
-      {rest && <span className="text-ink-3">· {rest}</span>}
-    </p>
-  );
-}
-
 /** 여행 전: 여행 기간 중 예보가 있는 날만 한 줄로. 아직 없으면 언제부터 보이는지 안내. */
 function TripForecast({ weather, destination }: { weather: TripWeather; destination: string }) {
   return (
@@ -855,11 +826,6 @@ function TripForecast({ weather, destination }: { weather: TripWeather; destinat
       )}
     </div>
   );
-}
-
-/** 강수 확률이 30% 이상일 때만 */
-function rainText(pop: number): string | null {
-  return pop >= 0.3 ? `비 올 확률 ${Math.round(pop * 100)}%` : null;
 }
 
 /* ── 공용 ────────────────────────────────────────────────────────── */
