@@ -98,6 +98,26 @@ type ImportNotice = { tone: "success" | "info"; text: string };
 /** 초기화할 출처와 문장에 넣을 이름 ("가족 기본 목록으로") */
 type ResetTarget = { source: PackingImport; withName: string };
 
+/** '내 준비물만 보기'를 이 기기에 기억한다 (기본 켬이라 끈 것만 저장) */
+const MINE_ONLY_KEY = "tripin:packing-mine-only";
+
+function rememberedMineOnly(): boolean {
+  try {
+    return localStorage.getItem(MINE_ONLY_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+function rememberMineOnly(on: boolean) {
+  try {
+    if (on) localStorage.removeItem(MINE_ONLY_KEY);
+    else localStorage.setItem(MINE_ONLY_KEY, "0");
+  } catch {
+    // 저장소를 못 쓰면 다음에 다시 켜진 채로 연다
+  }
+}
+
 /** 단계별 이름: 출발할 때 챙기기 / 돌아올 때 다시 챙기기 */
 const legLabels: Record<PackingLeg, string> = { out: "출발할 때", return: "돌아올 때" };
 
@@ -112,8 +132,12 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
   const template = usePackingTemplate();
   const members = useFamilyMembers();
   const me = members.find((m) => m.isMe);
-  // 내 준비물만 보기 (기본 켬): 챙길 사람이 공용이거나 나인 것만
-  const [mineOnly, setMineOnly] = useState(true);
+  // 내 준비물만 보기 (기본 켬, 기기에 기억): 챙길 사람이 공용이거나 나인 것만
+  const [mineOnly, setMineOnlyState] = useState(rememberedMineOnly);
+  const setMineOnly = (on: boolean) => {
+    setMineOnlyState(on);
+    rememberMineOnly(on);
+  };
   const [editing, setEditing] = useState<PackingItem | null>(null);
   // 지난 여행 고르기 시트: add = 덧붙이기(빈 목록), reset = 초기화
   const [pickingTrip, setPickingTrip] = useState<"add" | "reset" | null>(null);
@@ -256,11 +280,11 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
   // 돌아올 때는 '할 일'을 빼고 물건만
   const inLeg = leg === "return" ? all.filter(packingOnReturn) : all;
   const checked = inLeg.filter((i) => checkedIn(i, leg)).length;
-  // 가족이 혼자면 모두 내 것이라 거르지 않는다
-  const filtering = mineOnly && members.length > 1;
-  const shown = filtering
-    ? inLeg.filter((i) => i.assigneeId === null || i.assigneeId === me?.userId)
-    : inLeg;
+  // 가족 정보를 아직 못 받아 내가 누군지 모르면 거르지 않는다 (내 것이 숨겨지지 않게)
+  const shown =
+    mineOnly && me
+      ? inLeg.filter((i) => i.assigneeId === null || i.assigneeId === me.userId)
+      : inLeg;
   const hidden = inLeg.length - shown.length;
   const memberOf = (id: string | null) => (id ? members.find((m) => m.userId === id) : undefined);
   const templateCount = template.data?.length ?? 0;
@@ -447,9 +471,7 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
             total={shown.length}
           />
 
-          {members.length > 1 && (
-            <MineOnlySwitch checked={mineOnly} onChange={setMineOnly} hidden={hidden} />
-          )}
+          <MineOnlySwitch checked={mineOnly} onChange={setMineOnly} hidden={hidden} />
 
           {checkFailed && (
             <p role="alert" className="mt-3 text-caption text-danger-ink">
