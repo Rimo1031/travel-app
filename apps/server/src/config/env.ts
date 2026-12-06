@@ -45,6 +45,12 @@ const envSchema = z
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     /** 세션·로그인 쿠키 서명 키. 32자 이상 (openssl rand -base64 32) */
     SESSION_SECRET: z.string().min(32, "SESSION_SECRET은 32자 이상이어야 합니다").optional(),
+    /**
+     * AI 제공자 API 키. 쓰는 제공자 것만 있으면 된다. 모델은 호출하는 쪽이 정한다 (src/llm 모듈).
+     * 키가 하나도 없으면 AI 기능이 꺼진다.
+     */
+    OPENAI_API_KEY: z.string().min(1).optional(),
+    ANTHROPIC_API_KEY: z.string().min(1).optional(),
   })
   .refine((e) => !(e.NODE_ENV === "production" && e.DEV_AUTH_USER_EMAIL), {
     message: "DEV_AUTH_USER_EMAIL은 production에서 쓸 수 없습니다 (개발 전용 임시 로그인)",
