@@ -846,7 +846,9 @@ function HourlyWeatherStrip({
   return (
     <section aria-label={label} className="mt-4">
       <h3 className="text-label font-semibold text-ink-2">{label}</h3>
-      <ol className="-mx-1 mt-2 flex snap-x gap-1 overflow-x-auto px-1 pb-1">
+      {/* relative: 칸 안의 sr-only(absolute)가 이 스크롤 영역에 잘리게 한다. 없으면 페이지 너비가 늘어나
+          모바일에서 화면이 옆으로 밀리고 아래 탭이 화면 밖으로 나간다 */}
+      <ol className="relative -mx-1 mt-2 flex snap-x gap-1 overflow-x-auto px-1 pb-1">
         {data.hours.map((h) => {
           const Icon = weatherIcon[h.kind];
           return (
@@ -899,7 +901,7 @@ function TripForecast({ weather, destination }: { weather: TripWeather; destinat
       ) : weather.daily.length === 0 ? (
         <p className="mt-1 text-label text-ink-3">출발 10일 전부터 여행 기간 날씨를 보여 드려요.</p>
       ) : (
-        <ul className="mt-3 flex divide-x divide-line overflow-x-auto">
+        <ul className="relative mt-3 flex divide-x divide-line overflow-x-auto">
           {weather.daily.map((d) => {
             const Icon = weatherIcon[d.kind];
             return (
