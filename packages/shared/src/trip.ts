@@ -174,16 +174,6 @@ export const tripItemMoveSchema = z.object({
 });
 export type TripItemMove = z.infer<typeof tripItemMoveSchema>;
 
-export const chatRoleSchema = z.enum(["user", "assistant"]);
-export const chatMessageSchema = z.object({
-  id: z.uuid(),
-  tripId: tripIdSchema,
-  role: chatRoleSchema,
-  content: z.string().min(1).max(8000),
-  createdAt: z.iso.datetime(),
-});
-export type ChatMessage = z.infer<typeof chatMessageSchema>;
-
 /* ── API 응답 ─────────────────────────────────────────────────────── */
 
 /** 모든 API 오류 응답. error는 기계가 읽는 코드, message는 사람에게 보여 줄 문장. */

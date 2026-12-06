@@ -40,37 +40,6 @@
       }
     },
     {
-      "includes": ["apps/server/src/chat/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "paths": {
-                  "@prisma/client": "chat은 trips 모듈 함수만 호출한다.",
-                  "@prisma/adapter-pg": "chat은 trips 모듈 함수만 호출한다.",
-                  "pg": "chat은 trips 모듈 함수만 호출한다.",
-                  "openai": "AI 호출은 src/llm 모듈로만 한다.",
-                  "@anthropic-ai/sdk": "AI 호출은 src/llm 모듈로만 한다."
-                },
-                "patterns": [
-                  {
-                    "group": ["**/db/**", "**/generated/prisma/**"],
-                    "message": "chat은 일정 테이블에 직접 접근하지 않는다. trips 모듈 함수를 호출한다."
-                  },
-                  {
-                    "group": ["openai/**", "@anthropic-ai/sdk/**"],
-                    "message": "AI 호출은 src/llm 모듈로만 한다."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["apps/server/src/db/**"],
       "linter": {
         "rules": {

@@ -44,7 +44,6 @@ model AppUser {
   updatedExpenses Expense[]     @relation("ExpenseUpdatedBy")
   invitesSent     Invite[]      @relation("InviteCreatedBy")
   invitesUsed     Invite[]      @relation("InviteUsedBy")
-  messages        ChatMessage[]
 
   @@index([familyId])
   @@map("app_user")
@@ -77,7 +76,6 @@ model Trip {
   items           TripItem[]
   stays           Stay[]
   expenses        Expense[]
-  messages        ChatMessage[]
   daySummaries    DaySummary[]
 
   @@index([familyId, startDate])
@@ -193,28 +191,6 @@ model Invite {
 
   @@index([familyId])
   @@map("invite")
-}
-
-enum ChatRole {
-  user
-  assistant
-
-  @@map("chat_role")
-}
-
-/// AI 비서 대화. 여행별·사람별(1:1)로 쌓인다.
-model ChatMessage {
-  id        String   @id @default(uuid()) @db.Uuid
-  tripId    String   @map("trip_id")
-  userId    String   @map("user_id") @db.Uuid
-  role      ChatRole
-  content   String
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  user      AppUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([tripId, userId, createdAt])
-  @@map("chat_message")
 }
 
 enum ExpenseCategory {

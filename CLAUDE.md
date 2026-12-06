@@ -1,12 +1,12 @@
 # CLAUDE.md
 
-가족 여행 일정 편집 웹앱 + 일정 기반 인앱 채팅. 가족 몇 명만 쓰는 비공개 앱이며
+가족 여행 일정 편집 웹앱. 가족 몇 명만 쓰는 비공개 앱이며
 AWS Lightsail 한 대에 Docker Compose로 배포한다.
 
 ## 구조
 
 - `apps/web` — React SPA (Vite, React Router, TanStack Query, Tailwind)
-- `apps/server` — Fastify API (일정 API + 채팅 API). 모듈: `auth/`(Google 로그인·세션·초대), `trips/`, `chat/`, `weather/`(Google Weather), `places/`(Google Places), `llm/`(AI 제공자 래퍼), `place-descriptions/`(식사·관광 장소 설명 AI 생성), `day-summaries/`(하루 일정 AI 요약), `db/`
+- `apps/server` — Fastify API. 모듈: `auth/`(Google 로그인·세션·초대), `trips/`, `weather/`(Google Weather), `places/`(Google Places), `llm/`(AI 제공자 래퍼), `place-descriptions/`(식사·관광 장소 설명 AI 생성), `day-summaries/`(하루 일정 AI 요약), `db/`
   - `src/config/env.ts` — 환경변수는 여기서 zod로 검증해 `env`로 내보낸다. 다른 곳에서 `process.env`를 읽지 않는다.
   - `src/db/` — Prisma 스키마(`schema.prisma`), 마이그레이션(`migrations/`), Prisma Client 인스턴스(`index.ts`).
     `src/db/generated/`는 생성물이다 (커밋하지 않음, 직접 수정하지 않음).
@@ -17,8 +17,6 @@ AWS Lightsail 한 대에 Docker Compose로 배포한다.
 
 - **DB 접근은 `db/` 모듈로만 한다.** 다른 모듈에서 `@prisma/client`, `pg`, `db/generated/**`를 import하지 않는다
   (Biome `noRestrictedImports`로 검사됨).
-- **chat 모듈은 trips 모듈의 함수만 호출한다.** 일정 테이블에 직접 접근하지 않는다
-  (`chat/`에서 `db/` import는 lint 에러).
 - **family_id는 인증된 세션에서만 얻는다.** 요청 본문·쿼리·경로 파라미터나 모델(LLM)이 만든 도구 인자에 담긴
   family_id를 신뢰하지 않는다. trips 함수는 세션에서 얻은 family_id를 인자로 받아 모든 쿼리를 그것으로 한정한다.
 - **비밀값은 server 환경변수에만 둔다.** `VITE_` 접두사 변수에 넣지 않는다 (VITE_ 변수는 브라우저 번들에 그대로 들어간다).

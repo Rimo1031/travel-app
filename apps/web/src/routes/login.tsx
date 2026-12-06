@@ -46,7 +46,7 @@ export function LoginPage() {
           한곳에서
         </>
       }
-      description="날짜별 일정을 함께 고치고, AI 비서에게 바꿔 달라고 말해 보세요."
+      description="날짜별 일정을 가족과 함께 짜고, 여행 중엔 오늘 일정과 경비를 한눈에 봐요."
     >
       {copy && (
         <Notice tone={copy.tone} title={copy.title}>

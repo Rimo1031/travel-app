@@ -641,8 +641,8 @@ function TripActions({ trip, itemCount }: { trip: Trip; itemCount: number | null
           <p className="pr-8 text-title font-bold text-ink">이 여행을 삭제할까요?</p>
           <p className="mt-2 text-body text-ink-2">
             <span className="font-semibold text-ink">‘{trip.name}’</span> 여행을 지우면{" "}
-            {itemCount ? `일정 ${itemCount}개와 ` : ""}이 여행의 AI 비서 대화도 함께 지워져요.
-            되돌릴 수 없어요.
+            {itemCount ? `일정 ${itemCount}개와 ` : "이 여행의 "}경비·숙소도 함께 지워져요. 되돌릴
+            수 없어요.
           </p>
           {remove.isError && (
             <div className="mt-4">

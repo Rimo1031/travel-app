@@ -3,7 +3,6 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider, useParams } from "react-router";
 import "./index.css";
-import { ChatPage } from "./routes/chat.tsx";
 import { DesignPage } from "./routes/design.tsx";
 import { EditTripPage } from "./routes/edit-trip.tsx";
 import { FamilyPage } from "./routes/family.tsx";
@@ -37,7 +36,6 @@ const router = createBrowserRouter([
       { path: "/trips/:tripId/expenses/all", element: <TripPage view="expenses" summary /> },
       { path: "/trips/:tripId/expenses/prep", element: <TripPage view="expenses" prep /> },
       { path: "/trips/:tripId/edit", element: <EditTripPage /> },
-      { path: "/chat", element: <ChatPage /> },
       { path: "/design", element: <DesignPage /> },
       { path: "/family", element: <FamilyPage /> },
     ],

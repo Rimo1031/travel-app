@@ -1,7 +1,6 @@
 import { CalendarPlus, Ellipsis, MapPinned, Plus, RefreshCw, Share2, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button, IconButton } from "../ui/button.tsx";
-import { type ChangeEntry, ChangeSummary, ChatComposer, MessageBubble } from "../ui/chat.tsx";
 import { cn } from "../ui/cn.ts";
 import { Badge, EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
 import { Select, TextArea, TextField } from "../ui/field.tsx";
@@ -71,7 +70,6 @@ const itemsByDay: Record<string, ItineraryItemView[]> = {
       time: "15:30",
       title: "오설록 티뮤지엄",
       place: "서귀포시 안덕면",
-      changedByAi: true,
       status: "upcoming",
     },
     {
@@ -80,7 +78,6 @@ const itemsByDay: Record<string, ItineraryItemView[]> = {
       title: "저녁 · 흑돼지",
       place: "애월 흑돼지 거리",
       status: "upcoming",
-      changedByAi: true,
     },
   ],
   d3: [],
@@ -95,12 +92,6 @@ const itemsByDay: Record<string, ItineraryItemView[]> = {
   ],
 };
 
-const aiChanges: ChangeEntry[] = [
-  { kind: "changed", text: "저녁 · 흑돼지", detail: "18:00 → 19:00" },
-  { kind: "added", text: "오설록 티뮤지엄", detail: "15:30, 서귀포시 안덕면" },
-  { kind: "removed", text: "카멜리아힐" },
-];
-
 /* ── 페이지 ──────────────────────────────────────────────────────── */
 
 export function DesignPage() {
@@ -109,8 +100,7 @@ export function DesignPage() {
       <header className="max-w-2xl">
         <h1 className="text-display font-bold text-ink">디자인 시스템</h1>
         <p className="mt-2 text-body text-ink-2">
-          Tripin(트리핀)의 로고, 화면 규칙, 컴포넌트입니다. 아래 일정과 대화는 모두 샘플
-          데이터입니다.
+          Tripin(트리핀)의 로고, 화면 규칙, 컴포넌트입니다. 아래 일정은 모두 샘플 데이터입니다.
         </p>
       </header>
 
@@ -125,7 +115,7 @@ export function DesignPage() {
 
       <Section
         title="색"
-        description="흰 바탕과 차가운 회색 위에 보라 하나. 진한 보라는 주요 동작과 선택에, 연보라는 지금 진행 중인 일정과 보조 버튼에 씁니다. AI가 바꾼 내용은 청록으로 구분합니다."
+        description="흰 바탕과 차가운 회색 위에 보라 하나. 진한 보라는 주요 동작과 선택에, 연보라는 지금 진행 중인 일정과 보조 버튼에 씁니다. AI가 만든 내용(하루 요약 등)은 청록으로 구분합니다."
       >
         <ColorTokens />
       </Section>
@@ -193,43 +183,10 @@ function Section({
   );
 }
 
-/* ── 조립 예시: 하루 일정 + AI 비서 ──────────────────────────────── */
-
-/** 처음부터 있던 샘플 대화 수. 그 뒤에 보낸 메시지만 올라앉는 애니메이션을 받는다. */
-const initialMessageCount = 2;
+/* ── 조립 예시: 하루 일정 ──────────────────────────────────────── */
 
 function AssembledExample() {
   const [day, setDay] = useState("d2");
-  const [flash, setFlash] = useState(0);
-  const listRef = useRef<HTMLDivElement>(null);
-  const viewChanges = () => {
-    setDay("d2");
-    setFlash((n) => n + 1);
-    requestAnimationFrame(() => {
-      // 바뀐 행이 이미 화면에 보이면 스크롤하지 않는다 (헤더 56px 아래부터 '보임')
-      const rows = listRef.current?.querySelectorAll("[data-ai-changed]");
-      const first = rows?.[0];
-      const last = rows?.[rows.length - 1];
-      if (!first || !last) return;
-      const visible =
-        first.getBoundingClientRect().top >= 56 &&
-        last.getBoundingClientRect().bottom <= window.innerHeight;
-      if (visible) return;
-      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      first.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
-    });
-  };
-  const [messages, setMessages] = useState<
-    Array<{ id: number; from: "me" | "assistant"; text: string; time: string }>
-  >([
-    {
-      id: 0,
-      from: "me",
-      text: "오늘 저녁 한 시간 늦추고, 카멜리아힐 대신 오설록 넣어 줘",
-      time: "09:42",
-    },
-    { id: 1, from: "assistant", text: "오늘(3월 2일) 일정을 이렇게 바꿨어요.", time: "09:42" },
-  ]);
   const [added, setAdded] = useState<Record<string, ItineraryItemView[]>>({});
   const items = [...(itemsByDay[day] ?? []), ...(added[day] ?? [])];
   const addItem = () =>
@@ -245,7 +202,7 @@ function AssembledExample() {
     });
 
   return (
-    <div className="mt-10 grid overflow-hidden rounded-xl border border-line lg:grid-cols-[minmax(0,1fr)_400px]">
+    <div className="mt-10 overflow-hidden rounded-xl border border-line">
       {/* 일정 */}
       <section aria-labelledby="ex-trip-title" className="min-w-0 p-5 md:p-6">
         <div className="flex items-start justify-between gap-3">
@@ -271,7 +228,6 @@ function AssembledExample() {
           role="tabpanel"
           aria-labelledby={`ex-tab-${day}`}
           className="mt-6"
-          ref={listRef}
         >
           <div className="mb-3 flex items-center justify-between gap-3">
             <h3 className="text-subtitle font-semibold text-ink">{dayTitles[day]}</h3>
@@ -283,7 +239,7 @@ function AssembledExample() {
             <div key={day} className="animate-enter">
               <ItineraryList label={`${dayTitles[day]} 일정`}>
                 {items.map((item) => (
-                  <ItineraryRow key={item.id} item={item} flash={flash} onSelect={() => {}} />
+                  <ItineraryRow key={item.id} item={item} onSelect={() => {}} />
                 ))}
               </ItineraryList>
             </div>
@@ -291,7 +247,7 @@ function AssembledExample() {
             <EmptyState
               icon={<CalendarPlus size={24} aria-hidden />}
               title="이 날은 아직 일정이 없어요"
-              description="직접 추가하거나, AI 비서에게 '3일차에 우도 일정 넣어 줘'처럼 말해 보세요."
+              description="위의 '일정 추가'로 가고 싶은 곳을 넣어 보세요."
               action={
                 <Button variant="secondary" icon={Plus} onClick={addItem}>
                   일정 추가
@@ -299,55 +255,6 @@ function AssembledExample() {
               }
             />
           )}
-        </div>
-      </section>
-
-      {/* AI 비서 */}
-      <section
-        aria-labelledby="ex-chat-title"
-        className="flex min-h-[560px] flex-col border-t border-line bg-subtle lg:border-t-0 lg:border-l"
-      >
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <h2 id="ex-chat-title" className="text-subtitle font-semibold text-ink">
-            AI 비서
-          </h2>
-          <Badge tone="ai">일정 수정 가능</Badge>
-        </div>
-        <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-5" aria-live="polite">
-          {messages.map((m, i) => (
-            <div
-              key={m.id}
-              className={cn("flex flex-col gap-3", i >= initialMessageCount && "animate-enter")}
-            >
-              <MessageBubble from={m.from} time={m.time}>
-                {m.text}
-              </MessageBubble>
-              {i === 1 && (
-                <ChangeSummary
-                  title="오늘 일정 3건 변경"
-                  entries={aiChanges}
-                  onView={viewChanges}
-                  onUndo={() => {}}
-                />
-              )}
-            </div>
-          ))}
-        </div>
-        <div className="border-t border-line p-3">
-          <ChatComposer
-            onSend={(text) =>
-              setMessages((prev) => [
-                ...prev,
-                { id: prev.length, from: "me", text, time: "09:45" },
-                {
-                  id: prev.length + 1,
-                  from: "assistant",
-                  text: "샘플 화면이라 실제로 일정을 바꾸지는 않아요.",
-                  time: "09:45",
-                },
-              ])
-            }
-          />
         </div>
       </section>
     </div>
@@ -436,7 +343,7 @@ const colorGroups: Array<{ title: string; swatches: Swatch[] }> = [
       { name: "success", value: "#0f7a54", use: "완료·성공 안내", dark: true },
       { name: "warning", value: "#a35200", use: "주의", dark: true },
       { name: "danger", value: "#d43f17", use: "삭제, 오류", dark: true },
-      { name: "ai", value: "#0b7a75", use: "AI가 바꾼 내용", dark: true },
+      { name: "ai", value: "#0b7a75", use: "AI가 만든 내용", dark: true },
       { name: "ai-soft", value: "#e3f5f3", use: "AI 수정 행 바탕" },
     ],
   },
@@ -486,7 +393,7 @@ const typeSteps = [
     cls: "text-subtitle font-semibold",
     name: "subtitle",
     spec: "18 / 26 · SemiBold",
-    sample: "AI 비서",
+    sample: "오늘 일정",
   },
   {
     cls: "text-body",
@@ -671,14 +578,14 @@ function StatusShowcase() {
           <Badge tone="primary">다음</Badge>
         </Row>
         <Row label="기타">
-          <Badge tone="ai">AI 수정</Badge>
+          <Badge tone="ai">AI 요약</Badge>
           <Badge tone="warning">예약 필요</Badge>
           <Badge tone="danger">취소됨</Badge>
         </Row>
       </div>
       <div className="flex flex-col gap-3">
-        <Notice tone="ai" title="AI 비서가 일정 3건을 바꿨어요">
-          바뀐 항목은 청록색으로 표시됩니다.
+        <Notice tone="ai" title="AI가 오늘 일정을 요약했어요">
+          AI가 만든 내용은 청록색으로 표시됩니다.
         </Notice>
         <Notice tone="warning" title="오설록 티뮤지엄은 17:00에 입장 마감이에요">
           15:30 도착이면 관람 시간이 1시간 반 정도예요.

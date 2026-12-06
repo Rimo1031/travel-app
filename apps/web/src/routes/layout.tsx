@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { meSchema } from "@travel/shared";
-import { CalendarDays, ChevronRight, House, LogOut, MessageCircle, UsersRound } from "lucide-react";
+import { CalendarDays, ChevronRight, House, LogOut, UsersRound } from "lucide-react";
 import { useState } from "react";
 import { Navigate, NavLink, Outlet, useNavigate } from "react-router";
 import { ApiError, apiGet } from "../api.ts";
@@ -13,7 +13,6 @@ import { Dialog } from "../ui/dialog.tsx";
 const nav = [
   { to: "/", label: "홈", Icon: House, end: true },
   { to: "/trips", label: "여행", Icon: CalendarDays, end: false },
-  { to: "/chat", label: "AI 비서", Icon: MessageCircle, end: false },
 ];
 
 /** 로그인한 사람만 들어오는 화면들의 틀. 로그인하지 않았으면 /login으로 보낸다. */
@@ -86,7 +85,7 @@ export function Layout() {
       {/* 모바일 하단 탭 */}
       <nav
         aria-label="주 메뉴"
-        className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-3 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-2 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         {nav.map(({ to, label, Icon, end }) => (
           <NavLink

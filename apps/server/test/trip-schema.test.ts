@@ -82,7 +82,7 @@ test("음수 순서는 거부한다", async () => {
   ).rejects.toThrow(/trip_item_position_check/);
 });
 
-test("가족을 지우면 여행·일정·초대·대화가 함께 지워진다", async () => {
+test("가족을 지우면 여행·일정·초대가 함께 지워진다", async () => {
   const family = await makeFamily();
   const user = await prisma.appUser.create({
     data: { familyId: family.id, googleSub: "sub-1", email: "a@example.com", displayName: "엄마" },
@@ -93,7 +93,6 @@ test("가족을 지우면 여행·일정·초대·대화가 함께 지워진다"
       familyId: family.id,
       createdById: user.id,
       items: { create: [{ date: new Date("2027-03-01"), position: 0, title: "공항 도착" }] },
-      messages: { create: [{ userId: user.id, role: "user", content: "내일 일정 알려 줘" }] },
     },
   });
   await prisma.invite.create({
@@ -109,6 +108,5 @@ test("가족을 지우면 여행·일정·초대·대화가 함께 지워진다"
 
   expect(await prisma.trip.count({ where: { id: trip.id } })).toBe(0);
   expect(await prisma.tripItem.count()).toBe(0);
-  expect(await prisma.chatMessage.count()).toBe(0);
   expect(await prisma.invite.count()).toBe(0);
 });

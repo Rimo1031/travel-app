@@ -1,5 +1,5 @@
-import { MapPin, Sparkles } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { MapPin } from "lucide-react";
+import type { ReactNode } from "react";
 import { cn } from "./cn.ts";
 import { Badge } from "./feedback.tsx";
 
@@ -24,8 +24,6 @@ export type ItineraryItemView = {
   place?: string;
   memo?: string;
   status: ItemStatus;
-  /** AI 비서가 방금 바꾼 항목이면 true */
-  changedByAi?: boolean;
 };
 
 /**
@@ -36,33 +34,11 @@ export function ItineraryRow({
   item,
   onSelect,
   trailing,
-  flash = 0,
 }: {
   item: ItineraryItemView;
   onSelect?: () => void;
   trailing?: ReactNode;
-  /** 값이 바뀔 때마다 AI가 바꾼 행(changedByAi)을 한 번 짚어 준다. 0이면 없음. */
-  flash?: number;
 }) {
-  const rowRef = useRef<HTMLButtonElement & HTMLDivElement>(null);
-
-  // AI가 바꾼 행을 한 번 짚어 준다: 청록 테두리가 떴다가 사라진다 (색 변화라 동작 줄이기에서도 유지)
-  useEffect(() => {
-    const el = rowRef.current;
-    if (!flash || !item.changedByAi || !el) return;
-    const ai = getComputedStyle(el).getPropertyValue("--color-ai").trim();
-    const anim = el.animate(
-      [
-        { boxShadow: "0 0 0 2px transparent", offset: 0 },
-        { boxShadow: `0 0 0 2px ${ai}`, offset: 0.1 },
-        { boxShadow: `0 0 0 2px ${ai}`, offset: 0.3 },
-        { boxShadow: "0 0 0 2px transparent", offset: 1 },
-      ],
-      { duration: 1400, easing: "ease-out" },
-    );
-    return () => anim.cancel();
-  }, [flash, item.changedByAi]);
-
   const badge = statusBadge[item.status];
   const done = item.status === "done";
   const now = item.status === "now";
@@ -91,12 +67,6 @@ export function ItineraryRow({
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1">
         {badge && <Badge tone={badge.tone}>{badge.label}</Badge>}
-        {item.changedByAi && (
-          <Badge tone="ai">
-            <Sparkles size={12} aria-hidden />
-            AI 수정
-          </Badge>
-        )}
         {trailing}
       </span>
     </>
@@ -105,25 +75,18 @@ export function ItineraryRow({
   const rowClass = cn(
     "flex w-full items-start gap-4 rounded-md px-4 py-3.5 text-left transition-colors duration-150",
     now && "bg-primary-soft",
-    item.changedByAi && !now && "bg-ai-soft",
-    onSelect && !now && !item.changedByAi && "hover:bg-subtle",
+    onSelect && !now && "hover:bg-subtle",
     onSelect && now && "hover:bg-primary-soft-hover",
   );
 
   return (
-    <li
-      aria-current={now ? "step" : undefined}
-      data-ai-changed={item.changedByAi || undefined}
-      className="scroll-mt-20"
-    >
+    <li aria-current={now ? "step" : undefined} className="scroll-mt-20">
       {onSelect ? (
-        <button ref={rowRef} type="button" onClick={onSelect} className={rowClass}>
+        <button type="button" onClick={onSelect} className={rowClass}>
           {body}
         </button>
       ) : (
-        <div ref={rowRef} className={rowClass}>
-          {body}
-        </div>
+        <div className={rowClass}>{body}</div>
       )}
     </li>
   );
