@@ -108,6 +108,9 @@ enum ItemCategory {
   sight // 관광
   transport // 이동
   stay // 숙소
+  shopping // 쇼핑
+  cafe // 카페·간식
+  activity // 체험·액티비티
 
   @@map("item_category")
 }

@@ -20,6 +20,7 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tansta
 import {
   type CurrencyCode,
   dayBookends,
+  expenseCategoryOfItem,
   formatMoney,
   type ItemCategory,
   type StayPlace,
@@ -569,7 +570,7 @@ export function TripPage({
             draft: {
               date: item.date,
               title: item.title,
-              category: item.category,
+              category: expenseCategoryOfItem(item.category),
               tripItemId: item.id,
             },
           });
