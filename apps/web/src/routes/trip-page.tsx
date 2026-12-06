@@ -16,7 +16,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type CurrencyCode,
   dayBookends,
@@ -34,6 +34,7 @@ import {
   BedDouble,
   CalendarDays,
   CalendarPlus,
+  CalendarSync,
   Check,
   ChevronLeft,
   EllipsisVertical,
@@ -41,12 +42,13 @@ import {
   Pencil,
   Plus,
   Trash2,
+  Undo2,
   WalletCards,
 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, apiGet, apiSend } from "../api.ts";
-import { Button } from "../ui/button.tsx";
+import { Button, IconButton } from "../ui/button.tsx";
 import { cn } from "../ui/cn.ts";
 import { Dialog } from "../ui/dialog.tsx";
 import { EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
@@ -75,8 +77,10 @@ import {
   ExpensesDay,
   ExpensesSummary,
   type ExpenseTarget,
+  expensesKey,
   useExpenses,
 } from "./expenses.tsx";
+import { MoveDaySheet, type MoveWhere } from "./move-day.tsx";
 
 /*
  * 여행 화면: /trips/:tripId(/day/:n) 일정, /trips/:tripId/expenses(/day/:n) 경비.
@@ -84,6 +88,27 @@ import {
  */
 
 const itemsKey = (tripId: string) => ["trip-items", tripId] as const;
+
+/** 옮긴 뒤 알림: 되돌리기는 원래 날의 원래 자리로 다시 옮긴다 (풀린 방문함은 되살리지 않는다) */
+type MovedNotice = {
+  itemId: string;
+  title: string;
+  fromDate: string;
+  fromIndex: number;
+  toDate: string;
+};
+
+function dayItemsOf(all: TripItem[], date: string): TripItem[] {
+  return all.filter((i) => i.date === date).sort((a, b) => a.position - b.position);
+}
+
+/** 일정을 고치거나 옮긴 뒤: 일정·홈, 연결된 경비(날짜가 따라 옮겨진다), 하루 요약 */
+function invalidateAfterMove(queryClient: QueryClient, tripId: string) {
+  void queryClient.invalidateQueries({ queryKey: itemsKey(tripId) });
+  void queryClient.invalidateQueries({ queryKey: ["home"] });
+  void queryClient.invalidateQueries({ queryKey: expensesKey(tripId) });
+  void queryClient.invalidateQueries({ queryKey: ["day-summary", tripId] });
+}
 
 export function TripPage({
   view = "plan",
@@ -101,8 +126,12 @@ export function TripPage({
   const [editing, setEditing] = useState<TripItem | null>(null);
   const [adding, setAdding] = useState(false);
   const [staysOpen, setStaysOpen] = useState(false);
-  // 순서 바꾸기 모드: 켜야 손잡이가 보이고 끌 수 있다 (날짜를 바꾸면 꺼진다)
+  // 일정 옮기기 모드(순서 바꾸기·다른 날로 옮기기): 켜야 손잡이가 보이고 끌 수 있다 (날짜를 바꾸면 꺼진다)
   const [reordering, setReordering] = useState(false);
+  // '다른 날로 옮기기' 시트의 일정, 옮긴 뒤 알림(되돌리기·그날 보기)
+  const [moving, setMoving] = useState<TripItem | null>(null);
+  const [moved, setMoved] = useState<MovedNotice | null>(null);
+  const queryClient = useQueryClient();
   const stays = useStays(tripId);
   const expenses = useExpenses(tripId);
   // '이 일정 경비 기록'으로 여는 경비 시트
@@ -123,6 +152,18 @@ export function TripPage({
     enabled: trip.isSuccess,
     // 방금 넣은 식사·관광 장소의 설명은 서버가 뒤에서 만든다: 만들어지는 동안만 잠깐씩 다시 불러온다
     refetchInterval: (q) => (awaitingDescription(q.state.data ?? []) ? 5_000 : false),
+  });
+  // 다른 날로 옮기기 (되돌리기도 같은 API). 서버가 방문함을 풀고 연결된 경비 날짜도 옮기므로
+  // 일정·경비·홈·하루 요약(바뀐 날은 다음에 열 때 다시 만든다)을 새로 불러온다
+  const moveDay = useMutation({
+    mutationFn: (v: { itemId: string; date: string; index: number }) =>
+      apiSend(
+        "POST",
+        `/api/items/${v.itemId}/move`,
+        { date: v.date, index: v.index },
+        tripItemListSchema,
+      ),
+    onSuccess: () => invalidateAfterMove(queryClient, tripId),
   });
 
   if (trip.error instanceof ApiError && (trip.error.status === 404 || trip.error.status === 400)) {
@@ -171,9 +212,7 @@ export function TripPage({
   const dates = tripDates(t.startDate, t.endDate);
   const dayIndex = clampDay(day ? Number(day) : defaultDay(t, dates), dates.length);
   const date = dates[dayIndex - 1] as string;
-  const dayItems = (items.data ?? [])
-    .filter((i) => i.date === date)
-    .sort((a, b) => a.position - b.position);
+  const dayItems = dayItemsOf(items.data ?? [], date);
   // 지도 핀: 좌표가 있는 일정만, 번호는 목록 순서
   const stops: MapStop[] = dayItems.flatMap((item, i) =>
     item.placeLat != null && item.placeLng != null
@@ -190,7 +229,28 @@ export function TripPage({
     allItems: items.data ?? [],
     stays: stays.data ?? [],
   });
-  const reorderable = items.isSuccess && dayItems.length > 1;
+  // 일정 옮기기 모드에서 다른 날로 옮기기도 하므로 일정이 하나여도 켤 수 있다 (끌기는 둘 이상일 때 의미가 있다)
+  const reorderable = items.isSuccess && dayItems.length > 0;
+
+  function moveToDay(item: TripItem, toDate: string, where: MoveWhere) {
+    const fromIndex = dayItemsOf(items.data ?? [], item.date).findIndex((i) => i.id === item.id);
+    moveDay.mutate(
+      { itemId: item.id, date: toDate, index: where === "first" ? 0 : Number.MAX_SAFE_INTEGER },
+      {
+        onSuccess: () => {
+          setMoving(null);
+          setMoved({ itemId: item.id, title: item.title, fromDate: item.date, fromIndex, toDate });
+        },
+      },
+    );
+  }
+
+  function undoMove(m: MovedNotice) {
+    moveDay.mutate(
+      { itemId: m.itemId, date: m.fromDate, index: Math.max(m.fromIndex, 0) },
+      { onSuccess: () => setMoved(null) },
+    );
+  }
   const destination =
     t.destinationLat != null && t.destinationLng != null
       ? { lat: t.destinationLat, lng: t.destinationLng }
@@ -368,7 +428,7 @@ export function TripPage({
                         icon={ArrowUpDown}
                         onClick={() => setReordering(true)}
                       >
-                        순서 바꾸기
+                        일정 옮기기
                       </Button>
                     )}
                     <Button icon={Plus} onClick={() => setAdding(true)}>
@@ -380,8 +440,43 @@ export function TripPage({
             </div>
             {reorderable && reordering && (
               <p className="mb-2 text-caption text-ink-3" role="status">
-                손잡이를 끌어 순서를 바꿔요. 키보드는 손잡이에서 스페이스 → 위·아래 → 스페이스.
+                손잡이를 끌어 순서를 바꾸고, 오른쪽 달력 버튼으로 다른 날로 옮겨요.
               </p>
+            )}
+            {moved && moved.fromDate === date && (
+              <div className="mb-3">
+                <Notice
+                  tone={moveDay.isError && !moving ? "danger" : "success"}
+                  title={`'${moved.title}'을(를) ${dates.indexOf(moved.toDate) + 1}일차로 옮겼어요`}
+                  action={
+                    <div className="flex items-center gap-1">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={Undo2}
+                        loading={moveDay.isPending && !moving}
+                        onClick={() => undoMove(moved)}
+                      >
+                        되돌리기
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setMoved(null);
+                          navigate(`/trips/${t.id}/day/${dates.indexOf(moved.toDate) + 1}`);
+                        }}
+                      >
+                        그날 보기
+                      </Button>
+                    </div>
+                  }
+                >
+                  {moveDay.isError && !moving
+                    ? "되돌리지 못했어요. 잠시 후 다시 시도해 주세요."
+                    : "방문함 체크는 풀리고, 연결된 경비도 그날로 옮겨졌어요."}
+                </Notice>
+              </div>
             )}
 
             {items.isPending ? (
@@ -422,6 +517,10 @@ export function TripPage({
                   onActive={setActiveId}
                   reordering={reorderable && reordering}
                   spentText={spentText}
+                  onMoveDay={(item) => {
+                    moveDay.reset();
+                    setMoving(item);
+                  }}
                 />
                 {bookends.return && (
                   <StayBookendRow
@@ -438,6 +537,25 @@ export function TripPage({
       </section>
 
       <StaysSheet trip={t} open={staysOpen} onClose={() => setStaysOpen(false)} />
+      <MoveDaySheet
+        item={moving}
+        dates={dates}
+        items={items.data ?? []}
+        pending={moveDay.isPending}
+        error={
+          moving && moveDay.isError
+            ? moveDay.error instanceof ApiError
+              ? moveDay.error.message
+              : "인터넷 연결을 확인한 뒤 다시 시도해 주세요."
+            : null
+        }
+        onPick={(d, where) => moving && moveToDay(moving, d, where)}
+        onClose={() => {
+          setMoving(null);
+          // 시트에서 난 오류가 옮긴 뒤 알림의 '되돌리지 못했어요'로 보이지 않게
+          moveDay.reset();
+        }}
+      />
       <EditSheet
         trip={t}
         dates={dates}
@@ -564,9 +682,12 @@ function SortableDay({
   onActive,
   reordering,
   spentText,
+  onMoveDay,
 }: {
   spentText?: (itemId: string) => string | undefined;
-  /** 순서 바꾸기 모드 (손잡이 보이기·끌기) */
+  /** 일정 옮기기 모드의 '다른 날로 옮기기' */
+  onMoveDay: (item: TripItem) => void;
+  /** 일정 옮기기 모드 (손잡이 보이기·끌기) */
   reordering: boolean;
   tripId: string;
   date: string;
@@ -666,6 +787,7 @@ function SortableDay({
                 reordering={reordering}
                 spent={spentText?.(item.id)}
                 onOpen={() => onOpen(item)}
+                onMoveDay={() => onMoveDay(item)}
               />
             ))}
           </ol>
@@ -737,8 +859,10 @@ function SortableRow({
   onOpen,
   reordering,
   spent,
+  onMoveDay,
 }: {
   reordering: boolean;
+  onMoveDay: () => void;
   /** 이 일정에 연결된 경비 합계 (통화별 글자) */
   spent?: string;
   item: TripItem;
@@ -819,7 +943,15 @@ function SortableRow({
           )}
         </span>
       </button>
-      {!reordering && <PlaceLinks item={item} />}
+      {reordering ? (
+        <IconButton
+          label={`${item.title} 다른 날로 옮기기`}
+          icon={CalendarSync}
+          onClick={onMoveDay}
+        />
+      ) : (
+        <PlaceLinks item={item} />
+      )}
     </li>
   );
 }
@@ -935,8 +1067,7 @@ function EditForm({
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const done = () => {
-    void queryClient.invalidateQueries({ queryKey: itemsKey(trip.id) });
-    void queryClient.invalidateQueries({ queryKey: ["home"] });
+    invalidateAfterMove(queryClient, trip.id);
     onDone();
   };
 

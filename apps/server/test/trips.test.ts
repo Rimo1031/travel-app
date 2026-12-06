@@ -205,6 +205,41 @@ describe("일정 항목", () => {
     ]);
   });
 
+  test("다른 날로 옮기면 방문함을 풀고 연결된 경비도 옮긴다 (같은 날 순서 바꾸기는 그대로)", async () => {
+    const scope = await makeScope("kim");
+    const trip = await createTrip(scope, jeju);
+    const a = await createItem(scope, trip.id, { date: "2027-03-01", title: "A" });
+    const b = await createItem(scope, trip.id, { date: "2027-03-01", title: "B" });
+    const aId = a?.id ?? "";
+    await setItemVisited(scope, aId, true);
+    await setItemVisited(scope, b?.id ?? "", true);
+    const dayExpense = await prisma.expense.create({
+      data: {
+        tripId: trip.id,
+        tripItemId: aId,
+        date: new Date("2027-03-01T00:00:00Z"),
+        amount: 1000,
+        currency: "KRW",
+        krwAmount: 1000,
+        fxRate: 1,
+        title: "입장료",
+        payment: "card",
+      },
+    });
+
+    // 같은 날 안에서 순서만 바꾸면 그대로
+    await moveItem(scope, aId, { date: "2027-03-01", index: 1 });
+    expect((await prisma.tripItem.findUnique({ where: { id: aId } }))?.visitedAt).not.toBeNull();
+
+    const day = await moveItem(scope, aId, { date: "2027-03-02", index: 0 });
+    expect(day?.[0]).toMatchObject({ title: "A", visitedAt: null });
+    const moved = await prisma.expense.findUnique({ where: { id: dayExpense.id } });
+    expect(moved?.date?.toISOString().slice(0, 10)).toBe("2027-03-02");
+    expect(moved?.updatedById).toBe(scope.userId);
+    // 원래 날에 남은 일정의 방문함은 그대로
+    expect((await prisma.tripItem.findUnique({ where: { id: b?.id } }))?.visitedAt).not.toBeNull();
+  });
+
   test("index가 개수보다 크면 맨 뒤로, 기간 밖 날짜로는 못 옮긴다", async () => {
     const scope = await makeScope("kim");
     const trip = await createTrip(scope, jeju);

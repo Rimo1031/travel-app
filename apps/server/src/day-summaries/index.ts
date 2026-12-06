@@ -1,13 +1,24 @@
 // day-summaries 모듈: 하루 일정을 AI로 짧게 요약한다 (홈 '오늘 미리보기').
 // AI는 llm 모듈로, 일정 조회·요약 저장은 trips 모듈 함수로만 한다 (가족 범위는 trips가 지킨다).
 // 요약에는 분류가 관광인 일정만 넘긴다 (SUMMARY_CATEGORY). 그 일정이 바뀌지 않았으면 저장된 요약을 그대로 준다 (itemsHash).
+//
+// 공통 제약사항
+// - 이미 지난 날(여행지 시간대 기준 오늘 이전)의 요약은 다시 만들지 않는다. 일정이 바뀌었어도 저장된 요약을
+//   그대로 주고, 저장된 것이 없으면 null. 지난 날은 AI를 부르지 않는다.
 import { createHash } from "node:crypto";
 import type { ItemCategory, TripItem } from "@travel/shared";
 import { z } from "zod";
 import type { FamilyScope } from "../auth/index.ts";
 import { defaultLlm, type Llm, type ModelRef } from "../llm/index.ts";
 import { isKorean } from "../place-descriptions/index.ts";
-import { getDaySummary, getTrip, listItems, saveDaySummary } from "../trips/index.ts";
+import {
+  getDaySummary,
+  getTrip,
+  listItems,
+  localNow,
+  saveDaySummary,
+  type Trip,
+} from "../trips/index.ts";
 
 /** 요약을 만들 때 쓰는 모델 */
 export const DAY_SUMMARY_MODEL: ModelRef = "openai:gpt-6-luna";
@@ -84,13 +95,12 @@ export function createDaySummarizer(deps: {
 
   async function generate(
     scope: FamilyScope,
-    tripId: string,
+    trip: Trip,
     date: string,
     items: TripItem[],
     hash: string,
   ): Promise<string | null> {
-    const trip = await getTrip(scope, tripId);
-    if (!trip) return null;
+    const tripId = trip.id;
     const dayIndex = Math.round((Date.parse(date) - Date.parse(trip.startDate)) / 86_400_000) + 1;
     const prompt = [
       `여행: ${trip.name} (${trip.destinationName})`,
@@ -129,6 +139,14 @@ export function createDaySummarizer(deps: {
     tripId: string,
     date: string,
   ): Promise<{ summary: string | null } | null> {
+    const trip = await getTrip(scope, tripId);
+    if (!trip) return null;
+    // 공통 제약사항: 지난 날은 다시 만들지 않는다 (저장된 요약 그대로)
+    if (date < localNow(trip.timeZone, new Date(now())).date) {
+      const stored = await getDaySummary(scope, tripId, date);
+      return { summary: stored?.summary ?? null };
+    }
+
     const all = await listItems(scope, tripId, date);
     if (!all) return null;
     const items = all.filter((i) => i.category === SUMMARY_CATEGORY);
@@ -142,7 +160,7 @@ export function createDaySummarizer(deps: {
     const failed = failedAt.get(key);
     if (failed !== undefined && now() - failed < RETRY_AFTER_MS) return { summary: null };
 
-    return { summary: await generate(scope, tripId, date, items, hash) };
+    return { summary: await generate(scope, trip, date, items, hash) };
   }
 
   return {

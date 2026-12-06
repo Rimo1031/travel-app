@@ -205,6 +205,34 @@ describe("하루 일정 AI 요약", () => {
     reply = { summary: SUMMARY };
     expect(await s.summarize(scope, trip.id, "2027-03-02")).toEqual({ summary: SUMMARY });
   });
+
+  test("지난 날(여행지 시간대 기준)은 일정이 바뀌어도 다시 만들지 않는다", async () => {
+    const scope = await makeScope("kim");
+    const { trip, shrine } = await seedDay(scope);
+    // 고베(UTC+9) 3월 2일 23:30
+    let now = Date.parse("2027-03-02T14:30:00Z");
+    const f = fakeLlm(() => ({ summary: SUMMARY }));
+    const s = createDaySummarizer({ llm: f.llm, now: () => now });
+    expect(await s.summarize(scope, trip.id, "2027-03-02")).toEqual({ summary: SUMMARY });
+
+    // 고베 3월 3일 00:30: 3월 2일은 지난 날
+    now = Date.parse("2027-03-02T15:30:00Z");
+    await updateItem(scope, shrine?.id ?? "", { memo: "오전 10시 출발" });
+    expect(await s.summarize(scope, trip.id, "2027-03-02")).toEqual({ summary: SUMMARY });
+    // 저장된 요약이 없는 지난 날도 만들지 않는다
+    await createItem(scope, trip.id, { date: "2027-03-01", title: "기타노", category: "sight" });
+    expect(await s.summarize(scope, trip.id, "2027-03-01")).toEqual({ summary: null });
+    expect(f.calls).toHaveLength(1);
+
+    // 오늘은 바뀌면 다시 만든다
+    await createItem(scope, trip.id, {
+      date: "2027-03-03",
+      title: "메리켄 파크",
+      category: "sight",
+    });
+    expect(await s.summarize(scope, trip.id, "2027-03-03")).toEqual({ summary: SUMMARY });
+    expect(f.calls).toHaveLength(2);
+  });
 });
 
 describe("하루 요약 API", () => {

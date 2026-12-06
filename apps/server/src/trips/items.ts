@@ -209,6 +209,7 @@ export async function deleteItem(scope: FamilyScope, itemId: string): Promise<bo
 /**
  * 항목을 move.date의 move.index번째로 옮긴다(다른 날로 옮기기 포함).
  * 옮긴 날과 원래 날의 순서를 0부터 다시 매긴다. 옮긴 뒤 그날의 목록을 돌려준다. 항목이 없으면 null.
+ * 다른 날로 옮기면 방문함 체크를 풀고, 연결된 경비의 날짜도 새 날로 옮긴다 (준비 경비는 일정에 연결되지 않는다).
  */
 export async function moveItem(
   scope: FamilyScope,
@@ -239,11 +240,27 @@ export async function moveItem(
     for (const [position, id] of targetIds.entries()) {
       await tx.tripItem.update({
         where: { id },
-        data: id === item.id ? { date: toDate, position, updatedById: scope.userId } : { position },
+        data:
+          id !== item.id
+            ? { position }
+            : sameDay
+              ? { position, updatedById: scope.userId }
+              : {
+                  date: toDate,
+                  position,
+                  visitedAt: null,
+                  visitedById: null,
+                  updatedById: scope.userId,
+                },
       });
     }
 
     if (!sameDay) {
+      await tx.expense.updateMany({
+        where: { tripItemId: item.id },
+        data: { date: toDate, updatedById: scope.userId },
+      });
+
       const sourceIds = await tx.tripItem.findMany({
         where: { tripId: item.tripId, date: fromDate },
         orderBy: itemOrder,
