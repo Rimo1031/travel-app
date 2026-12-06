@@ -10,7 +10,7 @@ import {
   type TripId,
 } from "@travel/shared";
 import { ArrowRight, BedDouble, Link2, MapPin, Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { ApiError, apiGet, apiSend } from "../api.ts";
 import { Button, IconButton } from "./button.tsx";
 import { daysBetween } from "./calendar.tsx";
@@ -328,13 +328,25 @@ function StayRow({
 
 type Mode = "search" | "link";
 
+/** 검색·링크로 고른 숙소 후보 (저장 전) */
+type Candidate = {
+  lat: number;
+  lng: number;
+  mapUrl: string | null;
+  address: string | null;
+};
+
 /**
- * 숙소 추가: 검색 / 구글 지도 링크. 폼 안에 들어갈 수 있게 <form>을 쓰지 않는다 (새 여행 폼 안).
+ * 숙소 추가: 묵는 기간 → 검색 / 구글 지도 링크로 장소 고르기 → 이름·별칭 → 저장.
+ * 폼 안에 들어갈 수 있게 <form>을 쓰지 않는다 (새 여행 폼 안).
+ * onAdd가 Promise를 돌려주면 성공했을 때만 입력을 비운다 (실패하면 그대로 두고 다시 저장).
  */
 export function StayAddForm({
   tripId,
   bounds,
   onAdd,
+  onCancel,
+  submitLabel = "숙소 추가",
   pending = false,
   error,
 }: {
@@ -342,31 +354,31 @@ export function StayAddForm({
   tripId?: TripId;
   /** 묵는 기간을 고를 수 있는 범위 (여행 기간). 없으면 기간 칸을 보이지 않는다 */
   bounds?: StayBounds | null;
-  onAdd: (stay: StayInput) => void;
+  onAdd: (stay: StayInput) => unknown;
+  /** 주면 저장 옆에 취소 버튼 */
+  onCancel?: () => void;
+  submitLabel?: string;
   pending?: boolean;
   error?: ReactNode;
 }) {
-  // 검색에서 고르면 바로 추가되므로 기간은 먼저 고른다 (추가한 뒤 비운다)
   const [period, setPeriod] = useState<DateRange | null>(null);
-  const withPeriod = (stay: StayInput): StayInput => ({
-    ...stay,
-    ...(bounds ? periodInput(period) : {}),
-  });
   const [mode, setMode] = useState<Mode>("search");
   const [searchOff, setSearchOff] = useState<SearchUnavailable | null>(null);
   const [link, setLink] = useState("");
-  const [found, setFound] = useState<{ lat: number; lng: number; mapUrl: string } | null>(null);
+  const [picked, setPicked] = useState<Candidate | null>(null);
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState(false);
   const [alias, setAlias] = useState("");
+  const [pickError, setPickError] = useState(false);
 
   const resolve = useMutation({
     mutationFn: (url: string) =>
       apiSend("POST", "/api/places/from-link", { url }, placeFromLinkSchema),
     onSuccess: (p) => {
-      setFound({ lat: p.lat, lng: p.lng, mapUrl: p.mapUrl });
+      setPicked({ lat: p.lat, lng: p.lng, mapUrl: p.mapUrl, address: null });
       setName(p.name ?? "");
       setNameError(false);
+      setPickError(false);
     },
   });
 
@@ -374,20 +386,48 @@ export function StayAddForm({
     if (link.trim()) resolve.mutate(link.trim());
   }
 
-  function addFound() {
-    if (!found) return;
+  function unpick() {
+    setPicked(null);
+    setName("");
+    setNameError(false);
+    setAlias("");
+    resolve.reset();
+  }
+
+  function reset() {
+    unpick();
+    setPeriod(null);
+    setLink("");
+  }
+
+  async function save() {
+    if (!picked) {
+      setPickError(true);
+      return;
+    }
     if (!name.trim()) {
       setNameError(true);
       return;
     }
-    onAdd(withPeriod({ name: name.trim(), alias: alias.trim() || null, address: null, ...found }));
-    setAlias("");
-    setPeriod(null);
-    setFound(null);
-    setLink("");
-    setName("");
-    resolve.reset();
+    try {
+      await onAdd({
+        name: name.trim(),
+        alias: alias.trim() || null,
+        ...picked,
+        ...(bounds ? periodInput(period) : {}),
+      });
+    } catch {
+      return; // 오류는 error로 보인다
+    }
+    reset();
   }
+
+  const enterSaves = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      void save();
+    }
+  };
 
   const tab = (m: Mode, icon: typeof Search, text: string) => {
     const Icon = icon;
@@ -410,50 +450,26 @@ export function StayAddForm({
   return (
     <div className="flex flex-col gap-3">
       {bounds && <StayPeriodField bounds={bounds} value={period} onChange={setPeriod} />}
-      <div className="flex gap-1 rounded-md bg-subtle p-1">
-        {tab("search", Search, "검색")}
-        {tab("link", Link2, "구글 지도 링크")}
-      </div>
 
-      {mode === "search" ? (
-        searchOff ? (
-          <p className="rounded-md bg-subtle px-4 py-3 text-label text-ink-3">
-            {unavailableText(searchOff)} 구글 지도 링크로 추가해 주세요.
-          </p>
-        ) : (
-          <PlaceSearchBox
-            tripId={tripId}
-            label="숙소 검색"
-            placeholder="호텔·펜션 이름 검색"
-            onPick={(p) => {
-              if (p.placeLat == null || p.placeLng == null) return;
-              onAdd(
-                withPeriod({
-                  name: p.placeName,
-                  address: p.address,
-                  lat: p.placeLat,
-                  lng: p.placeLng,
-                  mapUrl: p.mapUrl,
-                }),
-              );
-              setPeriod(null);
-            }}
-            onUnavailable={setSearchOff}
-          />
-        )
-      ) : found ? (
+      {picked ? (
         <div className="flex flex-col gap-3 rounded-md border border-line-control p-4">
           <p className="flex items-center gap-1.5 text-label font-semibold text-ink-2">
             <MapPin size={16} aria-hidden className="text-primary-ink" />
-            위치를 찾았어요
-            <a
-              href={found.mapUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="ml-auto text-caption font-semibold text-primary-ink hover:underline"
-            >
-              지도에서 확인
-            </a>
+            {picked.address ? (
+              <span className="min-w-0 truncate">{picked.address}</span>
+            ) : (
+              "위치를 찾았어요"
+            )}
+            {picked.mapUrl && (
+              <a
+                href={picked.mapUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="ml-auto shrink-0 text-caption font-semibold text-primary-ink hover:underline"
+              >
+                지도에서 확인
+              </a>
+            )}
           </p>
           <TextField
             label="숙소 이름"
@@ -462,12 +478,7 @@ export function StayAddForm({
               setName(e.target.value);
               setNameError(false);
             }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addFound();
-              }
-            }}
+            onKeyDown={enterSaves}
             maxLength={200}
             placeholder="예: 애월 바다 펜션"
             error={nameError ? "숙소 이름을 입력해 주세요." : undefined}
@@ -477,78 +488,117 @@ export function StayAddForm({
             optional
             value={alias}
             onChange={(e) => setAlias(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addFound();
-              }
-            }}
+            onKeyDown={enterSaves}
             maxLength={50}
             placeholder="예: 첫날 숙소"
             hint="정하면 목록과 일정 제목에 숙소 이름 대신 보여요."
           />
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setFound(null);
-                resolve.reset();
-              }}
-            >
-              취소
-            </Button>
-            <Button onClick={addFound} loading={pending}>
-              숙소 추가
+          <div className="flex justify-end">
+            <Button size="sm" variant="ghost" onClick={unpick}>
+              다른 숙소 고르기
             </Button>
           </div>
         </div>
       ) : (
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-end gap-2">
-            <div className="min-w-0 flex-1">
-              <TextField
-                label="구글 지도 링크"
-                value={link}
-                onChange={(e) => {
-                  setLink(e.target.value);
-                  resolve.reset();
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    fetchLink();
-                  }
-                }}
-                inputMode="url"
-                autoComplete="off"
-                placeholder="https://maps.app.goo.gl/…"
-              />
-            </div>
-            <Button
-              variant="secondary"
-              size="lg"
-              onClick={fetchLink}
-              loading={resolve.isPending}
-              disabled={!link.trim()}
-            >
-              가져오기
-            </Button>
+        <>
+          <div className="flex gap-1 rounded-md bg-subtle p-1">
+            {tab("search", Search, "검색")}
+            {tab("link", Link2, "구글 지도 링크")}
           </div>
-          {resolve.isError ? (
-            <p className="text-caption text-danger-ink">
-              {resolve.error instanceof ApiError
-                ? resolve.error.message
-                : "링크를 열지 못했어요. 인터넷 연결을 확인해 주세요."}
-            </p>
+
+          {mode === "search" ? (
+            searchOff ? (
+              <p className="rounded-md bg-subtle px-4 py-3 text-label text-ink-3">
+                {unavailableText(searchOff)} 구글 지도 링크로 추가해 주세요.
+              </p>
+            ) : (
+              <PlaceSearchBox
+                tripId={tripId}
+                label="숙소 검색"
+                placeholder="호텔·펜션 이름 검색"
+                invalid={pickError}
+                onPick={(p) => {
+                  if (p.placeLat == null || p.placeLng == null) return;
+                  setPicked({
+                    lat: p.placeLat,
+                    lng: p.placeLng,
+                    mapUrl: p.mapUrl,
+                    address: p.address,
+                  });
+                  setName(p.placeName);
+                  setNameError(false);
+                  setPickError(false);
+                }}
+                onUnavailable={setSearchOff}
+              />
+            )
           ) : (
-            <p className="text-caption text-ink-3">
-              구글 지도에서 숙소를 열고 공유 → 링크 복사한 것을 붙여 넣어요.
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  <TextField
+                    label="구글 지도 링크"
+                    value={link}
+                    onChange={(e) => {
+                      setLink(e.target.value);
+                      resolve.reset();
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        fetchLink();
+                      }
+                    }}
+                    inputMode="url"
+                    autoComplete="off"
+                    placeholder="https://maps.app.goo.gl/…"
+                  />
+                </div>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={fetchLink}
+                  loading={resolve.isPending}
+                  disabled={!link.trim()}
+                >
+                  가져오기
+                </Button>
+              </div>
+              {resolve.isError ? (
+                <p className="text-caption text-danger-ink">
+                  {resolve.error instanceof ApiError
+                    ? resolve.error.message
+                    : "링크를 열지 못했어요. 인터넷 연결을 확인해 주세요."}
+                </p>
+              ) : (
+                <p className="text-caption text-ink-3">
+                  구글 지도에서 숙소를 열고 공유 → 링크 복사한 것을 붙여 넣어요.
+                </p>
+              )}
+            </div>
+          )}
+          {pickError && (
+            <p className="text-caption text-danger-ink">
+              {mode === "search"
+                ? "숙소를 검색해서 골라 주세요."
+                : "구글 지도 링크를 붙여 넣고 가져오기를 눌러 주세요."}
             </p>
           )}
-        </div>
+        </>
       )}
 
       {error}
+
+      <div className="flex justify-end gap-2">
+        {onCancel && (
+          <Button variant="ghost" onClick={onCancel}>
+            취소
+          </Button>
+        )}
+        <Button onClick={() => void save()} loading={pending}>
+          {submitLabel}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -565,6 +615,8 @@ export function StaysSheet({
 }) {
   const queryClient = useQueryClient();
   const stays = useStays(trip.id);
+  // 추가 폼은 '숙소 추가'를 눌렀을 때만 연다
+  const [adding, setAdding] = useState(false);
   const key = ["trip-stays", trip.id];
 
   const add = useMutation({
@@ -572,6 +624,7 @@ export function StaysSheet({
       apiSend("POST", `/api/trips/${trip.id}/stays`, input, staySchema),
     onSuccess: (stay) => {
       queryClient.setQueryData<Stay[]>(key, (list) => [...(list ?? []), stay]);
+      setAdding(false);
     },
   });
   const bounds = { min: trip.startDate, max: trip.endDate };
@@ -596,8 +649,20 @@ export function StaysSheet({
   const list = stays.data ?? [];
   const full = list.length >= MAX_STAYS;
 
+  function closeAdd() {
+    setAdding(false);
+    add.reset();
+  }
+
   return (
-    <Sheet open={open} onClose={onClose} title="숙소">
+    <Sheet
+      open={open}
+      onClose={() => {
+        closeAdd();
+        onClose();
+      }}
+      title="숙소"
+    >
       <div className="flex flex-col gap-6">
         <p className="text-label text-ink-3">
           저장한 숙소는 일정을 추가하거나 고칠 때 장소로 바로 고를 수 있어요.
@@ -615,7 +680,7 @@ export function StaysSheet({
             </div>
           ) : list.length === 0 ? (
             <p className="mt-2 rounded-md bg-subtle px-4 py-3 text-label text-ink-3">
-              아직 저장한 숙소가 없어요. 아래에서 검색하거나 구글 지도 링크로 추가해요.
+              아직 저장한 숙소가 없어요. 아래 숙소 추가를 눌러 검색하거나 구글 지도 링크로 추가해요.
             </p>
           ) : (
             <div className="mt-1">
@@ -641,20 +706,22 @@ export function StaysSheet({
           )}
         </section>
 
-        <section aria-labelledby="stays-add-title" className="flex flex-col gap-3">
-          <h3 id="stays-add-title" className="text-label font-semibold text-ink-2">
-            숙소 추가
-          </h3>
-          {full ? (
-            <p className="rounded-md bg-subtle px-4 py-3 text-label text-ink-3">
-              숙소는 여행마다 {MAX_STAYS}곳까지 저장할 수 있어요.
-            </p>
-          ) : (
+        {full ? (
+          <p className="rounded-md bg-subtle px-4 py-3 text-label text-ink-3">
+            숙소는 여행마다 {MAX_STAYS}곳까지 저장할 수 있어요.
+          </p>
+        ) : adding ? (
+          <section aria-labelledby="stays-add-title" className="flex flex-col gap-3">
+            <h3 id="stays-add-title" className="text-label font-semibold text-ink-2">
+              숙소 추가
+            </h3>
             <StayAddForm
               tripId={trip.id}
               bounds={bounds}
+              submitLabel="저장"
               pending={add.isPending}
-              onAdd={(input) => add.mutate(input)}
+              onAdd={(input) => add.mutateAsync(input)}
+              onCancel={closeAdd}
               error={
                 add.isError && (
                   <Notice tone="danger" title="숙소를 추가하지 못했어요">
@@ -665,8 +732,12 @@ export function StaysSheet({
                 )
               }
             />
-          )}
-        </section>
+          </section>
+        ) : (
+          <Button variant="secondary" icon={Plus} block onClick={() => setAdding(true)}>
+            숙소 추가
+          </Button>
+        )}
       </div>
     </Sheet>
   );
