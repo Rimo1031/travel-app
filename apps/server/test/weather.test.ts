@@ -200,10 +200,99 @@ describe("Google Weather 클라이언트", () => {
   });
 });
 
+/* ── 시간별(3시간 단위) ────────────────────────────────────────── */
+
+/** 3월 1일 22·23시 / 3월 2일 0~23시(매시) / 3월 3일 0시 — 두 페이지로 나눠 온다 */
+const hourly = (date: string, hours: number, temp: number, type = "CLEAR", pop = 0) => ({
+  displayDateTime: { ...ymd(date), hours },
+  weatherCondition: cond(type, type === "RAIN" ? "비" : "맑음"),
+  temperature: deg(temp),
+  precipitation: { probability: { percent: pop } },
+});
+const dayHourPages = [
+  {
+    forecastHours: [
+      hourly("2027-03-01", 22, 8),
+      hourly("2027-03-01", 23, 8),
+      ...Array.from({ length: 12 }, (_, h) => hourly("2027-03-02", h, 5 + h)),
+    ],
+    nextPageToken: "p2",
+  },
+  {
+    forecastHours: [
+      ...Array.from({ length: 12 }, (_, i) =>
+        hourly("2027-03-02", 12 + i, 17 - i, i === 3 ? "RAIN" : "CLEAR", i === 3 ? 70 : 10),
+      ),
+      hourly("2027-03-03", 0, 4),
+    ],
+    nextPageToken: "p3",
+  },
+  { forecastHours: [hourly("2027-03-03", 1, 4)] },
+];
+
+function fakeHourFetch(opts: { fail?: boolean } = {}) {
+  const calls: URL[] = [];
+  const f = (async (input: URL | string | Request) => {
+    const url = new URL(String(input));
+    calls.push(url);
+    if (opts.fail) return new Response("{}", { status: 500 });
+    const page = { p2: 1, p3: 2 }[url.searchParams.get("pageToken") ?? ""] ?? 0;
+    return Response.json(dayHourPages[page]);
+  }) as typeof fetch;
+  return { f, calls };
+}
+
+describe("시간별 날씨 (3시간 단위)", () => {
+  test("그 날짜의 00·03·…·21시만, 그날을 지나면 다음 페이지는 받지 않는다", async () => {
+    const { f, calls } = fakeHourFetch();
+    const client = createWeatherClient({ apiKey: "k", fetch: f });
+    const hours = await client.hourly(33.5, 126.5, "2027-03-02");
+    expect(hours?.map((h) => [h.time, h.tempC])).toEqual([
+      ["00:00", 5],
+      ["03:00", 8],
+      ["06:00", 11],
+      ["09:00", 14],
+      ["12:00", 17],
+      ["15:00", 14],
+      ["18:00", 11],
+      ["21:00", 8],
+    ]);
+    expect(hours?.[5]).toEqual({
+      time: "15:00",
+      kind: "rain",
+      description: "비",
+      tempC: 14,
+      pop: 0.7,
+    });
+    expect(calls).toHaveLength(2);
+    expect(calls[0]?.pathname).toBe("/v1/forecast/hours:lookup");
+  });
+
+  test("예보 범위 밖이면 빈 목록, 같은 날짜는 캐시, 실패는 null이며 캐시하지 않는다", async () => {
+    const ok = fakeHourFetch();
+    const client = createWeatherClient({ apiKey: "k", fetch: ok.f });
+    expect(await client.hourly(33.5, 126.5, "2027-03-20")).toEqual([]);
+    await client.hourly(33.5, 126.5, "2027-03-02");
+    const before = ok.calls.length;
+    await client.hourly(33.5, 126.5, "2027-03-02");
+    expect(ok.calls.length).toBe(before);
+
+    const bad = fakeHourFetch({ fail: true });
+    const failing = createWeatherClient({ apiKey: "k", fetch: bad.f });
+    expect(await failing.hourly(33.5, 126.5, "2027-03-02")).toBeNull();
+    await failing.hourly(33.5, 126.5, "2027-03-02");
+    expect(bad.calls).toHaveLength(2);
+  });
+});
+
 /* ── /api/trips/:id/weather ─────────────────────────────────────── */
 
 const fakeWeather: WeatherClient = {
   timeZone: async () => "Asia/Seoul",
+  hourly: async (_lat, _lng, date) =>
+    date === "2027-03-02"
+      ? [{ time: "09:00", kind: "clear", description: "맑음", tempC: 12, pop: 0.1 }]
+      : [],
   get: async () => ({
     current: { kind: "clear", description: "맑음", tempC: 14, feelsLikeC: 13 },
     daily: [
@@ -289,5 +378,70 @@ describe("여행 날씨 API", () => {
       headers: { "x-test-user": lee.id },
     });
     expect(res.statusCode).toBe(404);
+  });
+});
+
+describe("시간별 날씨 API", () => {
+  test("여행 기간 안의 날짜를 3시간 단위로, 기간 밖은 400, 다른 가족은 404", async () => {
+    const { user, trip } = await setup(true);
+    const h = { "x-test-user": user.id };
+    const res = await app.inject({
+      url: `/api/trips/${trip.id}/weather/hourly?date=2027-03-02`,
+      headers: h,
+    });
+    expect(res.json()).toEqual({
+      available: true,
+      date: "2027-03-02",
+      hours: [{ time: "09:00", kind: "clear", description: "맑음", tempC: 12, pop: 0.1 }],
+    });
+    expect(
+      (
+        await app.inject({
+          url: `/api/trips/${trip.id}/weather/hourly?date=2027-03-09`,
+          headers: h,
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (await app.inject({ url: `/api/trips/${trip.id}/weather/hourly?date=nope`, headers: h }))
+        .statusCode,
+    ).toBe(400);
+
+    const other = await prisma.family.create({ data: { name: "이씨네" } });
+    const lee = await prisma.appUser.create({
+      data: { familyId: other.id, googleSub: "l", email: "l@example.com", displayName: "이" },
+    });
+    expect(
+      (
+        await app.inject({
+          url: `/api/trips/${trip.id}/weather/hourly?date=2027-03-02`,
+          headers: { "x-test-user": lee.id },
+        })
+      ).statusCode,
+    ).toBe(404);
+  });
+
+  test("좌표가 없거나 키가 없으면 이유와 함께 날씨 없음", async () => {
+    const noCoords = await setup(false);
+    const url = (id: string) => `/api/trips/${id}/weather/hourly?date=2027-03-02`;
+    expect(
+      (
+        await app.inject({
+          url: url(noCoords.trip.id),
+          headers: { "x-test-user": noCoords.user.id },
+        })
+      ).json(),
+    ).toEqual({ available: false, reason: "no_location" });
+
+    await prisma.$executeRaw`TRUNCATE TABLE "family" CASCADE`;
+    const withCoords = await setup(true);
+    expect(
+      (
+        await noKeyApp.inject({
+          url: url(withCoords.trip.id),
+          headers: { "x-test-user": withCoords.user.id },
+        })
+      ).json(),
+    ).toEqual({ available: false, reason: "not_configured" });
   });
 });

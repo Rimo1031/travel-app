@@ -359,6 +359,35 @@ export const tripWeatherSchema = z.discriminatedUnion("available", [
 ]);
 export type TripWeather = z.infer<typeof tripWeatherSchema>;
 
+/** 시간별 예보 한 칸 (여행지 현지 시각) */
+export const hourlyWeatherSchema = z.object({
+  /** "06:00" */
+  time: z.string().regex(/^\d{2}:00$/),
+  kind: weatherKindSchema,
+  description: z.string(),
+  tempC: z.number(),
+  /** 강수 확률 (0–1) */
+  pop: z.number().min(0).max(1),
+});
+export type HourlyWeather = z.infer<typeof hourlyWeatherSchema>;
+
+/**
+ * 여행지의 하루 날씨를 3시간 단위로 (현지 00·03·…·21시, 예보가 있는 칸만).
+ * 예보는 지금부터 약 10일까지라 그 뒤 날짜는 hours가 비어 있다.
+ */
+export const tripHourlyWeatherSchema = z.discriminatedUnion("available", [
+  z.object({
+    available: z.literal(true),
+    date: z.iso.date(),
+    hours: z.array(hourlyWeatherSchema),
+  }),
+  z.object({
+    available: z.literal(false),
+    reason: z.enum(["no_location", "not_configured", "unavailable"]),
+  }),
+]);
+export type TripHourlyWeather = z.infer<typeof tripHourlyWeatherSchema>;
+
 /* ── 초대 ─────────────────────────────────────────────────────────── */
 
 /** 초대 코드 (URL용 base64url) */

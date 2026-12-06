@@ -150,6 +150,7 @@ const resolveUserId = async (req: { headers: Record<string, unknown> }) =>
   (req.headers["x-test-user"] as string | undefined) ?? null;
 const fakeZones: WeatherClient = {
   get: async () => null,
+  hourly: async () => null,
   timeZone: async (lat) => (lat > 30 ? "Asia/Seoul" : null),
 };
 const app = buildApp({}, { resolveUserId, places: fakePlaces, weather: fakeZones, google: null });

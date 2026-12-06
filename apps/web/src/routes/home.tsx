@@ -12,6 +12,7 @@ import {
   pickNowNext,
   type TripItem,
   type TripWeather,
+  tripHourlyWeatherSchema,
   tripItemSchema,
   tripWeatherSchema,
   type WeatherKind,
@@ -57,7 +58,7 @@ import {
 /*
  * 메인 화면. 서버(/api/home)가 여행지 현지 시각으로 상황과 시간대를 정해 준다.
  * - 여행 중: 첫 일정 방문 전까지 오늘 미리보기(AI 요약), 그 뒤로는 진행 중·다음 일정(현재 위치),
- *   오늘 일정을 다 돌면(위치가 없으면 20시부터) 오늘 마무리: 숙소 길찾기 + 내일 미리보기(AI 요약)
+ *   오늘 일정을 다 돌면(위치가 없으면 20시부터) 오늘 마무리: 숙소 길찾기 + 내일 날씨(3시간 단위) + 내일 AI 요약
  * - 여행 전: D-day, 일정 없는 날, 출발 전날 20시 이후에는 첫날 미리보기
  * - 여행 없음: 첫 여행 만들기
  */
@@ -150,7 +151,7 @@ function TripTitleLink({ tripId, name }: { tripId: string; name: string }) {
  * 여행 중 화면의 아래쪽 내용 (고르는 규칙은 shared의 pickHomeMode).
  * - preview: 첫 일정 방문 전까지 — AI 요약 + 첫 일정 길찾기 + 접어 둔 오늘 일정
  * - today: 현재 위치로 진행 중·다음 일정 (위치가 없으면 오늘 일정 전체)
- * - wrapup: 오늘 마무리 — 숙소 길찾기 + 내일 미리보기(AI 요약만)
+ * - wrapup: 오늘 마무리 — 숙소 길찾기 + 내일 날씨(3시간 단위) + 내일 미리보기(AI 요약만)
  */
 
 function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> }) {
@@ -220,6 +221,13 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
           <>
             <h2 className="text-subtitle font-semibold text-ink">오늘 마무리</h2>
             {stay && <GoToStayCard stay={stay} />}
+            {tomorrow && (
+              <HourlyWeatherStrip
+                tripId={trip.id}
+                date={tomorrow.date}
+                label={`내일 여행지 날씨 (${tomorrow.dayIndex}일차)`}
+              />
+            )}
             {tomorrow ? (
               // 내일 미리보기는 AI 요약만 (관광 일정이 없거나 요약을 못 만들면 아무것도 없다)
               tomorrow.items.some((i) => i.category === "sight") && (
@@ -711,6 +719,72 @@ function useTripWeather(tripId: string): TripWeather | undefined {
     retry: 1,
   });
   return q.data;
+}
+
+/**
+ * 여행지의 하루 날씨를 3시간 단위로 한 줄에 (현지 시각). 좁은 화면에서는 옆으로 넘긴다.
+ * 날씨를 쓸 수 없거나(좌표·키 없음, 실패) 예보 범위 밖이면 그리지 않는다.
+ */
+function HourlyWeatherStrip({
+  tripId,
+  date,
+  label,
+}: {
+  tripId: string;
+  date: string;
+  label: string;
+}) {
+  const q = useQuery({
+    queryKey: ["trip-weather-hourly", tripId, date],
+    queryFn: () =>
+      apiGet(`/api/trips/${tripId}/weather/hourly?date=${date}`, tripHourlyWeatherSchema),
+    staleTime: 10 * 60_000,
+    retry: 1,
+  });
+  if (q.isPending) {
+    return (
+      <div role="status" aria-label="날씨를 불러오는 중" className="mt-4">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="mt-2 h-20 w-full rounded-md" />
+      </div>
+    );
+  }
+  const data = q.data;
+  if (!data?.available || data.hours.length === 0) return null;
+  return (
+    <section aria-label={label} className="mt-4">
+      <h3 className="text-label font-semibold text-ink-2">{label}</h3>
+      <ol className="-mx-1 mt-2 flex snap-x gap-1 overflow-x-auto px-1 pb-1">
+        {data.hours.map((h) => {
+          const Icon = weatherIcon[h.kind];
+          return (
+            <li
+              key={h.time}
+              className="flex min-w-14 flex-1 snap-start flex-col items-center gap-1 rounded-md bg-subtle px-1.5 py-2"
+            >
+              <span className="tabular text-caption text-ink-3">
+                {Number(h.time.slice(0, 2))}시
+              </span>
+              <Icon size={20} aria-hidden className="text-ink-2" />
+              <span className="sr-only">{h.description}</span>
+              <span className="tabular text-label font-semibold text-ink">
+                {Math.round(h.tempC)}°
+              </span>
+              <span
+                className={cn(
+                  "tabular text-caption",
+                  h.pop >= 0.5 ? "font-semibold text-primary-ink" : "text-ink-3",
+                )}
+              >
+                <span className="sr-only">강수 확률 </span>
+                {Math.round(h.pop * 100)}%
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
 }
 
 const weatherIcon: Record<WeatherKind, LucideIcon> = {

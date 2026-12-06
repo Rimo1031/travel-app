@@ -15,6 +15,7 @@ import {
   staySchema,
   type TripItem,
   type TripWeather,
+  tripHourlyWeatherSchema,
   tripIdSchema,
   tripInputSchema,
   tripItemBulkInputSchema,
@@ -187,6 +188,37 @@ export function tripRoutes({
             : { available: false, reason: "unavailable" };
         }
         return reply.send(result);
+      },
+    );
+
+    /** 여행지의 하루 날씨를 3시간 단위로 (홈 '오늘 마무리'의 내일 날씨). 날짜는 여행 기간 안 */
+    app.get(
+      "/trips/:tripId/weather/hourly",
+      {
+        schema: {
+          params: tripParams,
+          querystring: z.object({ date: z.iso.date() }),
+          response: { 200: tripHourlyWeatherSchema, ...errors },
+        },
+      },
+      async (req, reply) => {
+        const trip = await getTrip(scopeOf(req), req.params.tripId);
+        if (!trip) return reply.code(404).send(notFound);
+        const { date } = req.query;
+        if (date < trip.startDate || date > trip.endDate) {
+          return reply.code(400).send({
+            error: "date_out_of_range",
+            message: `여행 기간(${trip.startDate}–${trip.endDate}) 밖의 날짜예요: ${date}`,
+          });
+        }
+        if (trip.destinationLat == null || trip.destinationLng == null) {
+          return { available: false as const, reason: "no_location" as const };
+        }
+        if (!weather) return { available: false as const, reason: "not_configured" as const };
+        const hours = await weather.hourly(trip.destinationLat, trip.destinationLng, date);
+        return hours
+          ? { available: true as const, date, hours }
+          : { available: false as const, reason: "unavailable" as const };
       },
     );
 

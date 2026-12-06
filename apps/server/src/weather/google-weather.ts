@@ -1,4 +1,4 @@
-import type { CurrentWeather, DailyWeather, WeatherKind } from "@travel/shared";
+import type { CurrentWeather, DailyWeather, HourlyWeather, WeatherKind } from "@travel/shared";
 import { z } from "zod";
 
 /*
@@ -52,6 +52,7 @@ const hoursResponse = z.object({
       z.object({
         displayDateTime: ymd.extend({ hours: z.number() }),
         weatherCondition: conditionSchema.optional(),
+        temperature: degrees.optional(),
         precipitation,
       }),
     )
@@ -69,6 +70,11 @@ export type WeatherClient = {
   get(lat: number, lng: number, opts?: { throughDate?: string }): Promise<WeatherReport | null>;
   /** 좌표의 IANA 시간대 (현재 날씨 응답의 timeZone.id). 지원하지 않는 지역이거나 실패하면 null. */
   timeZone(lat: number, lng: number): Promise<string | null>;
+  /**
+   * 좌표의 그 현지 날짜(date) 날씨를 3시간 단위로 (00·03·…·21시, 예보가 있는 칸만).
+   * 예보 범위(약 240시간) 밖이면 빈 목록, 실패하면 null.
+   */
+  hourly(lat: number, lng: number, date: string): Promise<HourlyWeather[] | null>;
 };
 
 export function createWeatherClient(options: {
@@ -84,6 +90,7 @@ export function createWeatherClient(options: {
   const timeoutMs = options.timeoutMs ?? 5_000;
   const now = options.now ?? Date.now;
   const cache = new Map<string, { at: number; value: Promise<WeatherReport | null> }>();
+  const hourlyCache = new Map<string, { at: number; value: Promise<HourlyWeather[] | null> }>();
 
   async function call<T>(
     path: string,
@@ -201,6 +208,44 @@ export function createWeatherClient(options: {
     return byDate;
   }
 
+  /** 시간별 예보에서 그 날짜의 3시간 칸만 꺼낸다 (그날을 지나면 다음 페이지는 받지 않는다) */
+  async function loadDayHours(lat: number, lng: number, date: string) {
+    const loc = { "location.latitude": lat, "location.longitude": lng };
+    const out: HourlyWeather[] = [];
+    try {
+      let pageToken: string | undefined;
+      for (let page = 0; page < 10; page++) {
+        const res = await call(
+          "forecast/hours:lookup",
+          { ...loc, hours: 240, ...(pageToken ? { pageToken } : {}) },
+          hoursResponse,
+        );
+        let passed = false;
+        for (const h of res.forecastHours) {
+          const d = isoDate(h.displayDateTime);
+          if (d > date) {
+            passed = true;
+            continue;
+          }
+          const hour = h.displayDateTime.hours;
+          if (d < date || hour % 3 !== 0 || !h.weatherCondition || !h.temperature) continue;
+          out.push({
+            time: `${String(hour).padStart(2, "0")}:00`,
+            kind: weatherKind(h.weatherCondition.type),
+            description: h.weatherCondition.description?.text ?? "",
+            tempC: h.temperature.degrees,
+            pop: (h.precipitation?.probability?.percent ?? 0) / 100,
+          });
+        }
+        pageToken = res.nextPageToken;
+        if (passed || !pageToken) break;
+      }
+      return out;
+    } catch {
+      return null;
+    }
+  }
+
   const zoneCache = new Map<string, string>();
 
   return {
@@ -220,6 +265,18 @@ export function createWeatherClient(options: {
       } catch {
         return null;
       }
+    },
+
+    hourly(lat, lng, date) {
+      const key = `${lat.toFixed(2)},${lng.toFixed(2)},${date}`;
+      const hit = hourlyCache.get(key);
+      if (hit && now() - hit.at < ttlMs) return hit.value;
+      const value = loadDayHours(lat, lng, date);
+      hourlyCache.set(key, { at: now(), value });
+      void value.then((v) => {
+        if (v === null && hourlyCache.get(key)?.value === value) hourlyCache.delete(key);
+      });
+      return value;
     },
 
     get(lat, lng, opts = {}) {
