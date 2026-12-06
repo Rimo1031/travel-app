@@ -125,6 +125,23 @@ export function HomePage() {
   );
 }
 
+/** 여행 제목: 누르면 그 여행의 일정 화면으로 */
+function TripTitleLink({ tripId, name }: { tripId: string; name: string }) {
+  return (
+    <Link
+      to={`/trips/${tripId}`}
+      className="group inline-flex items-center gap-1 rounded-sm hover:text-primary-ink"
+    >
+      {name}
+      <ChevronRight
+        size={20}
+        aria-hidden
+        className="shrink-0 text-ink-3 transition-colors duration-150 group-hover:text-primary-ink"
+      />
+    </Link>
+  );
+}
+
 /* ── 여행 중 ─────────────────────────────────────────────────────── */
 
 /**
@@ -171,7 +188,7 @@ function InTripCard({ view }: { view: Extract<HomeView, { state: "in_trip" }> })
     <section aria-labelledby="home-trip" className="rounded-xl border border-line p-5">
       <header>
         <h1 id="home-trip" className="text-title font-bold text-ink">
-          {trip.name}
+          <TripTitleLink tripId={trip.id} name={trip.name} />
         </h1>
         <p className="tabular mt-0.5 text-label text-ink-3">
           {todayIndex}일차 / {dayCount}일 · {formatDate(today.date)}
@@ -571,7 +588,7 @@ function UpcomingCard({ view }: { view: Extract<HomeView, { state: "upcoming" }>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 id="home-trip" className="text-title font-bold text-ink">
-            {trip.name}
+            <TripTitleLink tripId={trip.id} name={trip.name} />
           </h1>
           <p className="tabular mt-0.5 text-label text-ink-3">
             {formatDate(trip.startDate, false)} – {formatDate(trip.endDate, false)} ·{" "}
