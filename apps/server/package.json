@@ -19,6 +19,7 @@
     "db:seed": "prisma db seed"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
     "@fastify/cookie": "11.1.5",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
@@ -26,6 +27,7 @@
     "fastify": "5.12.8",
     "fastify-type-provider-zod": "7.0.0",
     "jose": "6.2.18",
+    "openai": "7.71.0",
     "pg": "8.23.1",
     "zod": "4.6.7"
   },
