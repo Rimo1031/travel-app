@@ -39,7 +39,9 @@ import { type FormEvent, useId, useState } from "react";
 import { Link as RouterLink } from "react-router";
 import { ApiError, apiGet, apiSend } from "../api.ts";
 import { Button } from "../ui/button.tsx";
+import { localToday } from "../ui/calendar.tsx";
 import { cn } from "../ui/cn.ts";
+import { DateField } from "../ui/date-field.tsx";
 import { EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
 import { TextField } from "../ui/field.tsx";
 import { SelectMenu } from "../ui/select-menu.tsx";
@@ -833,13 +835,14 @@ function ExpenseForm({
       </div>
 
       {isPrep && (
-        <TextField
+        <DateField
           label="결제일"
           optional
-          type="date"
-          value={paidOn}
-          onChange={(e) => setPaidOn(e.target.value)}
-          hint="언제 결제했는지 적어 두면 준비 목록이 결제일 순으로 정렬돼요."
+          value={paidOn || null}
+          onChange={(v) => setPaidOn(v ?? "")}
+          max={localToday()}
+          placeholder="결제한 날을 골라 주세요"
+          hint="적어 두면 준비 목록이 결제일 순으로 정렬돼요."
         />
       )}
 

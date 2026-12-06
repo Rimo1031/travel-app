@@ -464,6 +464,12 @@ AI 비서가 만든 변화는 청록 계열 하나로 구분한다. 포인트 �
 - **달력 (Dialog):** "여행 기간" + 단계 안내(시작하는 날 → 끝나는 날 → 바꾸려면 다시) → 이전/다음 달 + "2026년 12월" → 요일 머리(일요일 `danger-ink`) → 날짜(40px 원형 버튼). 시작·끝은 `primary` 원 + 흰 Bold, 사이는 `primary-soft` 띠(끝점 반쪽까지 이어짐), 끝을 고르기 전에는 마우스를 올린 날까지 미리 칠한다. 오늘은 Bold 밑줄, 일요일 숫자는 `danger-ink`, 최대 기간을 넘는 날은 `ink-disabled`. 아래 hairline 위에 "기간 · n박 n일"과 '확인'(primary, 시작일만 고르면 당일).
 - 키보드: 화살표 ±1일/±1주, Home/End, PageUp/PageDown 달, Enter. 각 날짜는 "2026년 12월 18일 금요일, 시작일"처럼 읽힌다.
 
+### Date Field (날짜 하나 고르기)
+- 기간 고르기와 같은 칸·달력·키보드(`ui/calendar.tsx`의 CalendarGrid를 함께 쓴다). 칸 값은 tabular "12월 2일 (수)", 비었으면 `ink-3` 안내. 선택 칸이면 라벨에 "(선택)", 아래 hint/오류 caption.
+- 달력: 라벨 제목 + "날짜를 누르면 바로 골라져요" → 날짜를 누르면 바로 고르고 닫힌다(확인 버튼 없음). 고른 날은 `primary` 원, min/max 밖은 `ink-disabled`. 아래 hairline 위에 고른 날 + 오른쪽 '지우기'(ghost, 선택 칸이고 값이 있을 때) · '오늘'(secondary, 오늘을 고를 수 있을 때).
+- 쓰는 곳: 준비 경비의 '결제일'(오늘까지).
+- 시트 안에서 열면 dialog가 겹친다. Sheet·Dialog는 자기 dialog의 close·cancel만 받는다(React에서는 안쪽 dialog의 close가 바깥으로 전해져 시트까지 닫히던 문제).
+
 ### Profile (우상단 아바타 → 모달)
 - **헤더 아바타:** 32px 원형(Google 프로필 사진, 없거나 못 불러오면 `primary-soft` 바탕 + `primary-ink` 이름 첫 글자). 버튼 이름 "내 프로필", hover `subtle` 원.
 - **프로필 모달 (Dialog):** 모바일은 아래 시트, md 이상은 가운데 384px 카드(xl 모서리, 살짝 커지며 등장). 72px 아바타 → 이름(title Bold) → 이메일(`ink-3`) → `subtle` 가족 행(아이콘 + "가족" caption + 가족 이름 + '가족 정보 ›') → 로그아웃(ghost, 전체 폭).
