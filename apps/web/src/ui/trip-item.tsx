@@ -122,13 +122,13 @@ export function directionsHref(
 const linkClass =
   "flex size-10 shrink-0 items-center justify-center rounded-md text-primary-ink transition-colors duration-150 hover:bg-primary-soft";
 
-/** 일정 줄 오른쪽: 지도에서 보기 + 현위치에서 길찾기 아이콘 (장소가 있을 때만) */
+/** 일정 줄 오른쪽: 지도에서 보기 + 현위치에서 길찾기 아이콘 (장소가 있을 때만). 모바일은 위아래로 쌓고, md(태블릿·웹) 이상은 가로 */
 export function PlaceLinks({ item }: { item: TripItem }) {
   const map = mapHref(item);
   const directions = directionsHref(item);
   if (!map && !directions) return null;
   return (
-    <span className="flex shrink-0 items-center">
+    <span className="flex shrink-0 flex-col items-center md:flex-row">
       {map && (
         <a
           href={map}

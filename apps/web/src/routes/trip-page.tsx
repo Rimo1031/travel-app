@@ -415,7 +415,8 @@ export function TripPage({
                   </span>
                 )}
               </h2>
-              <div className="flex items-center gap-1">
+              {/* 좁은 화면에서 다음 줄로 넘어가도 오른쪽에 붙인다 */}
+              <div className="ml-auto flex items-center gap-1">
                 {reorderable && reordering ? (
                   <Button icon={Check} onClick={() => setReordering(false)}>
                     완료
