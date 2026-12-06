@@ -51,6 +51,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, apiGet, apiSend } from "../api.ts";
 import { Button, IconButton } from "../ui/button.tsx";
 import { cn } from "../ui/cn.ts";
+import { DaySummaryCard, hasSummaryItems } from "../ui/day-summary.tsx";
 import { Dialog } from "../ui/dialog.tsx";
 import { EmptyState, Notice, Skeleton } from "../ui/feedback.tsx";
 import { TextArea, TextField } from "../ui/field.tsx";
@@ -501,6 +502,15 @@ export function TripPage({
               />
             ) : (
               <>
+                {/* 옮기는 동안은 숨긴다: 끌 때마다 다시 만들지 않고, 완료 뒤 한 번만 새로 받는다 */}
+                {!(reorderable && reordering) && hasSummaryItems(dayItems) && (
+                  <DaySummaryCard
+                    tripId={t.id}
+                    date={date}
+                    loadingText="AI가 이 날 일정을 요약하는 중이에요"
+                    className="mb-3"
+                  />
+                )}
                 {bookends.depart && (
                   <StayBookendRow
                     kind="depart"
@@ -731,6 +741,8 @@ function SortableDay({
         ...res.items,
       ]);
       void queryClient.invalidateQueries({ queryKey: ["home"] });
+      // 요약은 일정 순서를 따른다
+      void queryClient.invalidateQueries({ queryKey: ["day-summary", tripId, date] });
     },
   });
 
