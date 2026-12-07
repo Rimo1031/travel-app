@@ -447,13 +447,13 @@ export function tripRoutes({
     );
 
     app.get(
-      "/family/packing-template",
+      "/me/packing-template",
       { schema: { response: { 200: packingTemplateSchema, ...errors } } },
       async (req) => ({ items: await getPackingTemplate(scopeOf(req)) }),
     );
 
     app.put(
-      "/family/packing-template",
+      "/me/packing-template",
       {
         schema: {
           body: packingTemplateInputSchema,

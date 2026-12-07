@@ -86,12 +86,10 @@ describe("여행 전", () => {
     expect(home.state === "upcoming" && home.prepSpent).toEqual({ krw: 338000, count: 2 });
   });
 
-  test("준비물: 출발 7일 전부터 체크 안 한 항목 수 (수량은 세지 않는다)", async () => {
+  test("준비물: 출발 전이면 늘 내 체크 안 한 항목 수 (수량은 세지 않는다)", async () => {
     const scope = await makeScope();
     const trip = await seedJeju(scope);
-    const far = await getHome(scope, kst("2027-02-21T10:00:00")); // D-8
-    expect(far.state === "upcoming" && far.packing).toBeNull();
-    const empty = await getHome(scope, kst("2027-02-22T10:00:00")); // D-7
+    const empty = await getHome(scope, kst("2027-01-01T10:00:00")); // 출발 한참 전
     expect(empty.state === "upcoming" && empty.packing).toEqual({ remaining: 0, total: 0 });
 
     const passport = await createPackingItem(scope, trip.id, { title: "여권" });
@@ -100,6 +98,23 @@ describe("여행 전", () => {
     await setPackingChecked(scope, passport.id, true);
     const home = await getHome(scope, kst("2027-02-22T10:00:00"));
     expect(home.state === "upcoming" && home.packing).toEqual({ remaining: 1, total: 2 });
+
+    // 내 준비물만 센다: 같은 가족의 다른 사람 준비물은 빼고
+    const dad = await prisma.appUser.create({
+      data: {
+        familyId: scope.familyId,
+        googleSub: "sub2",
+        email: "b@example.com",
+        displayName: "아빠",
+      },
+    });
+    const dadScope = await loadScope(dad.id);
+    if (!dadScope) throw new Error("no scope");
+    await createPackingItem(dadScope, trip.id, { title: "면도기" });
+    const again = await getHome(scope, kst("2027-02-22T10:00:00"));
+    expect(again.state === "upcoming" && again.packing).toEqual({ remaining: 1, total: 2 });
+    const dads = await getHome(dadScope, kst("2027-02-22T10:00:00"));
+    expect(dads.state === "upcoming" && dads.packing).toEqual({ remaining: 1, total: 1 });
   });
 
   test("출발 전날 20시 이후에는 첫날 미리보기", async () => {

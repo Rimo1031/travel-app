@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { tripIdSchema } from "./trip.ts";
 
-/* 여행 준비물과 가족 기본 목록 (docs/packing.md). */
+/* 여행 준비물과 내 기본 목록 (docs/packing.md). 준비물은 여행과 사람에 속한다: 각자 자기 것만 본다. */
 
-/** 여행마다, 가족 기본 목록마다 최대 개수 */
+/** 여행의 내 준비물마다, 내 기본 목록마다 최대 개수 */
 export const MAX_PACKING_ITEMS = 200;
 export const MAX_PACKING_QUANTITY = 99;
 
@@ -46,14 +46,10 @@ export const packingItemSchema = z.object({
   category: packingCategorySchema.nullable(),
   memo: z.string().nullable(),
   position: z.int(),
-  /** 챙길 사람 (같은 가족). null이면 공용 */
-  assigneeId: z.uuid().nullable(),
   /** 챙김 표시 시각. null이면 아직 */
   checkedAt: z.iso.datetime().nullable(),
-  checkedById: z.uuid().nullable(),
   /** 돌아올 때 다시 챙김 표시 (출발할 때 체크와 따로). null이면 아직 */
   returnCheckedAt: z.iso.datetime().nullable(),
-  returnCheckedById: z.uuid().nullable(),
   updatedAt: z.iso.datetime(),
 });
 export type PackingItem = z.infer<typeof packingItemSchema>;
@@ -66,18 +62,16 @@ export const packingItemInputSchema = z.object({
   quantity: quantity.optional(),
   category: packingCategorySchema.nullish(),
   memo: memo.nullish(),
-  assigneeId: z.uuid().nullish(),
 });
 export type PackingItemInput = z.infer<typeof packingItemInputSchema>;
 
-/** 준비물 고치기. 빠진 필드는 그대로, category·memo·assigneeId는 null이면 지운다 (메모는 빈 글자도) */
+/** 준비물 고치기. 빠진 필드는 그대로, category·memo는 null이면 지운다 (메모는 빈 글자도) */
 export const packingItemPatchSchema = z
   .object({
     title,
     quantity,
     category: packingCategorySchema.nullable(),
     memo: memo.nullable(),
-    assigneeId: z.uuid().nullable(),
   })
   .partial();
 export type PackingItemPatch = z.infer<typeof packingItemPatchSchema>;
@@ -101,14 +95,14 @@ export const packingUncheckResultSchema = z.object({ unchecked: z.int().min(0) }
 /** 비우기 결과: 지운 개수 */
 export const packingClearResultSchema = z.object({ deleted: z.int().min(0) });
 
-/** 여행 준비물 순서: 모든 항목 id를 원하는 순서대로 (빠지거나 남는 id가 있으면 400) */
+/** 여행 준비물 순서: 내 모든 항목 id를 원하는 순서대로 (빠지거나 남는 id가 있으면 400) */
 export const packingOrderSchema = z.object({
   ids: z.array(z.uuid()).max(MAX_PACKING_ITEMS),
 });
 
 /**
- * 앱에 들어 있는 추천 준비물 (분류 순서대로, 수량 1). 가족 기본 목록이 비었을 때 시작점으로 쓴다
- * (가족 화면에서 채우기, 여행 준비물로 바로 가져오기).
+ * 앱에 들어 있는 추천 준비물 (분류 순서대로, 수량 1). 내 기본 목록이 비었을 때 시작점으로 쓴다
+ * (기본 목록 편집에서 채우기, 여행 준비물로 바로 가져오기).
  */
 export const recommendedPacking: ReadonlyArray<{
   title: string;
@@ -147,7 +141,7 @@ export const recommendedPacking: ReadonlyArray<{
   { title: "펜/수첩", category: "extras" },
 ];
 
-/** 가져오기: 가족 기본 목록, 앱의 추천 목록, 또는 같은 가족의 다른 여행에서 */
+/** 가져오기: 내 기본 목록, 앱의 추천 목록, 또는 같은 가족의 다른 여행에 있는 내 준비물에서 */
 /** replace: 지금 준비물을 모두 지우고 가져온 것으로 다시 채운다 (초기화). 기본은 뒤에 덧붙이기 */
 const replace = { replace: z.boolean().default(false) };
 export const packingImportSchema = z.discriminatedUnion("from", [
@@ -169,7 +163,7 @@ export const packingImportResultSchema = z.object({
 });
 export type PackingImportResult = z.infer<typeof packingImportResultSchema>;
 
-/* ── 가족 기본 목록 ── */
+/* ── 내 기본 목록 ── */
 
 export const packingTemplateItemSchema = z.object({
   id: z.uuid(),

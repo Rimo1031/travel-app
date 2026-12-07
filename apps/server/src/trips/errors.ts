@@ -8,7 +8,6 @@ export class TripsRuleError extends Error {
       | "item_not_in_trip"
       | "stay_out_of_range"
       | "too_many_packing_items"
-      | "assignee_not_in_family"
       | "packing_order_mismatch",
     message: string,
   ) {
