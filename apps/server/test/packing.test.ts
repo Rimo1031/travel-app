@@ -60,7 +60,6 @@ describe("준비물 API", () => {
       quantity: 1,
       category: "essentials",
       memo: null,
-      assigneeId: null,
       checkedAt: null,
     });
     expect((await add({ title: "양말", quantity: 3, category: "clothing" })).json()).toMatchObject({
@@ -99,54 +98,105 @@ describe("준비물 API", () => {
     expect(bad.statusCode).toBe(400);
   });
 
-  test("담당자는 같은 가족만", async () => {
-    const { kim, lee, park, add } = await setup();
-    expect((await add({ title: "기저귀", assigneeId: lee.id })).json()).toMatchObject({
-      assigneeId: lee.id,
+  test("준비물은 사람마다 따로: 같은 가족이라도 남의 것은 보이지도 바뀌지도 않는다", async () => {
+    const { kim, lee, trip, newTrip, add, list, titles } = await setup();
+    const kims = (await add({ title: "여권" })).json();
+    await add({ title: "양말" });
+    // 이씨는 같은 여행에서 빈 목록으로 시작하고, 자기 것만 더한다
+    expect((await list(trip.id, lee.h)).json().items).toEqual([]);
+    const lees = (await add({ title: "여권" }, trip.id, lee.h)).json();
+    expect(lees.position).toBe(0);
+    expect((await list(trip.id, lee.h)).json().items.map((i: { id: string }) => i.id)).toEqual([
+      lees.id,
+    ]);
+    expect(await titles()).toEqual(["여권", "양말"]);
+
+    for (const [method, url] of [
+      ["PATCH", `/api/packing/${kims.id}`],
+      ["DELETE", `/api/packing/${kims.id}`],
+      ["PUT", `/api/packing/${kims.id}/check`],
+      ["DELETE", `/api/packing/${kims.id}/check`],
+    ] as const) {
+      const r = await app.inject({
+        method,
+        url,
+        headers: lee.h,
+        payload: method === "PATCH" ? { title: "x" } : undefined,
+      });
+      expect(r.statusCode, `${method} ${url}`).toBe(404);
+    }
+    // 순서에 남의 id를 넣으면 어긋남
+    const order = await app.inject({
+      method: "PUT",
+      url: `/api/trips/${trip.id}/packing/order`,
+      headers: lee.h,
+      payload: { ids: [kims.id, lees.id] },
     });
-    const other = await add({ title: "물티슈", assigneeId: park.id });
-    expect(other.statusCode).toBe(400);
-    expect(other.json().error).toBe("assignee_not_in_family");
-    const item = (await add({ title: "약" })).json();
-    const patch = await app.inject({
-      method: "PATCH",
-      url: `/api/packing/${item.id}`,
-      headers: kim.h,
-      payload: { assigneeId: park.id },
+    expect(order.json().error).toBe("packing_order_mismatch");
+    // 체크 모두 풀기·비우기도 내 것만
+    await app.inject({ method: "PUT", url: `/api/packing/${kims.id}/check`, headers: kim.h });
+    const uncheck = await app.inject({
+      method: "DELETE",
+      url: `/api/trips/${trip.id}/packing/checks?leg=out`,
+      headers: lee.h,
     });
-    expect(patch.json().error).toBe("assignee_not_in_family");
+    expect(uncheck.json()).toEqual({ unchecked: 0 });
+    const clear = await app.inject({
+      method: "DELETE",
+      url: `/api/trips/${trip.id}/packing`,
+      headers: lee.h,
+    });
+    expect(clear.json()).toEqual({ deleted: 1 });
+    expect((await list()).json().items).toMatchObject([
+      { title: "여권", checkedAt: expect.any(String) },
+      { title: "양말" },
+    ]);
+    // 지난 여행에서 가져오기·기본 목록으로 저장도 내 것만
+    const next = await newTrip(lee.h);
+    const imp = await app.inject({
+      method: "POST",
+      url: `/api/trips/${next.id}/packing/import`,
+      headers: lee.h,
+      payload: { from: "trip", tripId: trip.id },
+    });
+    expect(imp.json()).toMatchObject({ added: 0, items: [] });
+    const save = await app.inject({
+      method: "POST",
+      url: `/api/trips/${trip.id}/packing/save-as-template`,
+      headers: lee.h,
+    });
+    expect(save.json().items).toEqual([]);
   });
 
-  test("체크·해제는 멱등이고 처음 체크한 사람이 남으며, 편집 시각은 그대로", async () => {
-    const { kim, lee, add } = await setup();
+  test("체크·해제는 멱등이고 처음 체크한 시각이 남으며, 편집 시각은 그대로", async () => {
+    const { kim, add } = await setup();
     const item = (await add({ title: "여권" })).json();
-    const check = (h: Record<string, string>, method: "PUT" | "DELETE" = "PUT") =>
-      app.inject({ method, url: `/api/packing/${item.id}/check`, headers: h });
-    const first = (await check(kim.h)).json();
-    expect(first).toMatchObject({ checkedById: kim.id, updatedAt: item.updatedAt });
+    const check = (method: "PUT" | "DELETE" = "PUT") =>
+      app.inject({ method, url: `/api/packing/${item.id}/check`, headers: kim.h });
+    const first = (await check()).json();
+    expect(first).toMatchObject({ updatedAt: item.updatedAt });
     expect(first.checkedAt).not.toBeNull();
-    const again = (await check(lee.h)).json();
-    expect(again).toMatchObject({ checkedById: kim.id, checkedAt: first.checkedAt });
-    const off = (await check(lee.h, "DELETE")).json();
-    expect(off).toMatchObject({ checkedAt: null, checkedById: null, updatedAt: item.updatedAt });
-    expect((await check(lee.h, "DELETE")).json()).toMatchObject({ checkedAt: null });
+    const again = (await check()).json();
+    expect(again).toMatchObject({ checkedAt: first.checkedAt });
+    const off = (await check("DELETE")).json();
+    expect(off).toMatchObject({ checkedAt: null, updatedAt: item.updatedAt });
+    expect((await check("DELETE")).json()).toMatchObject({ checkedAt: null });
   });
 
   test("돌아올 때 체크는 출발할 때 체크와 따로이고, 단계별로 모두 풀 수 있다", async () => {
-    const { kim, lee, park, trip, add, list } = await setup();
+    const { kim, park, trip, add, list } = await setup();
     const item = (await add({ title: "충전기" })).json();
     const other = (await add({ title: "여권" })).json();
     const check = (id: string, leg: string, h = kim.h, method: "PUT" | "DELETE" = "PUT") =>
       app.inject({ method, url: `/api/packing/${id}/check?leg=${leg}`, headers: h });
 
     expect((await check(item.id, "out")).json()).toMatchObject({ returnCheckedAt: null });
-    const back = (await check(item.id, "return", lee.h)).json();
-    expect(back.checkedById).toBe(kim.id);
-    expect(back.returnCheckedById).toBe(lee.id);
+    const back = (await check(item.id, "return")).json();
+    expect(back.checkedAt).not.toBeNull();
     expect(back.returnCheckedAt).not.toBeNull();
     expect(back.updatedAt).toBe(item.updatedAt);
-    // 멱등: 다시 체크해도 처음 사람 그대로
-    expect((await check(item.id, "return")).json().returnCheckedById).toBe(lee.id);
+    // 멱등: 다시 체크해도 처음 시각 그대로
+    expect((await check(item.id, "return")).json().returnCheckedAt).toBe(back.returnCheckedAt);
     expect((await check(item.id, "sideways")).statusCode).toBe(400);
     await check(other.id, "return");
 
@@ -161,7 +211,7 @@ describe("준비물 API", () => {
     const items = (await list()).json().items;
     expect(items.every((i: { returnCheckedAt: null }) => i.returnCheckedAt === null)).toBe(true);
     // 출발할 때 체크는 그대로, 편집 시각도 그대로
-    expect(items[0]).toMatchObject({ checkedById: kim.id, updatedAt: item.updatedAt });
+    expect(items[0]).toMatchObject({ checkedAt: back.checkedAt, updatedAt: item.updatedAt });
     expect((await uncheck("out")).json()).toEqual({ unchecked: 1 });
   });
 
@@ -258,7 +308,7 @@ describe("준비물 API", () => {
     const put = (items: object[]) =>
       app.inject({
         method: "PUT",
-        url: "/api/family/packing-template",
+        url: "/api/me/packing-template",
         headers: kim.h,
         payload: { items },
       });
@@ -272,16 +322,18 @@ describe("준비물 API", () => {
       { title: "양말", quantity: 4, category: null, position: 1 },
     ]);
     expect((await put([{ title: "여권" }, { title: " 여권" }])).statusCode).toBe(400);
-    // 같은 가족은 같은 목록을 본다
-    const get = await app.inject({ url: "/api/family/packing-template", headers: lee.h });
+    const get = await app.inject({ url: "/api/me/packing-template", headers: kim.h });
     expect(get.json().items.map((i: { title: string }) => i.title)).toEqual(["여권", "양말"]);
+    // 기본 목록도 사람마다 따로
+    const lees = await app.inject({ url: "/api/me/packing-template", headers: lee.h });
+    expect(lees.json().items).toEqual([]);
   });
 
-  test("기본 목록에서 가져오기: 같은 제목은 건너뛰고, 수량은 복사, 담당·체크는 비운다", async () => {
-    const { kim, lee, trip, add, list } = await setup();
+  test("기본 목록에서 가져오기: 같은 제목은 건너뛰고, 수량은 복사, 체크는 비운다", async () => {
+    const { kim, trip, add, list } = await setup();
     await app.inject({
       method: "PUT",
-      url: "/api/family/packing-template",
+      url: "/api/me/packing-template",
       headers: kim.h,
       payload: {
         items: [
@@ -290,7 +342,7 @@ describe("준비물 API", () => {
         ],
       },
     });
-    const mine = (await add({ title: " passport ", assigneeId: lee.id, quantity: 2 })).json();
+    const mine = (await add({ title: " passport ", quantity: 2 })).json();
     await app.inject({ method: "PUT", url: `/api/packing/${mine.id}/check`, headers: kim.h });
 
     const r = await app.inject({
@@ -304,14 +356,13 @@ describe("준비물 API", () => {
     const items = (await list()).json().items;
     expect(items).toHaveLength(2);
     // 원래 항목은 그대로
-    expect(items[0]).toMatchObject({ title: "passport", quantity: 2, assigneeId: lee.id });
+    expect(items[0]).toMatchObject({ title: "passport", quantity: 2 });
     expect(items[0].checkedAt).not.toBeNull();
     expect(items[1]).toMatchObject({
       title: "양말",
       quantity: 4,
       category: "clothing",
       memo: "두꺼운 것",
-      assigneeId: null,
       checkedAt: null,
     });
   });
@@ -319,7 +370,7 @@ describe("준비물 API", () => {
   test("지난 여행에서 가져오기 → 지금 목록을 기본 목록으로", async () => {
     const { kim, trip, newTrip, add, titles } = await setup();
     await add({ title: "여권" });
-    const socks = (await add({ title: "양말", quantity: 3, assigneeId: kim.id })).json();
+    const socks = (await add({ title: "양말", quantity: 3 })).json();
     await app.inject({ method: "PUT", url: `/api/packing/${socks.id}/check`, headers: kim.h });
     await add({ title: "여권" }); // 같은 여행 안의 중복은 허용
 
@@ -333,7 +384,7 @@ describe("준비물 API", () => {
     expect(r.json()).toMatchObject({ added: 2, skipped: 1 });
     expect(r.json().items).toMatchObject([
       { title: "여권", quantity: 1 },
-      { title: "양말", quantity: 3, assigneeId: null, checkedAt: null },
+      { title: "양말", quantity: 3, checkedAt: null },
     ]);
     expect(await titles(next.id)).toEqual(["여권", "양말"]);
 
@@ -412,7 +463,7 @@ describe("준비물 API", () => {
     expect(keys.size).toBe(recommendedPacking.length);
     const r = await app.inject({
       method: "PUT",
-      url: "/api/family/packing-template",
+      url: "/api/me/packing-template",
       headers: kim.h,
       payload: { items: recommendedPacking },
     });
@@ -423,7 +474,7 @@ describe("준비물 API", () => {
     const { kim, trip, add } = await setup();
     await app.inject({
       method: "PUT",
-      url: "/api/family/packing-template",
+      url: "/api/me/packing-template",
       headers: kim.h,
       payload: {
         items: Array.from({ length: MAX_PACKING_ITEMS }, (_, i) => ({ title: `물건 ${i}` })),

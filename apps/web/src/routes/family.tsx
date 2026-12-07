@@ -12,6 +12,7 @@ import { PackingTemplateEditor } from "./packing.tsx";
 /*
  * 가족 정보: /family
  * 가족 이름 바꾸기, 구성원 보기, 초대 링크 만들기. 구성원 모두 같은 권한이다.
+ * 맨 아래 내 기본 준비물(사람마다 따로)도 여기서 고친다.
  */
 
 export function FamilyPage() {

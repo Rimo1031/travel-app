@@ -1,7 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  type FamilyMember,
-  familySchema,
   type PackingImport,
   type PackingItem,
   type PackingItemInput,
@@ -33,12 +31,10 @@ import {
   Plus,
   RotateCcw,
   Trash2,
-  Users,
 } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ApiError, apiGet, apiSend } from "../api.ts";
-import { Avatar } from "../ui/avatar.tsx";
 import { Button, IconButton } from "../ui/button.tsx";
 import { ChoiceChip } from "../ui/choice-chip.tsx";
 import { cn } from "../ui/cn.ts";
@@ -61,8 +57,8 @@ import { formatDate } from "../ui/trip-item.tsx";
 
 /*
  * 여행 준비물 (/trips/:tripId/packing, 설계는 docs/packing.md).
- * 가족 공용 목록을 분류별로 묶어 보여 주고, 체크는 누르는 즉시 저장한다. 챙길 사람은 항목마다 선택.
- * 가족 기본 목록(템플릿)은 가족 화면에서 고치고, 여기서는 가져오기·지금 목록으로 바꾸기만 한다.
+ * 내 준비물만 분류별로 묶어 보여 주고, 체크는 누르는 즉시 저장한다 (준비물은 사람마다 따로다).
+ * 내 기본 목록(템플릿)은 가족 화면에서 고치고, 여기서는 가져오기·지금 목록으로 바꾸기만 한다.
  */
 
 export const packingKey = (tripId: string) => ["trip-packing", tripId] as const;
@@ -78,45 +74,14 @@ export function usePacking(tripId: string) {
 function usePackingTemplate() {
   return useQuery({
     queryKey: packingTemplateKey,
-    queryFn: async () =>
-      (await apiGet("/api/family/packing-template", packingTemplateSchema)).items,
+    queryFn: async () => (await apiGet("/api/me/packing-template", packingTemplateSchema)).items,
   });
-}
-
-/** 가족 구성원 (챙길 사람 고르기·표시). 가족 화면과 같은 쿼리 */
-function useFamilyMembers(): FamilyMember[] {
-  const family = useQuery({
-    queryKey: ["family"],
-    queryFn: () => apiGet("/api/family", familySchema),
-    staleTime: 5 * 60_000,
-  });
-  return family.data?.members ?? [];
 }
 
 type ImportNotice = { tone: "success" | "info"; text: string };
 
-/** 초기화할 출처와 문장에 넣을 이름 ("가족 기본 목록으로") */
+/** 초기화할 출처와 문장에 넣을 이름 ("기본 목록으로") */
 type ResetTarget = { source: PackingImport; withName: string };
-
-/** '내 준비물만 보기'를 이 기기에 기억한다 (기본 켬이라 끈 것만 저장) */
-const MINE_ONLY_KEY = "tripin:packing-mine-only";
-
-function rememberedMineOnly(): boolean {
-  try {
-    return localStorage.getItem(MINE_ONLY_KEY) !== "0";
-  } catch {
-    return true;
-  }
-}
-
-function rememberMineOnly(on: boolean) {
-  try {
-    if (on) localStorage.removeItem(MINE_ONLY_KEY);
-    else localStorage.setItem(MINE_ONLY_KEY, "0");
-  } catch {
-    // 저장소를 못 쓰면 다음에 다시 켜진 채로 연다
-  }
-}
 
 /** 단계별 이름: 출발할 때 챙기기 / 돌아올 때 다시 챙기기 */
 const legLabels: Record<PackingLeg, string> = { out: "출발할 때", return: "돌아올 때" };
@@ -130,14 +95,6 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
   const queryClient = useQueryClient();
   const packing = usePacking(trip.id);
   const template = usePackingTemplate();
-  const members = useFamilyMembers();
-  const me = members.find((m) => m.isMe);
-  // 내 준비물만 보기 (기본 켬, 기기에 기억): 챙길 사람이 공용이거나 나인 것만
-  const [mineOnly, setMineOnlyState] = useState(rememberedMineOnly);
-  const setMineOnly = (on: boolean) => {
-    setMineOnlyState(on);
-    rememberMineOnly(on);
-  };
   const [editing, setEditing] = useState<PackingItem | null>(null);
   // 지난 여행 고르기 시트: add = 덧붙이기(빈 목록), reset = 초기화
   const [pickingTrip, setPickingTrip] = useState<"add" | "reset" | null>(null);
@@ -172,9 +129,6 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
                 ...i,
                 [leg === "out" ? "checkedAt" : "returnCheckedAt"]: v.checked
                   ? new Date().toISOString()
-                  : null,
-                [leg === "out" ? "checkedById" : "returnCheckedById"]: v.checked
-                  ? (me?.userId ?? null)
                   : null,
               }
             : i,
@@ -233,12 +187,12 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
       setConfirmSave(false);
       setNotice({
         tone: "success",
-        text: `가족 기본 목록을 준비물 ${r.items.length}개로 바꿨어요.`,
+        text: `내 기본 목록을 준비물 ${r.items.length}개로 바꿨어요.`,
       });
     },
   });
 
-  // 비우기: 여행의 준비물을 모두 지운다 (기본 목록은 그대로)
+  // 비우기: 이 여행의 내 준비물을 모두 지운다 (기본 목록은 그대로)
   const clear = useMutation({
     mutationFn: () =>
       apiSend("DELETE", `/api/trips/${trip.id}/packing`, undefined, packingClearResultSchema),
@@ -280,20 +234,13 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
   // 돌아올 때는 '할 일'을 빼고 물건만
   const inLeg = leg === "return" ? all.filter(packingOnReturn) : all;
   const checked = inLeg.filter((i) => checkedIn(i, leg)).length;
-  // 가족 정보를 아직 못 받아 내가 누군지 모르면 거르지 않는다 (내 것이 숨겨지지 않게)
-  const shown =
-    mineOnly && me
-      ? inLeg.filter((i) => i.assigneeId === null || i.assigneeId === me.userId)
-      : inLeg;
-  const hidden = inLeg.length - shown.length;
-  const memberOf = (id: string | null) => (id ? members.find((m) => m.userId === id) : undefined);
   const templateCount = template.data?.length ?? 0;
 
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-subtitle font-semibold whitespace-nowrap text-ink">
-          준비물
+          내 준비물
           {all.length > 0 && (
             <span className="tabular ml-1.5 text-label font-normal text-ink-3">
               · {all.length}개
@@ -314,10 +261,10 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
                   hint: templateCount > 0 ? `${templateCount}개` : "비어 있음",
                   onSelect: () =>
                     templateCount > 0
-                      ? startReset({ source: { from: "template" }, withName: "가족 기본 목록으로" })
+                      ? startReset({ source: { from: "template" }, withName: "내 기본 목록으로" })
                       : setNotice({
                           tone: "info",
-                          text: "가족 기본 목록이 비어 있어요. 가족 정보 화면의 '기본 준비물'에서 먼저 만들어 주세요.",
+                          text: "내 기본 목록이 비어 있어요. 가족 정보 화면의 '내 기본 준비물'에서 먼저 만들어 주세요.",
                         }),
                 },
                 {
@@ -433,8 +380,8 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
           title="아직 준비물이 없어요"
           description={
             templateCount > 0
-              ? "가족 기본 목록이나 지난 여행 목록으로 시작하고, 아래에서 하나씩 더해요."
-              : "여권·충전기·상비약처럼 흔히 챙기는 추천 목록으로 시작하고 고쳐 써요. 다 만든 목록은 기본 목록으로 저장해 두면 다음 여행에 써요."
+              ? "내 기본 목록이나 지난 여행 목록으로 시작하고, 아래에서 하나씩 더해요. 준비물은 나만 봐요."
+              : "여권·충전기·상비약처럼 흔히 챙기는 추천 목록으로 시작하고 고쳐 써요. 다 만든 목록은 기본 목록으로 저장해 두면 다음 여행에 써요. 준비물은 나만 봐요."
           }
           action={
             <div className="flex flex-col items-center gap-2">
@@ -467,11 +414,9 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
         <>
           <PackingProgress
             label={leg === "out" ? "준비 완료" : "다시 챙긴 짐"}
-            checked={shown.filter((i) => checkedIn(i, leg)).length}
-            total={shown.length}
+            checked={checked}
+            total={inLeg.length}
           />
-
-          <MineOnlySwitch checked={mineOnly} onChange={setMineOnly} hidden={hidden} />
 
           {checkFailed && (
             <p role="alert" className="mt-3 text-caption text-danger-ink">
@@ -483,14 +428,9 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
             <p className="mt-6 rounded-md bg-subtle px-4 py-3 text-label text-ink-2">
               돌아올 때 다시 챙길 물건이 없어요. '할 일'은 출발할 때만 보여요.
             </p>
-          ) : shown.length === 0 ? (
-            <p className="mt-6 rounded-md bg-subtle px-4 py-3 text-label text-ink-2">
-              공용이거나 내가 챙길 준비물이 없어요. 다른 가족의 준비물은 '내 준비물만 보기'를 끄면
-              보여요.
-            </p>
           ) : (
             packingCategories.map((c) => {
-              const group = shown.filter((i) => i.category === c.value);
+              const group = inLeg.filter((i) => i.category === c.value);
               if (group.length === 0) return null;
               const done = group.filter((i) => checkedIn(i, leg)).length;
               return (
@@ -507,7 +447,6 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
                       <PackingRow
                         key={item.id}
                         item={item}
-                        assignee={memberOf(item.assigneeId)}
                         checked={checkedIn(item, leg)}
                         checkWord={
                           leg === "return"
@@ -530,12 +469,7 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
 
       {!packing.isError && <QuickAdd tripId={trip.id} />}
 
-      <PackingItemSheet
-        tripId={trip.id}
-        item={editing}
-        members={members}
-        onClose={() => setEditing(null)}
-      />
+      <PackingItemSheet tripId={trip.id} item={editing} onClose={() => setEditing(null)} />
 
       <TripPickSheet
         open={pickingTrip !== null}
@@ -556,9 +490,9 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
         <div className="pt-2">
           <p className="pr-8 text-title font-bold text-ink">기본 목록을 바꿀까요?</p>
           <p className="mt-2 text-body text-ink-2">
-            지금 준비물 {all.length}개로 가족 기본 목록을 바꿔요.
-            {templateCount > 0 && ` 지금 기본 목록(${templateCount}개)은 지워져요.`} 챙길 사람과
-            체크는 저장하지 않아요.
+            지금 내 준비물 {all.length}개로 내 기본 목록을 바꿔요.
+            {templateCount > 0 && ` 지금 기본 목록(${templateCount}개)은 지워져요.`} 체크는 저장하지
+            않아요.
           </p>
           {saveTemplate.isError && (
             <div className="mt-4">
@@ -594,8 +528,8 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
           <p className="pr-8 text-title font-bold text-ink">준비물을 초기화할까요?</p>
           <p className="mt-2 text-body text-ink-2">
             지금 준비물 {all.length}개를 모두 지우고{" "}
-            <span className="font-semibold text-ink">{resetting?.withName}</span> 다시 채워요. 챙길
-            사람과 체크도 모두 비워져요. 되돌릴 수 없어요.
+            <span className="font-semibold text-ink">{resetting?.withName}</span> 다시 채워요.
+            체크도 모두 비워져요. 되돌릴 수 없어요.
           </p>
           {importFrom.isError && (
             <div className="mt-4">
@@ -626,9 +560,9 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
         <div className="pt-2">
           <p className="pr-8 text-title font-bold text-ink">준비물을 모두 비울까요?</p>
           <p className="mt-2 text-body text-ink-2">
-            <span className="font-semibold text-ink">‘{trip.name}’</span>의 준비물 {all.length}개
-            {checked > 0 && `(체크한 ${checked}개 포함)`}를 모두 지워요. 가족 기본 목록은
-            그대로예요. 되돌릴 수 없어요.
+            <span className="font-semibold text-ink">‘{trip.name}’</span>의 내 준비물 {all.length}개
+            {checked > 0 && `(체크한 ${checked}개 포함)`}를 모두 지워요. 다른 가족의 준비물과 기본
+            목록은 그대로예요. 되돌릴 수 없어요.
           </p>
           {clear.isError && (
             <div className="mt-4">
@@ -693,54 +627,6 @@ export function PackingView({ trip, leg }: { trip: Trip; leg: PackingLeg }) {
   );
 }
 
-/** 내 준비물만 보기 스위치 (공용 + 내가 챙길 것). 켜져 있으면 숨긴 개수를 알려 준다 */
-function MineOnlySwitch({
-  checked,
-  onChange,
-  hidden,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  hidden: number;
-}) {
-  return (
-    <label className="mt-4 flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-md px-1 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary">
-      <span className="min-w-0">
-        <span className="block text-label font-semibold text-ink">내 준비물만 보기</span>
-        <span className="block text-caption text-ink-3">
-          {checked
-            ? hidden > 0
-              ? `공용과 내가 챙길 것만 보여요 · 다른 가족 것 ${hidden}개 숨김`
-              : "공용과 내가 챙길 것만 보여요"
-            : "가족 모두의 준비물을 보여요"}
-        </span>
-      </span>
-      <input
-        type="checkbox"
-        role="switch"
-        aria-checked={checked}
-        className="sr-only"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      <span
-        aria-hidden
-        className={cn(
-          "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-150",
-          checked ? "bg-primary" : "bg-line-control",
-        )}
-      >
-        <span
-          className={cn(
-            "absolute left-0.5 size-6 rounded-full bg-white shadow-raised transition-transform duration-150",
-            checked && "translate-x-5",
-          )}
-        />
-      </span>
-    </label>
-  );
-}
-
 function PackingProgress({
   label,
   checked,
@@ -782,14 +668,12 @@ function PackingProgress({
 
 function PackingRow({
   item,
-  assignee,
   checked,
   checkWord,
   onToggle,
   onOpen,
 }: {
   item: PackingItem;
-  assignee: FamilyMember | undefined;
   /** 지금 단계(출발할 때·돌아올 때)에서 체크했는지 */
   checked: boolean;
   /** 화면 읽기용 체크 이름 (챙김·완료·다시 챙김) */
@@ -838,18 +722,12 @@ function PackingRow({
             <span className="mt-0.5 line-clamp-2 block text-label text-ink-3">{item.memo}</span>
           )}
         </span>
-        {assignee && (
-          <span className="flex shrink-0 items-center">
-            <Avatar name={assignee.displayName} url={assignee.avatarUrl} size={24} />
-            <span className="sr-only">챙길 사람 {assignee.displayName}</span>
-          </span>
-        )}
       </button>
     </li>
   );
 }
 
-/** 목록 아래 빠른 추가: 이름 + 분류, 수량 1·공용 (고치려면 항목을 눌러 시트에서) */
+/** 목록 아래 빠른 추가: 이름 + 분류, 수량 1 (고치려면 항목을 눌러 시트에서) */
 function QuickAdd({ tripId }: { tripId: string }) {
   const queryClient = useQueryClient();
   const inputId = useId();
@@ -921,29 +799,19 @@ function QuickAdd({ tripId }: { tripId: string }) {
   );
 }
 
-/** 준비물 고치기 시트: 이름·수량·분류·챙길 사람·메모, 지우기 */
+/** 준비물 고치기 시트: 이름·수량·분류·메모, 지우기 */
 function PackingItemSheet({
   tripId,
   item,
-  members,
   onClose,
 }: {
   tripId: string;
   item: PackingItem | null;
-  members: FamilyMember[];
   onClose: () => void;
 }) {
   return (
     <Sheet open={item !== null} onClose={onClose} title="준비물 고치기">
-      {item && (
-        <PackingItemForm
-          key={item.id}
-          tripId={tripId}
-          item={item}
-          members={members}
-          onDone={onClose}
-        />
-      )}
+      {item && <PackingItemForm key={item.id} tripId={tripId} item={item} onDone={onClose} />}
     </Sheet>
   );
 }
@@ -951,19 +819,16 @@ function PackingItemSheet({
 function PackingItemForm({
   tripId,
   item,
-  members,
   onDone,
 }: {
   tripId: string;
   item: PackingItem;
-  members: FamilyMember[];
   onDone: () => void;
 }) {
   const queryClient = useQueryClient();
   const [title, setTitle] = useState(item.title);
   const [quantity, setQuantity] = useState(item.quantity);
   const [category, setCategory] = useState(item.category);
-  const [assigneeId, setAssigneeId] = useState(item.assigneeId);
   const [memo, setMemo] = useState(item.memo ?? "");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [tried, setTried] = useState(false);
@@ -996,7 +861,7 @@ function PackingItemForm({
     e.preventDefault();
     setTried(true);
     if (!title.trim()) return;
-    save.mutate({ title: title.trim(), quantity, category, assigneeId, memo: memo.trim() || null });
+    save.mutate({ title: title.trim(), quantity, category, memo: memo.trim() || null });
   }
 
   return (
@@ -1029,30 +894,6 @@ function PackingItemForm({
           ))}
         </div>
       </fieldset>
-
-      {members.length > 0 && (
-        <fieldset>
-          <legend className="mb-1.5 text-label font-medium text-ink-2">챙길 사람</legend>
-          <div className="flex flex-wrap gap-2">
-            <ChoiceChip
-              name="packing-assignee"
-              checked={assigneeId === null}
-              onChange={() => setAssigneeId(null)}
-              icon={Users}
-              label="공용"
-            />
-            {members.map((m) => (
-              <ChoiceChip
-                key={m.userId}
-                name="packing-assignee"
-                checked={assigneeId === m.userId}
-                onChange={() => setAssigneeId(m.userId)}
-                label={m.isMe ? `${m.displayName} (나)` : m.displayName}
-              />
-            ))}
-          </div>
-        </fieldset>
-      )}
 
       <TextArea
         label="메모"
@@ -1193,7 +1034,7 @@ function TripPickSheet({
   );
 }
 
-/* ── 가족 기본 목록 고치기 (가족 화면) ─────────────────────────────── */
+/* ── 내 기본 목록 고치기 (가족 화면) ──────────────────────────────── */
 
 type Draft = Pick<PackingTemplateItem, "title" | "quantity" | "category" | "memo"> & {
   key: string;
@@ -1216,8 +1057,8 @@ const sameDraft = (a: Draft[], b: Draft[]) =>
   );
 
 /**
- * 가족 기본 준비물: 새 여행의 준비물을 채울 때 복사하는 목록. 고친 뒤 '기본 목록 저장'으로 통째로 저장한다.
- * 담당자·체크는 여행마다 정하므로 여기에는 없다.
+ * 내 기본 준비물: 새 여행의 내 준비물을 채울 때 복사하는 목록 (사람마다 따로).
+ * 고친 뒤 '기본 목록 저장'으로 통째로 저장한다. 체크는 여행마다 하므로 여기에는 없다.
  */
 export function PackingTemplateEditor() {
   const queryClient = useQueryClient();
@@ -1244,7 +1085,7 @@ export function PackingTemplateEditor() {
     mutationFn: (items: Draft[]) =>
       apiSend(
         "PUT",
-        "/api/family/packing-template",
+        "/api/me/packing-template",
         {
           items: items.map(({ title, quantity, category, memo }) => ({
             title,
@@ -1313,7 +1154,7 @@ export function PackingTemplateEditor() {
       className="scroll-mt-20"
     >
       <h2 id="packing-template-title" className="text-subtitle font-semibold text-ink">
-        기본 준비물
+        내 기본 준비물
         {items.length > 0 && (
           <span className="tabular ml-1.5 text-label font-normal text-ink-3">
             · {items.length}개
@@ -1321,7 +1162,8 @@ export function PackingTemplateEditor() {
         )}
       </h2>
       <p className="mt-1 text-label text-ink-2">
-        여행마다 늘 챙기는 것을 적어 두면, 여행의 준비물 화면에서 한 번에 가져올 수 있어요.
+        여행마다 늘 챙기는 것을 적어 두면, 여행의 준비물 화면에서 한 번에 가져올 수 있어요. 나만
+        보는 목록이에요.
       </p>
 
       {template.isPending ? (
