@@ -523,16 +523,21 @@ function PreviewList({ day }: { day: HomeDay }) {
  * 오늘 쓴 돈 (원화 합계·건수) → 그날 경비 화면.
  * look="row": 카드 아래 줄 / "button": 오늘 마무리에서 숙소 길찾기 아래 보조(secondary) 버튼
  */
-/** 준비물 화면으로 가는 한 줄: 남은 개수(warning) / 모두 챙김(success), 목록이 없으면 '목록 만들기' */
+/**
+ * 준비물 화면으로 가는 한 줄. 오른쪽에 남은 개수(warning) / 모두 챙김(success), 목록이 없으면 '목록 만들기'.
+ * showCount가 false면 개수 배지는 빼고 바로 가기만
+ */
 function PackingLink({
   to,
   label,
   counts,
+  showCount = true,
   className,
 }: {
   to: string;
   label: string;
   counts: { remaining: number; total: number };
+  showCount?: boolean;
   className?: string;
 }) {
   return (
@@ -546,15 +551,18 @@ function PackingLink({
       <span className="flex min-w-0 items-center gap-2 text-label font-semibold text-ink-2">
         <Luggage size={18} aria-hidden className="shrink-0 text-ink-3" />
         {label}
-        {counts.total > 0 &&
+      </span>
+      <span className="flex shrink-0 items-center gap-1 text-label">
+        {counts.total === 0 ? (
+          <span className="text-ink-3">목록 만들기</span>
+        ) : (
+          showCount &&
           (counts.remaining > 0 ? (
             <Badge tone="warning">{counts.remaining}개 남음</Badge>
           ) : (
             <Badge tone="success">모두 챙김</Badge>
-          ))}
-      </span>
-      <span className="flex shrink-0 items-center gap-1 text-label">
-        {counts.total === 0 && <span className="text-ink-3">목록 만들기</span>}
+          ))
+        )}
         <ChevronRight size={18} aria-hidden className="text-ink-3" />
       </span>
     </Link>
@@ -719,7 +727,10 @@ function EmptyDay() {
 
 function UpcomingCard({ view }: { view: Extract<HomeView, { state: "upcoming" }> }) {
   const { trip, dDay, nights, emptyDays, clock, firstDayPreview, prepSpent, packing } = view;
-  const weather = useTripWeather(trip.id);
+  // 일별 예보는 오늘부터 최대 10일이라 그보다 먼 여행은 날씨를 받지도, 그리지도 않는다
+  const weather = useTripWeather(trip.id, dDay <= 10);
+  const showWeather =
+    weather && (weather.available ? weather.daily.length > 0 : weather.reason === "unavailable");
   return (
     <section aria-labelledby="home-trip" className="rounded-xl border border-line p-5">
       <div className="flex items-start justify-between gap-4">
@@ -743,9 +754,7 @@ function UpcomingCard({ view }: { view: Extract<HomeView, { state: "upcoming" }>
         </div>
       )}
 
-      {weather && (weather.available || weather.reason === "unavailable") && (
-        <TripForecast weather={weather} destination={trip.destinationName} />
-      )}
+      {showWeather && <TripForecast weather={weather} destination={trip.destinationName} />}
 
       {firstDayPreview && (
         <div className="mt-5 border-t border-line pt-4">
@@ -763,18 +772,23 @@ function UpcomingCard({ view }: { view: Extract<HomeView, { state: "upcoming" }>
         <span className="flex min-w-0 items-center gap-2 text-label font-semibold text-ink-2">
           <CalendarDays size={18} aria-hidden className="shrink-0 text-ink-3" />
           일정 채우기
+        </span>
+        <span className="flex shrink-0 items-center gap-1">
           {emptyDays > 0 ? (
             <Badge tone="warning">일정 없는 날 {emptyDays}일</Badge>
           ) : (
             <Badge tone="success">모든 날 일정 있음</Badge>
           )}
+          <ChevronRight size={18} aria-hidden className="text-ink-3" />
         </span>
-        <ChevronRight size={18} aria-hidden className="shrink-0 text-ink-3" />
       </Link>
-      {/* 출발 7일 전부터: 남은 준비물 → 준비물 화면 */}
-      {packing && (
-        <PackingLink to={`/trips/${trip.id}/packing/out`} label="준비물 챙기기" counts={packing} />
-      )}
+      {/* 준비물 화면 (출발할 때). 남은 개수는 출발 전날에만 */}
+      <PackingLink
+        to={`/trips/${trip.id}/packing/out`}
+        label="준비물 챙기기"
+        counts={packing}
+        showCount={dDay === 1}
+      />
       {/* 떠나기 전에 쓴 돈(항공권·숙소 예약·보험 등) → 준비 경비 화면 */}
       <Link
         to={`/trips/${trip.id}/expenses/prep`}
@@ -803,10 +817,11 @@ function UpcomingCard({ view }: { view: Extract<HomeView, { state: "upcoming" }>
 /* ── 날씨 ────────────────────────────────────────────────────────── */
 
 /** 우리 서버를 거쳐 여행지 날씨를 받는다. 실패해도 메인은 그대로 그린다. */
-function useTripWeather(tripId: string): TripWeather | undefined {
+function useTripWeather(tripId: string, enabled = true): TripWeather | undefined {
   const q = useQuery({
     queryKey: ["trip-weather", tripId],
     queryFn: () => apiGet(`/api/trips/${tripId}/weather`, tripWeatherSchema),
+    enabled,
     staleTime: 10 * 60_000,
     retry: 1,
   });
@@ -897,15 +912,13 @@ const weatherIcon: Record<WeatherKind, LucideIcon> = {
   fog: CloudFog,
 };
 
-/** 여행 전: 여행 기간 중 예보가 있는 날만 한 줄로. 아직 없으면 언제부터 보이는지 안내. */
+/** 여행 전: 여행 기간 중 예보가 있는 날만 한 줄로. 예보가 하나도 없으면 부르는 쪽에서 그리지 않는다. */
 function TripForecast({ weather, destination }: { weather: TripWeather; destination: string }) {
   return (
     <div className="mt-5 border-t border-line pt-4">
       <h2 className="text-label font-semibold text-ink-2">{destination} 날씨</h2>
       {!weather.available ? (
         <p className="mt-1 text-label text-ink-3">날씨를 잠시 불러오지 못했어요.</p>
-      ) : weather.daily.length === 0 ? (
-        <p className="mt-1 text-label text-ink-3">출발 10일 전부터 여행 기간 날씨를 보여 드려요.</p>
       ) : (
         <ul className="relative mt-3 flex divide-x divide-line overflow-x-auto">
           {weather.daily.map((d) => {

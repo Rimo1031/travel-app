@@ -1,4 +1,4 @@
-import { type HomeDay, type HomeView, PACKING_REMINDER_DAYS, type Trip } from "@travel/shared";
+import type { HomeDay, HomeView, Trip } from "@travel/shared";
 import type { FamilyScope } from "../auth/index.ts";
 import { prisma } from "../db/index.ts";
 import { addDays, daysBetween, diffFromHome, localNow } from "./clock.ts";
@@ -21,15 +21,16 @@ export async function getHome(scope: FamilyScope, now: Date = new Date()): Promi
   const current = withLocal.find(
     ({ trip, local }) => trip.startDate <= local.date && local.date <= trip.endDate,
   );
-  if (current) return inTrip(current.trip, current.local, now);
+  if (current) return inTrip(scope, current.trip, current.local, now);
 
   const next = withLocal.find(({ trip, local }) => trip.startDate > local.date);
-  if (next) return upcoming(next.trip, next.local, now);
+  if (next) return upcoming(scope, next.trip, next.local, now);
 
   return { state: "none" };
 }
 
 async function inTrip(
+  scope: FamilyScope,
   trip: Trip,
   local: ReturnType<typeof localNow>,
   now: Date,
@@ -52,11 +53,12 @@ async function inTrip(
     tomorrow: isLastDay ? null : await loadDay(trip, addDays(local.date, 1)),
     stay: await stayFor(trip, local.date),
     spentToday: await spentOn(trip, local.date),
-    packingReturn: isLastDay ? await packingReturnLeft(trip) : null,
+    packingReturn: isLastDay ? await packingReturnLeft(scope, trip) : null,
   };
 }
 
 async function upcoming(
+  scope: FamilyScope,
   trip: Trip,
   local: ReturnType<typeof localNow>,
   now: Date,
@@ -77,7 +79,7 @@ async function upcoming(
     clock: { time: local.time, diffMinutes: diffFromHome(trip.timeZone, now) },
     firstDayPreview: dDay === 1 && local.hour >= 20 ? await loadDay(trip, trip.startDate) : null,
     prepSpent: await prepSpentOf(trip),
-    packing: dDay <= PACKING_REMINDER_DAYS ? await packingLeft(trip) : null,
+    packing: await packingLeft(scope, trip),
   };
 }
 
@@ -109,20 +111,22 @@ async function prepSpentOf(trip: Trip) {
   return { krw: r._sum.krwAmount ?? 0, count: r._count };
 }
 
-/** 준비물: 체크 안 한 항목 수와 전체 항목 수 */
-async function packingLeft(trip: Trip) {
+/** 내 준비물: 체크 안 한 항목 수와 전체 항목 수 */
+async function packingLeft(scope: FamilyScope, trip: Trip) {
+  const mine = { tripId: trip.id, ownerId: scope.userId };
   const [total, remaining] = await Promise.all([
-    prisma.packingItem.count({ where: { tripId: trip.id } }),
-    prisma.packingItem.count({ where: { tripId: trip.id, checkedAt: null } }),
+    prisma.packingItem.count({ where: mine }),
+    prisma.packingItem.count({ where: { ...mine, checkedAt: null } }),
   ]);
   return { remaining, total };
 }
 
-/** 돌아갈 짐: '할 일'이 아닌 준비물 중 돌아올 때 체크 안 한 수. 준비물이 없으면 null */
-async function packingReturnLeft(trip: Trip) {
+/** 돌아갈 짐: '할 일'이 아닌 내 준비물 중 돌아올 때 체크 안 한 수. 준비물이 없으면 null */
+async function packingReturnLeft(scope: FamilyScope, trip: Trip) {
   // category가 NULL(기타)인 것도 넣어야 하므로 not 대신 OR로 쓴다
   const onReturn = {
     tripId: trip.id,
+    ownerId: scope.userId,
     OR: [{ category: null }, { category: { not: "todo" as const } }],
   };
   const [total, remaining] = await Promise.all([
