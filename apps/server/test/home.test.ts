@@ -86,12 +86,10 @@ describe("여행 전", () => {
     expect(home.state === "upcoming" && home.prepSpent).toEqual({ krw: 338000, count: 2 });
   });
 
-  test("준비물: 출발 7일 전부터 체크 안 한 항목 수 (수량은 세지 않는다)", async () => {
+  test("준비물: 출발 전이면 늘 체크 안 한 항목 수 (수량은 세지 않는다)", async () => {
     const scope = await makeScope();
     const trip = await seedJeju(scope);
-    const far = await getHome(scope, kst("2027-02-21T10:00:00")); // D-8
-    expect(far.state === "upcoming" && far.packing).toBeNull();
-    const empty = await getHome(scope, kst("2027-02-22T10:00:00")); // D-7
+    const empty = await getHome(scope, kst("2027-01-01T10:00:00")); // 출발 한참 전
     expect(empty.state === "upcoming" && empty.packing).toEqual({ remaining: 0, total: 0 });
 
     const passport = await createPackingItem(scope, trip.id, { title: "여권" });
